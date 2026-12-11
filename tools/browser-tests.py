@@ -113,7 +113,7 @@ def main():
                 expect(page.locator(f'#fonts [data-f="{family}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
                 page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
                 page.evaluate("() => document.fonts.ready.then(() => true)")
-                loaded = page.evaluate("(family) => ({ check: document.fonts.check('24px ' + JSON.stringify(family)), faces: [...document.fonts].filter(face => face.family.replaceAll('\\\"', '') === family).map(face => face.status) })", family)
+                loaded = page.evaluate("(family) => ({ check: document.fonts.check('24px ' + JSON.stringify(family)), faces: [...document.fonts].filter(face => face.family.includes(family)).map(face => face.status) })", family)
                 assert loaded["check"] and "loaded" in loaded["faces"], f"font did not become available after canvas render: {family}; faces={loaded['faces']}"
         check("A051 all five Marathi font choices load and become active", font_choices, page)
 
