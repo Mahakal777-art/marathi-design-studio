@@ -19,7 +19,7 @@
 - Baseline import commit on local `main`: `e145593b497414d3e647c4ec65838237d4e679b0`
 - Working branch: `release/127-acceptance-closure`
 - Git remote: none; no GitHub push or Actions run has occurred.
-- All 39 original archive paths exist. 38 files remain byte-identical; `tools/unit-tests.mjs` contains the documented portable legacy-integrity assertion change.
+- All 39 original archive paths exist. 37 files remain byte-identical; `tools/unit-tests.mjs` contains the portable legacy-integrity assertion change and `tools/browser-tests.py` contains the documented smoke-report/trace/screenshot instrumentation.
 - Legacy file SHA-256: `8f31206e40f09f9975a4b2759793114ca3b3c4a59593dc50654ea65b5528b374` (matches original archive).
 
 ## Changes on release branch
@@ -29,6 +29,7 @@
 3. `ACCEPTANCE-GATE.md` — explicitly prevents baseline smoke CI from being mistaken for A001–A127 certification.
 4. `.gitignore` — excludes local test artifacts.
 5. `tools/unit-tests.mjs` — replaces non-portable sibling-folder baseline lookup with immutable SHA-256 comparison. Initial run reproduced ENOENT at `/mnt/data/source/legacy/index.legacy.html`; after correction, fresh full suite passed.
+6. `tools/browser-tests.py`, `tools/browser_evidence.py`, `tools/test_browser_evidence.py` — write per-scenario JSON/HTML smoke results, Playwright trace and failure screenshots; reporter tests verify PASS/FAIL/BLOCKED are never conflated.
 
 ## Verification
 
