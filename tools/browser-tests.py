@@ -373,8 +373,25 @@ def main():
                 assert project_info and project_info["studioId"] == "quote" and project_info["template"] != "starter", f"fresh project is not an editable Quote project: {project_info}"
                 history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
                 fresh_page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
-                expect(fresh_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+                fresh_page.wait_for_timeout(500)
                 label_before_reload = fresh_page.locator("#pPhotoLbl").inner_text()
+                upload_debug = fresh_page.evaluate("""async () => {
+                  const input = document.querySelector("#pPhoto");
+                  const id = document.querySelector("#projectSelect")?.value;
+                  const toast = document.querySelector("#toast")?.textContent || "";
+                  const request = indexedDB.open("marathi-design-studio");
+                  const record = await new Promise((resolve) => {
+                    request.onerror = () => resolve(null);
+                    request.onsuccess = () => {
+                      const db = request.result;
+                      const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
+                      get.onsuccess = () => { const value = get.result; db.close(); resolve(value ? { studioId: value.studioId, template: value.content?.template, assetIds: value.content?.assetIds } : null); };
+                      get.onerror = () => { db.close(); resolve(null); };
+                    };
+                  });
+                  return { projectId: id, disabled: input?.disabled, fileCount: input?.files?.length, label: document.querySelector("#pPhotoLbl")?.textContent, toast, record };
+                }""")
+                assert "सेव्ह" in label_before_reload, f"fresh-context photo upload did not reach saved UI state: label={label_before_reload}; debug={upload_debug}"
                 fresh_page.wait_for_function("""async (id) => await new Promise((resolve) => {
                   const request = indexedDB.open("marathi-design-studio");
                   request.onerror = () => resolve(false);
