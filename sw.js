@@ -8,7 +8,8 @@ const CORE_ASSETS = [
   "/js/core/theme-renderer.mjs", "/js/core/canvas-renderer.mjs",
   "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
   "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
-  "/js/studios/business.mjs", "/js/studios/registry.mjs"
+  "/js/studios/business.mjs", "/js/studios/registry.mjs",
+  "/js/business-template-packs.mjs", "/js/offer-page.mjs"
 ];
 
 self.addEventListener("install", (event) => {
@@ -29,6 +30,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache API responses or public offer pages: those are network-only.
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/o/")) return;
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {

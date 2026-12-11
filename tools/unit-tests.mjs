@@ -83,7 +83,7 @@ test("legacy catalog preserves all category and control counts", () => {
   assert.equal(Object.keys(BIZ).length, 8);
   assert.equal(BD_IDS.length, 25);
   assert.equal(INV_IDS.length, 10);
-  assert.equal(BIZ_IDS.length, 9);
+  assert.equal(BIZ_IDS.length, 10);
   assert.equal(TEXT_COLORS.length, 8);
   assert.equal(FONT_OPTIONS.length, 5);
   assert.equal(THEME_IDS.length, 7);
@@ -366,6 +366,9 @@ test("manifest is valid and service worker only deletes application-owned cache 
   const sw = await readFile(join(root, "sw.js"), "utf8");
   assert.match(sw, /name\.startsWith\(CACHE_PREFIX\)/);
   assert.match(sw, /if \(request\.mode === "navigate"\)/);
+  assert.match(sw, /"\/js\/business-template-packs\.mjs"/);
+  assert.match(sw, /"\/js\/offer-page\.mjs"/);
+  assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\) \|\| url\.pathname\.startsWith\("\/o\/"\)/);
   assert.doesNotMatch(sw, /register\(\s*URL\.createObjectURL/);
 });
 
