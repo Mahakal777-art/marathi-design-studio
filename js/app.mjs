@@ -9,7 +9,7 @@ import { CanvasRenderer } from "./core/canvas-renderer.mjs";
 import { EditorController } from "./core/editor-controller.mjs";
 import { createStudioProject, defaultLegacyForm, STUDIO_TITLES, syncStudioLayers } from "./core/studio-content.mjs";
 import { createProjectForStudio } from "./studios/registry.mjs";
-import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
+import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, FONT_OPTIONS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
 import { buildCaption, copyCaption, downloadBlob, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
 import { sortLayersByZIndex } from "./core/geometry.mjs";
 
@@ -20,6 +20,27 @@ const STUDIO_BY_TAB = { quote: "quote", biodata: "biodata", invite: "invitation"
 const PHOTO_CONFIG = { p: { input: "pPhoto", label: "pPhotoLbl", remove: "pPhotoRemove", field: "zoomField", zoom: "pZoom", max: 900 }, bd: { input: "bdPhoto", label: "bdPhotoLbl", remove: "bdPhotoRemove", field: "bdZoomField", zoom: "bdZoom", max: 1000 }, inv: { input: "invPhoto", label: "invPhotoLbl", remove: "invPhotoRemove", field: "invZoomField", zoom: "invZoom", max: 1000 }, biz: { input: "bizPhoto", label: "bizPhotoLbl", remove: "bizPhotoRemove", field: "bizZoomField", zoom: "bizZoom", max: 1400 }, bg: { input: "bgPhoto", label: "bgPhotoLbl", max: 1920 } };
 const FORM_IDS = [...BD_IDS, ...INV_IDS, ...BIZ_IDS];
 const SIZE_KEYS = Object.keys(CANVAS_PRESETS);
+
+async function loadFontFamily(family) {
+  if (!document.fonts?.load) return false;
+  await document.fonts.ready;
+  const faces = await document.fonts.load(`24px "${family}"`, "मराठी");
+  return faces.some((face) => face.status === "loaded");
+}
+async function loadProjectFonts(project) {
+  const required = new Set();
+  const available = new Set(FONT_OPTIONS.map((font) => font.id));
+  if (available.has(project.design?.font)) required.add(project.design.font);
+  for (const layer of project.document?.layers || []) {
+    for (const family of available) if (layer.fontFamily?.includes(family)) required.add(family);
+  }
+  const failed = [];
+  for (const family of required) {
+    try { if (!(await loadFontFamily(family))) failed.push(family); }
+    catch (error) { failed.push(family); console.warn(`Font load failed: ${family}`, error); }
+  }
+  return failed;
+}
 
 let storage, assetCache, renderer, editor, history;
 let activeProject = null;
@@ -134,10 +155,13 @@ function mutateProjectDebounced(mutator, { sync = true } = {}) {
   historyTimer = setTimeout(() => commitPendingHistory(), 420);
   renderHistoryButtons();
 }
-function setActiveProject(project) {
-  activeProject = upgradeProject(project);
-  const validation = validateProject(activeProject);
+async function setActiveProject(project) {
+  const nextProject = upgradeProject(project);
+  const validation = validateProject(nextProject);
   if (!validation.ok) throw new Error(`प्रकल्प डेटा अवैध: ${validation.errors.join("; ")}`);
+  const unavailableFonts = await loadProjectFonts(nextProject);
+  if (unavailableFonts.length) console.warn("Some project fonts are unavailable; system fallback will be used:", unavailableFonts);
+  activeProject = nextProject;
   if (!renderer) {
     renderer = new CanvasRenderer({
       canvas: $("#preview"), project: activeProject, assetCache,
@@ -168,7 +192,7 @@ async function openProject(projectId) {
   if (!validation.ok) { appError("हा प्रकल्प उघडता आला नाही; त्याचा डेटा अवैध आहे.", new Error(validation.errors.join("; "))); return; }
   const idx = projects.findIndex((item) => item.id === project.id);
   if (idx >= 0) projects[idx] = project; else projects.push(project);
-  setActiveProject(project); await storage.setMeta("last-active-project", project.id); setSaveStatus("जतन केलेला प्रकल्प उघडला", "success");
+  await setActiveProject(project); await storage.setMeta("last-active-project", project.id); setSaveStatus("जतन केलेला प्रकल्प उघडला", "success");
 }
 function renderProjectSelect() {
   const select = $("#projectSelect"); if (!select) return;
@@ -358,6 +382,12 @@ function randomQuote() {
   mutateProject(() => { activeState().q.cat = category; activeState().q.text = quote; activeDesign().theme = theme; activeDesign().font = font; activeDesign().color = color; });
   hydrateForm(); toast("🎲 नवीन सुविचार आणि डिझाईन तयार!");
 }
+async function selectFont(family) {
+  if (!FONT_OPTIONS.some((font) => font.id === family)) return;
+  if (!(await loadFontFamily(family))) throw new Error(`मराठी फॉन्ट उपलब्ध नाही: ${family}`);
+  mutateProject(() => { activeDesign().font = family; });
+  renderFontChoices();
+}
 function selectTheme(theme) {
   if (!THEME_IDS.includes(theme)) return;
   mutateProject(() => {
@@ -454,7 +484,7 @@ async function newProject(starter = false) {
   const studioId = currentStudio();
   const project = starter ? createStarterProject(studioId) : createStudioProject(studioId);
   if (!starter) project.title = `${STUDIO_TITLES[studioId]} · नवीन प्रकल्प`;
-  projects.push(project); await storage.saveProject(project); setActiveProject(project); await storage.setMeta("last-active-project", project.id); toast(starter ? "मूळ Starter डिझाईन तयार" : "नवीन प्रकल्प तयार");
+  projects.push(project); await storage.saveProject(project); await setActiveProject(project); await storage.setMeta("last-active-project", project.id); toast(starter ? "मूळ Starter डिझाईन तयार" : "नवीन प्रकल्प तयार");
 }
 async function deleteCurrentProject() {
   if (!activeProject) return;
@@ -466,12 +496,12 @@ async function deleteCurrentProject() {
   projects = projects.filter((project) => project.id !== deleting.id);
   const replacement = [...projects].sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
     .find((project) => project.studioId === deleting.studioId) || projects[0];
-  if (replacement) setActiveProject(replacement);
+  if (replacement) await setActiveProject(replacement);
   else {
     const fresh = createStudioProject(deleting.studioId);
     projects.push(fresh);
     await storage.saveProject(fresh);
-    setActiveProject(fresh);
+    await setActiveProject(fresh);
   }
   await storage.setMeta("last-active-project", activeProject.id);
   renderProjectSelect();
@@ -483,9 +513,9 @@ async function switchStudio(tab) {
   if (currentStudio() === studioId) return;
   const existing = projects.filter((item) => item.studioId === studioId && item.content?.template !== "starter").sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0]
     || projects.find((item) => item.studioId === studioId);
-  if (existing) { setActiveProject(existing); await storage.setMeta("last-active-project", existing.id); }
+  if (existing) { await setActiveProject(existing); await storage.setMeta("last-active-project", existing.id); }
   else {
-    const project = createStudioProject(studioId); projects.push(project); setActiveProject(project); await storage.saveProject(project); await storage.setMeta("last-active-project", project.id);
+    const project = createStudioProject(studioId); projects.push(project); await setActiveProject(project); await storage.saveProject(project); await storage.setMeta("last-active-project", project.id);
   }
   if (studioId === "invitation" && !activeProject.content.userSizeTouched && !activeState()._invSizeTouched && activeDesign().sizeKey !== "story") selectFormat("story", false);
 }
@@ -528,7 +558,10 @@ function bindStudioForms() {
 }
 function bindSharedDesignControls() {
   $("#themes").addEventListener("click", (event) => { const button = event.target.closest("[data-t]"); if (button) selectTheme(button.dataset.t); });
-  $("#fonts").addEventListener("click", (event) => { const button = event.target.closest("[data-f]"); if (!button) return; mutateProject(() => { activeDesign().font = button.dataset.f; }); renderFontChoices(); });
+  $("#fonts").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-f]"); if (!button) return;
+    void selectFont(button.dataset.f).catch((error) => appError("निवडलेला मराठी फॉन्ट लोड करता आला नाही.", error));
+  });
   $("#textColors").addEventListener("click", (event) => { const button = event.target.closest("[data-color]"); if (!button) return; mutateProject(() => { activeDesign().color = button.dataset.color; }); renderColors(); });
   $("#fontScale").addEventListener("input", (event) => mutateProjectDebounced(() => { activeDesign().fontScale = Number(event.target.value); }));
   $("#bgOverlay").addEventListener("input", (event) => mutateProjectDebounced(() => { activeDesign().bgOverlay = Number(event.target.value); }));
@@ -581,7 +614,7 @@ function bindActions() {
     try {
       await storage.clearAll();
       for (const key of ["ms_state", "ms_form", "ms_images", "ms_installDismissed"]) localStorage.removeItem(key);
-      projects = []; const fresh = createStudioProject(currentStudio()); projects.push(fresh); await storage.saveProject(fresh); setActiveProject(fresh); await storage.setMeta("last-active-project", fresh.id); toast("सर्व प्रकल्प रीसेट केले.");
+      projects = []; const fresh = createStudioProject(currentStudio()); projects.push(fresh); await storage.saveProject(fresh); await setActiveProject(fresh); await storage.setMeta("last-active-project", fresh.id); toast("सर्व प्रकल्प रीसेट केले.");
     } catch (error) { appError("रीसेट अयशस्वी.", error); }
   });
   $("#btnShareSite").addEventListener("click", async () => {
@@ -679,7 +712,7 @@ async function boot() {
   }
   const lastId = await storage.getMeta("last-active-project");
   const initial = projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
-  setActiveProject(initial);
+  await setActiveProject(initial);
   bindStudioForms(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindKeyboard();
   renderProjectSelect();
   if (storage.warning) toast("ब्राउझर IndexedDB बंद आहे; सेव्ह केलेले बदल कायम राहणार नाहीत.", 5000);
