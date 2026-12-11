@@ -9,7 +9,7 @@ import { CanvasRenderer } from "./core/canvas-renderer.mjs";
 import { EditorController } from "./core/editor-controller.mjs";
 import { createStudioProject, defaultLegacyForm, STUDIO_TITLES, syncStudioLayers } from "./core/studio-content.mjs";
 import { createProjectForStudio } from "./studios/registry.mjs";
-import { BD_IDS, BD_SAMPLE, BIZ, CAT_THEME, FESTIVALS, INV, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
+import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
 import { buildCaption, copyCaption, downloadBlob, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
 import { sortLayersByZIndex } from "./core/geometry.mjs";
 
