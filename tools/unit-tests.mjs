@@ -22,12 +22,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("FORM_IDS identifiers used by app.mjs are imported from legacy-data exports", async () => {
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
-  const importMatch = app.match(/import\\s*\\{([^}]+)\\}\\s*from\\s*["']\\.\\/data\\/legacy-data\\.mjs["'];/);
+  const importMatch = app.match(/import\s*\{([^}]+)\}\s*from\s*["']\.\/data\/legacy-data\.mjs["'];/);
   assert.ok(importMatch, "app.mjs must import its legacy data bindings");
-  const imported = new Set(importMatch[1].split(",").map((item) => item.trim().split(/\\s+as\\s+/)[0]));
-  const formMatch = app.match(/const FORM_IDS\\s*=\\s*\\[([^\\]]+)\\];/);
+  const imported = new Set(importMatch[1].split(",").map((item) => item.trim().split(/\s+as\s+/)[0]));
+  const formMatch = app.match(/const FORM_IDS\s*=\s*\[([^\]]+)\];/);
   assert.ok(formMatch, "FORM_IDS declaration must remain explicit");
-  const referenced = [...formMatch[1].matchAll(/\\.\\.\\.([A-Z][A-Z0-9_]*)/g)].map((match) => match[1]);
+  const referenced = [...formMatch[1].matchAll(/\.\.\.([A-Z][A-Z0-9_]*)/g)].map((match) => match[1]);
   assert.deepEqual(referenced, ["BD_IDS", "INV_IDS", "BIZ_IDS"]);
   const legacyData = await import("../js/data/legacy-data.mjs");
   for (const name of referenced) {
