@@ -110,9 +110,9 @@ def main():
                 button = page.locator("#fonts [data-f]").nth(index)
                 family = button.get_attribute("data-f")
                 button.click()
-                expect(page.locator(f'#fonts [data-f="{family}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
-                page.evaluate("() => document.fonts.ready")
-                loaded = page.evaluate("(family) => document.fonts.check('24px \\"' + family + '\\"')", family)
+                expect(page.locator(f'#fonts [data-f="{family}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+                page.evaluate("() => document.fonts.ready.then(() => true)")
+                loaded = page.evaluate("(family) => document.fonts.check('24px ' + JSON.stringify(family))", family)
                 assert loaded, f"font did not become available: {family}"
         check("A051 all five Marathi font choices load and become active", font_choices, page)
 
@@ -221,9 +221,10 @@ def main():
         check("photo upload and image asset workflow", image_upload, page)
 
         def photo_undo_redo():
+            history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
             page.locator("#btnNewProject").click()
             page.wait_for_timeout(300)
-            page.locator("#pPhoto").set_input_files({"name": "history-pixel.png", "mimeType": "image/png", "buffer": png})
+            page.locator("#pPhoto").set_input_files({"name": "history-pixel.png", "mimeType": "image/png", "buffer": history_png})
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
             page.locator("#btnUndo").click()
             expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
