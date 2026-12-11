@@ -269,11 +269,11 @@ def main():
             original = page.locator("#themes [data-t].active").get_attribute("data-t")
             target = "peshwai" if original != "peshwai" else "warli"
             page.locator(f'#themes [data-t="{target}"]').click()
-            expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             page.locator("#btnUndo").click()
-            expect(page.locator(f'#themes [data-t="{original}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            expect(page.locator(f'#themes [data-t="{original}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             page.locator("#btnRedo").click()
-            expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
         check("A072 theme changes undo and redo through the UI", theme_undo_redo, page)
 
         def layer_add_delete_undo_redo():
@@ -421,7 +421,7 @@ def main():
             page.locator("#guides").scroll_into_view_if_needed()
             assert page.locator("#guides .faq details").count() == 4
             page.locator('[data-modal="privacy"]').click()
-            expect(page.locator("#modal")).to_have_class(__import__("re").compile(r"\\bopen\\b"))
+            expect(page.locator("#modal")).to_have_class(__import__("re").compile(r"\bopen\b"))
             expect(page.locator("#modalBody h2")).to_contain_text("गोपनीयता")
             page.locator("#modalX").click()
             assert "open" not in (page.locator("#modal").get_attribute("class") or "")
@@ -431,7 +431,7 @@ def main():
 
         def footer_navigation():
             page.locator('footer [data-goto="business"]').click()
-            expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
         check("A125 footer studio navigation opens the selected studio", footer_navigation, page)
 
         def random_quote_and_toast():
@@ -449,6 +449,7 @@ def main():
             try:
                 offline_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
+                offline_page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration('/'))?.active", timeout=15000)
                 registration = offline_page.evaluate("""async () => {
                   const reg = await navigator.serviceWorker.ready;
                   return { scope: reg.scope, script: reg.active && reg.active.scriptURL };
