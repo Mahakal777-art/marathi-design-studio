@@ -353,8 +353,8 @@ test("manifest is valid and service worker only deletes application-owned cache 
   assert.doesNotMatch(sw, /register\(\s*URL\.createObjectURL/);
 });
 
-test("the preserved legacy implementation is unchanged from the uploaded baseline", async () => {
-  const baseline = await readFile(join(root, "../source/legacy/index.legacy.html"));
+test("the preserved legacy implementation matches the immutable uploaded baseline digest", async () => {
+  const expectedSha256 = "8f31206e40f09f9975a4b2759793114ca3b3c4a59593dc50654ea65b5528b374";
   const current = await readFile(join(root, "legacy/index.legacy.html"));
-  assert.equal(createHash("sha256").update(current).digest("hex"), createHash("sha256").update(baseline).digest("hex"));
+  assert.equal(createHash("sha256").update(current).digest("hex"), expectedSha256);
 });
