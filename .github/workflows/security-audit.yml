@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      PREVIEW_BASE_URL: https://eb9ec364.marathi-design-studio-preview.pages.dev
+      PREVIEW_BASE_URL: https://release-127-acceptance-closu.marathi-design-studio-preview.pages.dev
       EVIDENCE_DIR: evidence/security-audit
     steps:
       - name: Checkout complete release history

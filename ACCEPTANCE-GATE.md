@@ -2,14 +2,14 @@
 
 **Gate state: OPEN — NOT CERTIFIED**
 
-- Latest verified source baseline: `d87fcea7126dd6303acd65cf72f286f703ff1944`.
-- GitHub Actions Run #39: 21/21 Node unit tests PASS and 50/50 grouped browser smoke scenarios PASS.
-- Run #39 is a smoke suite, not a 127-check certification.
-- Evidence-based traceability tally remains 79 PASS / 48 BLOCKED.
-- The standalone Cloudflare Pages preview is deployed and externally exercised at https://eb9ec364.marathi-design-studio-preview.pages.dev. Its Direct Upload is tied to the release commit, but GitHub source integration is not connected.
-- The hosted 50/50 Playwright result used a temporary CSP-compatible test-harness copy; those changes must be committed and rerun before becoming branch CI evidence.
-- Dedicated Gitleaks, Semgrep, OSV-Scanner, npm audit and preview security checks are configured in `.github/workflows/security-audit.yml`; their execution results are PENDING.
-- No BLOCKED item is promoted to PASS by inference or grouped test coverage.
-- Physical-device, real browser print-to-PDF and service-worker cross-version upgrade assertions remain open.
+- Branch: `release/127-acceptance-closure`.
+- Latest audited release commit at this checkpoint: `05f1884fca4a2f9f14d49485c70cfbd17ee1c1f7`.
+- CI Run #40: 21/21 Node tests PASS and 50/50 grouped browser smoke scenarios PASS.
+- Security Audit Run #1: npm audit 0 vulnerabilities; Gitleaks working-tree/history 0 findings; Semgrep 0 findings across 71 files; OSV-Scanner empty result; preview HTTP verifier PASS for 25 paths on the earlier preview.
+- The security workflow has been configured to verify the branch alias on subsequent runs. Its first completed run verified the earlier `eb9ec364...` preview; latest `9f598f52...` deployment is API-confirmed but not yet independently public-tested.
+- Evidence-based traceability tally remains **79 PASS / 48 BLOCKED**. The CI suite is labelled as smoke testing, not 127-criterion certification.
+- Thirteen supplementary static-pattern matches were manually classified in `docs/SECURITY-AUDIT.md`; none was promoted to a confirmed vulnerability, but GitHub-native security alerts remain NOT VERIFIED.
+- GitHub Pages source integration remains unavailable (Cloudflare error 8000011); the current Pages project uses Direct Upload. Production domains and resources were not altered.
+- Physical-device, actual print-to-PDF and two-version service-worker update checks remain open.
 
 **Definition of complete is not met.**
