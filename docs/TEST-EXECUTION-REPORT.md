@@ -7,12 +7,12 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| `npm ci` | PASS — 1 dependency audited, 0 vulnerabilities | `/mnt/data/marathi-design-studio-evidence/npm-ci-final.log` |
-| `npm test` | PASS — 20/20 Node tests, 0 failed | `/mnt/data/marathi-design-studio-evidence/npm-test-prepush.log` (20/20); fresh rerun confirmed same result |
-| Python browser evidence tests | PASS — 2/2 | `/mnt/data/marathi-design-studio-evidence/python-tests-prepush.log` (2/2) |
+| `npm ci` | PASS — 1 dependency audited, 0 vulnerabilities | `/mnt/data/marathi-design-studio-evidence-npm-ci.log` |
+| `npm test` | PASS — 20/20 Node tests, 0 failed | `/mnt/data/marathi-design-studio-evidence-npm-test.log` (20/20); fresh rerun confirmed same result |
+| Python browser evidence tests | PASS — 2/2 | `/mnt/data/marathi-design-studio-evidence-python-tests.log` (2/2) |
 | Python syntax compilation | PASS | `python -m py_compile tools/browser-tests.py tools/browser_evidence.py tools/test_browser_evidence.py` |
-| `.github/workflows/ci.yml` YAML parse | PASS | `/mnt/data/marathi-design-studio-evidence/workflow-yaml-final.log` |
-| Playwright browser smoke | BLOCKED — `ERR_BLOCKED_BY_ADMINISTRATOR` before app load; 0 PASS, 0 FAIL, 1 BLOCKED | `test-results/report.json`, `test-results/index.html`, `test-results/browser-trace.zip` (current report generated 2026-12-11 10:43 UTC) |
+| `.github/workflows/ci.yml` YAML parse | PASS | `/mnt/data/marathi-design-studio-evidence-workflow-yaml.log` |
+| Playwright browser smoke | BLOCKED — `ERR_BLOCKED_BY_ADMINISTRATOR` before app load; 0 PASS, 0 FAIL, 1 BLOCKED | `test-results/report.json`, `test-results/index.html`, `test-results/browser-trace.zip` (current report generated 2026-12-11 10:46 UTC) |
 
 ## GitHub Actions
 
