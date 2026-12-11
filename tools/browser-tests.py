@@ -408,7 +408,6 @@ def main():
             assert reloaded_record and reloaded_record["assetId"], f"project {project_id} lost its photo asset reference after reload: {reloaded_record}"
             assert "सेव्ह" in label_after_reload, f"photo label not hydrated after reload for project {project_id}: {label_after_reload}"
             expect(page.locator("#pPhotoRemove")).to_be_visible()
-        check("A083 uploaded image asset and project metadata survive a full page reload", image_reload_recovery, page)
 
         def image_upload():
             # 1x1 PNG test fixture; upload processing is real, not mocked.
@@ -439,6 +438,7 @@ def main():
             page.locator("#btnRedo").click()
             expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
         check("A073 photo upload and removal undo and redo through the UI", photo_undo_redo, page)
+        check("A083 uploaded image asset and project metadata survive a full page reload", image_reload_recovery, page)
 
         def export_workflow():
             with page.expect_download(timeout=10000) as download_info:
