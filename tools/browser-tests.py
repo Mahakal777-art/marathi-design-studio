@@ -808,7 +808,7 @@ def main():
             assert print_result["signature"] == [137, 80, 78, 71, 13, 10, 26, 10], f"print output is not PNG: {print_result}"
             assert [print_result["pngWidth"], print_result["pngHeight"]] == dimensions, f"PNG IHDR dimensions invalid: {print_result}"
             assert print_result["nonWhite"] > 1000, f"print PNG appears visually blank: {print_result}"
-            assert dimensions[0] / dimensions[1] == pytest.approx(210 / 297, abs=0.001)
+            assert abs((dimensions[0] / dimensions[1]) - (210 / 297)) <= 0.001, f"A4 aspect ratio is incorrect: {dimensions}"
             assert page.locator("#printImg").get_attribute("src").startswith("blob:")
         check("A090 A4 print output has valid PNG bytes, exact A4 dimensions, aspect ratio and rendered content", print_image_integrity, page)
 
