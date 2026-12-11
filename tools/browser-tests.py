@@ -367,8 +367,8 @@ def main():
                 assert project_info and project_info["studioId"] == "quote", f"fresh context did not start on a quote project: {project_info}"
                 history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
                 fresh_page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
+                expect(fresh_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
                 label_before_reload = fresh_page.locator("#pPhotoLbl").inner_text()
-                assert "सेव्ह" in label_before_reload, f"fresh-context photo upload did not reach saved UI state: {label_before_reload}"
                 fresh_page.wait_for_function("""async (id) => await new Promise((resolve) => {
                   const request = indexedDB.open("marathi-design-studio");
                   request.onerror = () => resolve(false);
