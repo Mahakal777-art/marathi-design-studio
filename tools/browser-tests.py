@@ -103,6 +103,48 @@ def main():
             assert page.locator("#textColors [data-color]").count() == 8
         check("quote category, custom text, counter, theme, fonts and colors", quote_workflow, page)
 
+        def font_choices():
+            buttons = page.locator("#fonts [data-f]")
+            assert buttons.count() == 5
+            for index in range(buttons.count()):
+                button = page.locator("#fonts [data-f]").nth(index)
+                family = button.get_attribute("data-f")
+                button.click()
+                expect(page.locator(f'#fonts [data-f="{family}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+                page.evaluate("() => document.fonts.ready")
+                loaded = page.evaluate("(family) => document.fonts.check('24px \\"' + family + '\\"')", family)
+                assert loaded, f"font did not become available: {family}"
+        check("A051 all five Marathi font choices load and become active", font_choices, page)
+
+        def color_choices():
+            colors = page.locator("#textColors [data-color]")
+            assert colors.count() == 8
+            values = [colors.nth(index).get_attribute("data-color") for index in range(colors.count())]
+            for value in values:
+                page.locator(f'#textColors [data-color="{value}"]').click()
+                selected = page.locator(f'#textColors [data-color="{value}"]')
+                assert "active" in (selected.get_attribute("class") or ""), f"color not selected: {value}"
+        check("A052 all eight text colours can be selected", color_choices, page)
+
+        def format_dimensions():
+            for key, expected in [("square", (1080, 1080)), ("story", (1080, 1920))]:
+                page.locator(f'#sizeSeg [data-s="{key}"]').click()
+                dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
+                assert tuple(dimensions) == expected, f"{key}: expected {expected}, got {dimensions}"
+        check("A056 square and story format selection updates real canvas dimensions", format_dimensions, page)
+
+        def form_undo_redo():
+            page.locator('.tabs [data-tab="quote"]').click()
+            original = page.locator("#qText").input_value()
+            changed = "A071 फॉर्म undo redo मराठी चाचणी"
+            page.locator("#qText").fill(changed)
+            page.wait_for_timeout(550)
+            page.locator("#btnUndo").click()
+            expect(page.locator("#qText")).to_have_value(original)
+            page.locator("#btnRedo").click()
+            expect(page.locator("#qText")).to_have_value(changed)
+        check("A071 form-field edits undo and redo through the UI", form_undo_redo, page)
+
         def biodata_workflow():
             page.locator('.tabs [data-tab="biodata"]').click()
             page.locator("#bdSample").click()
@@ -178,6 +220,23 @@ def main():
             expect(page.locator("#pZoom")).to_be_visible()
         check("photo upload and image asset workflow", image_upload, page)
 
+        def photo_undo_redo():
+            page.locator("#btnNewProject").click()
+            page.wait_for_timeout(300)
+            page.locator("#pPhoto").set_input_files({"name": "history-pixel.png", "mimeType": "image/png", "buffer": png})
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#btnUndo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+            page.locator("#btnRedo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह")
+            page.locator("#pPhotoRemove").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+            page.locator("#btnUndo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह")
+            page.locator("#btnRedo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+        check("A073 photo upload and removal undo and redo through the UI", photo_undo_redo, page)
+
         def export_workflow():
             with page.expect_download(timeout=10000) as download_info:
                 page.locator("#btnDownload").click()
@@ -188,6 +247,24 @@ def main():
             page.locator("#btnPrint").click()
             page.wait_for_function("window.__printCalled === true", timeout=10000)
         check("PNG download and biodata print invocation", export_workflow, page)
+
+        def png_integrity():
+            page.locator('.tabs [data-tab="quote"]').click()
+            for key, expected in [("square", (1080, 1080)), ("story", (1080, 1920))]:
+                page.locator(f'#sizeSeg [data-s="{key}"]').click()
+                with page.expect_download(timeout=15000) as download_info:
+                    page.locator("#btnDownload").click()
+                download = download_info.value
+                path = Path(download.path())
+                data = path.read_bytes()
+                assert data[:8] == bytes.fromhex("89504e470d0a1a0a"), "invalid PNG signature"
+                assert data[12:16] == b"IHDR", "missing PNG IHDR chunk"
+                dimensions = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+                assert dimensions == expected, f"{key}: expected {expected}, got {dimensions}"
+                assert b"IDAT" in data and data[-8:-4] == b"IEND", "PNG image data or IEND chunk missing"
+                assert download.suggested_filename.startswith(f"suvichar-card-{key}-")
+                assert download.suggested_filename.endswith(".png")
+        check("A088 A089 and A093 downloaded PNG files have correct dimensions, chunks and names", png_integrity, page)
 
         def mobile_layout():
             page.set_viewport_size({"width": 390, "height": 844})
