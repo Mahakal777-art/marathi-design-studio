@@ -109,7 +109,13 @@ def main():
             expect(page.locator("#bdName")).not_to_have_value("")
             saved_header = page.locator("#bdHeader").input_value()
             saved_gender = page.locator("#bdGender").input_value()
+            clear_dialogs = []
+            def accept_clear_confirmation(dialog):
+                clear_dialogs.append(dialog.message)
+                dialog.accept()
+            page.once("dialog", accept_clear_confirmation)
             page.locator("#bdClear").click()
+            assert clear_dialogs == ["बायोडाटा माहिती रिकामी करायची आहे का?"]
             expect(page.locator("#bdName")).to_have_value("")
             expect(page.locator("#bdHeader")).to_have_value(saved_header)
             expect(page.locator("#bdGender")).to_have_value(saved_gender)
