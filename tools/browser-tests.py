@@ -273,14 +273,27 @@ def main():
 
         def biodata_header_gender():
             page.locator('.tabs [data-tab="biodata"]').click()
-            header_values = page.locator("#bdHeader option").evaluate_all("(items) => items.map(item => item.value)")
-            gender_values = page.locator("#bdGender option").evaluate_all("(items) => items.map(item => item.value)")
-            assert len(header_values) >= 2 and len(gender_values) >= 2
-            page.locator("#bdHeader").select_option(header_values[1])
-            page.locator("#bdGender").select_option(gender_values[1])
-            expect(page.locator("#bdHeader")).to_have_value(header_values[1])
-            expect(page.locator("#bdGender")).to_have_value(gender_values[1])
-        check("A018 A019 biodata header and gender choices can be selected", biodata_header_gender, page)
+            header = page.locator("#bdHeader")
+            gender = page.locator("#bdGender")
+            header_values = header.locator("option").evaluate_all("(items) => items.map(item => item.value)")
+            gender_values = gender.locator("option").evaluate_all("(items) => items.map(item => item.value)")
+            assert len(header_values) == 8, f"expected 8 header choices, got {header_values}"
+            assert len(gender_values) == 2, f"expected 2 gender choices, got {gender_values}"
+            for value in header_values:
+                header.select_option(value)
+                expect(header).to_have_value(value)
+            for value in gender_values:
+                gender.select_option(value)
+                expect(gender).to_have_value(value)
+        check("A018 A019 all eight biodata headers and both gender choices are selectable", biodata_header_gender, page)
+
+        def biodata_sample_matches_legacy():
+            page.locator('.tabs [data-tab="biodata"]').click()
+            expected = page.evaluate("async () => (await import('/js/data/legacy-data.mjs')).BD_SAMPLE")
+            page.locator("#bdSample").click()
+            for field, value in expected.items():
+                expect(page.locator("#" + field)).to_have_value(value)
+        check("A020 biodata sample populates every field from the legacy reference", biodata_sample_matches_legacy, page)
 
         def biodata_photo_shape_zoom():
             page.locator('.tabs [data-tab="biodata"]').click()
@@ -552,6 +565,37 @@ def main():
             expect(page.locator("#qText")).to_have_value(text_value)
         check("A081 A082 project switching flushes edits and reopening restores content", project_switch_reopen, page)
 
+        def quote_photo_upload_remove():
+            page.locator('.tabs [data-tab="quote"]').click()
+            before_count = page.locator("#projectSelect option").count()
+            page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            page.locator("#pPhoto").set_input_files({"name": "quote-upload.png", "mimeType": "image/png", "buffer": solid_png(96, 96, (40, 120, 200, 255))})
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#pPhotoRemove").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+            expect(page.locator("#pPhotoRemove")).to_be_hidden()
+        check("A014 quote photo can be uploaded and removed", quote_photo_upload_remove, page)
+
+        def photo_undo_redo():
+            page.locator('.tabs [data-tab="quote"]').click()
+            before_count = page.locator("#projectSelect option").count()
+            page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            page.locator("#pPhoto").set_input_files({"name": "photo-history.png", "mimeType": "image/png", "buffer": solid_png(96, 96, (80, 150, 210, 255))})
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#btnUndo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+            page.locator("#btnRedo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह")
+            page.locator("#pPhotoRemove").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+            page.locator("#btnUndo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह")
+            page.locator("#btnRedo").click()
+            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
+        check("A073 photo upload and removal are reversible through undo and redo", photo_undo_redo, page)
+
         def image_reload_recovery():
             fresh_context = browser.new_context(viewport={"width": 1280, "height": 900})
             fresh_page = fresh_context.new_page()
@@ -648,14 +692,17 @@ def main():
 
         def print_image_integrity():
             page.locator('.tabs [data-tab="biodata"]').click()
+            page.locator("#advancedSizeSelect").select_option("a4")
+            expect(page.locator("#canvasSizeLabel")).to_contain_text("1240 × 1754")
             page.evaluate("window.print = () => { window.__printCalled = true; }")
             page.locator("#btnPrint").click()
             page.wait_for_function("window.__printCalled === true", timeout=10000)
             dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
+            assert dimensions == [1240, 1754], f"A4 canvas dimensions are wrong: {dimensions}"
             image_dimensions = page.locator("#printImg").evaluate("(img) => [img.naturalWidth, img.naturalHeight]")
             assert image_dimensions == dimensions, f"print image dimensions {image_dimensions} do not match canvas {dimensions}"
             assert page.locator("#printImg").get_attribute("src").startswith("blob:")
-        check("A090 biodata print image is loaded and matches the rendered canvas dimensions", print_image_integrity, page)
+        check("A090 A4 print output has exact dimensions and matches the rendered canvas", print_image_integrity, page)
 
         def png_integrity():
             page.locator('.tabs [data-tab="quote"]').click()
@@ -673,7 +720,22 @@ def main():
                 assert b"IDAT" in data and data[-8:-4] == b"IEND", "PNG image data or IEND chunk missing"
                 assert download.suggested_filename.startswith(f"suvichar-card-{key}-")
                 assert download.suggested_filename.endswith(".png")
-        check("A088 A089 and A093 downloaded PNG files have correct dimensions, chunks and names", png_integrity, page)
+        check("A088 and A089 square/story PNG files have valid bytes and exact dimensions", png_integrity, page)
+
+        def studio_specific_file_names():
+            expected = {
+                "quote": "suvichar-card",
+                "biodata": "marathi-biodata",
+                "invite": "marathi-invitation",
+                "business": "business-poster",
+            }
+            for studio, stem in expected.items():
+                page.locator(f'.tabs [data-tab="{studio}"]').click()
+                with page.expect_download(timeout=15000) as download_info:
+                    page.locator("#btnDownload").click()
+                name = download_info.value.suggested_filename
+                assert name.startswith(stem + "-") and name.endswith(".png"), f"{studio}: unexpected filename {name}"
+        check("A093 PNG filenames are specific to each of the four studios", studio_specific_file_names, page)
 
         def mobile_layout():
             page.set_viewport_size({"width": 390, "height": 844})
@@ -684,15 +746,27 @@ def main():
 
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
+            assert page.locator("#guides .gcards .gcard").count() == 4
             assert page.locator("#guides .faq details").count() == 5
-            page.locator('[data-modal="privacy"]').click()
-            expect(page.locator("#modal")).to_have_class(__import__("re").compile(r"\bopen\b"))
-            expect(page.locator("#modalBody h2")).to_contain_text("गोपनीयता")
-            page.locator("#modalX").click()
-            assert "open" not in (page.locator("#modal").get_attribute("class") or "")
+            first_faq = page.locator("#guides .faq details").first
+            first_faq.locator("summary").click()
+            expect(first_faq).to_have_attribute("open", "")
+            expected = {
+                "about": "आमच्याबद्दल",
+                "privacy": "गोपनीयता धोरण",
+                "terms": "वापराच्या अटी",
+                "contact": "संपर्क",
+            }
+            page.locator("footer").scroll_into_view_if_needed()
+            for kind, heading in expected.items():
+                page.locator(f'[data-modal="{kind}"]').click()
+                expect(page.locator("#modal")).to_have_class(__import__("re").compile(r"\bopen\b"))
+                expect(page.locator("#modalBody h2")).to_have_text(heading)
+                page.locator("#modalX").click()
+                assert "open" not in (page.locator("#modal").get_attribute("class") or "")
             for ad_id in ["ad-top-banner", "ad-mid-studio", "ad-bottom-sticky"]:
                 expect(page.locator("#" + ad_id)).to_be_attached()
-        check("A121 A122 A126 FAQ content, privacy modal and ad placeholders", modal_faq_footer_ads, page)
+        check("A121 A122 A126 guides, FAQs, all information modals and ad placeholders work", modal_faq_footer_ads, page)
 
         def footer_navigation():
             page.locator('footer [data-goto="business"]').click()
