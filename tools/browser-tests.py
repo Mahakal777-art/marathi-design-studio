@@ -13,40 +13,76 @@ from __future__ import annotations
 
 import os
 import sys
-import traceback
+from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
+from browser_evidence import build_report, write_report
 from playwright.sync_api import sync_playwright, expect
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/")
+OUTPUT_DIR = Path(os.environ.get("PLAYWRIGHT_OUTPUT_DIR", "test-results"))
 PASS = []
 FAIL = []
+OUTCOMES = []
 
 
-def check(name, fn):
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def save_report(started_at):
+    report = build_report(BASE_URL, OUTCOMES, started_at, utc_now())
+    json_path, html_path = write_report(OUTPUT_DIR, report)
+    print(f"JSON report: {json_path}")
+    print(f"HTML report: {html_path}")
+
+
+def check(name, fn, page):
+    started = perf_counter()
     try:
         fn()
         PASS.append(name)
+        OUTCOMES.append({"name": name, "status": "PASS", "duration_ms": round((perf_counter() - started) * 1000)})
         print(f"PASS  {name}")
-    except Exception as exc:  # printed evidence is retained for diagnostics
+    except Exception as exc:  # retain failure text and a screenshot for diagnosis
         FAIL.append((name, str(exc)))
+        screenshot = None
+        try:
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            screenshot = OUTPUT_DIR.joinpath("screenshots", f"failure-{len(FAIL):02d}.png")
+            page.screenshot(path=str(screenshot), full_page=True)
+            screenshot = str(screenshot)
+        except Exception:
+            screenshot = None
+        OUTCOMES.append({"name": name, "status": "FAIL", "duration_ms": round((perf_counter() - started) * 1000), "error": str(exc), "screenshot": screenshot})
         print(f"FAIL  {name}: {exc}")
 
 
 def main():
+    started_at = utc_now()
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         executable = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
         browser = p.chromium.launch(headless=True, executable_path=executable)
         context = browser.new_context(accept_downloads=True, viewport={"width": 1440, "height": 1100})
+        context.tracing.start(screenshots=True, snapshots=True, sources=True)
         page = context.new_page()
-        console_errors = []
-        page.on("pageerror", lambda error: console_errors.append(str(error)))
+        browser_errors = []
+        page.on("pageerror", lambda error: browser_errors.append(f"pageerror: {error}"))
+        page.on("console", lambda message: browser_errors.append(f"console: {message.text}") if message.type == "error" else None)
+        page.on("requestfailed", lambda request: browser_errors.append(f"requestfailed: {request.url} — {request.failure}"))
         try:
             page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
             page.locator("#preview").wait_for(state="visible", timeout=10000)
         except Exception as exc:
-            browser.close()
+            OUTCOMES.append({"name": "application navigation and ready state", "status": "BLOCKED", "error": str(exc)})
             print(f"BLOCKED: browser could not navigate to {BASE_URL}: {exc}", file=sys.stderr)
             print("This is an environment/navigation block, not a product test failure.", file=sys.stderr)
+            try:
+                context.tracing.stop(path=str(OUTPUT_DIR / "browser-trace.zip"))
+            finally:
+                save_report(started_at)
+                browser.close()
             return 2
 
         def app_shell():
@@ -54,7 +90,7 @@ def main():
             expect(page.locator("#projectSelect")).to_be_visible()
             assert page.locator(".tabs [data-tab]").count() == 4
             assert page.locator("#qCats [data-category]").count() == 12
-        check("application shell and four studios render", app_shell)
+        check("application shell and four studios render", app_shell, page)
 
         def quote_workflow():
             page.locator("#qText").fill("मराठी मजकूर चाचणी")
@@ -65,7 +101,7 @@ def main():
             assert "active" in (page.locator('#themes [data-t="mumbai"]').get_attribute("class") or "")
             assert page.locator("#fonts [data-f]").count() == 5
             assert page.locator("#textColors [data-color]").count() == 8
-        check("quote category, custom text, counter, theme, fonts and colors", quote_workflow)
+        check("quote category, custom text, counter, theme, fonts and colors", quote_workflow, page)
 
         def biodata_workflow():
             page.locator('.tabs [data-tab="biodata"]').click()
@@ -78,7 +114,7 @@ def main():
             expect(page.locator("#bdHeader")).to_have_value(saved_header)
             expect(page.locator("#bdGender")).to_have_value(saved_gender)
             expect(page.locator("#btnPrint")).to_be_visible()
-        check("biodata sample and clear semantics", biodata_workflow)
+        check("biodata sample and clear semantics", biodata_workflow, page)
 
         def invitation_workflow():
             page.locator('.tabs [data-tab="invite"]').click()
@@ -86,7 +122,7 @@ def main():
             page.locator("#invTypes [data-inv-type]").nth(1).click()
             expect(page.locator("#invName1")).to_be_visible()
             assert page.locator("#invName1").is_enabled()
-        check("all eight invitation event choices and dynamic form", invitation_workflow)
+        check("all eight invitation event choices and dynamic form", invitation_workflow, page)
 
         def business_workflow():
             page.locator('.tabs [data-tab="business"]').click()
@@ -95,7 +131,7 @@ def main():
             page.locator("#bizName").fill("चाचणी दुकान")
             page.locator("#bizHead").fill("विशेष ऑफर")
             expect(page.locator("#bizName")).to_have_value("चाचणी दुकान")
-        check("all eight business categories and editable business content", business_workflow)
+        check("all eight business categories and editable business content", business_workflow, page)
 
         def layer_editor():
             page.locator("#addTextLayer").click()
@@ -107,7 +143,7 @@ def main():
             page.locator("#toggleLayerLock").click()
             page.locator("#btnUndo").click()
             page.locator("#btnRedo").click()
-        check("layer add, text edit, lock and undo/redo controls", layer_editor)
+        check("layer add, text edit, lock and undo/redo controls", layer_editor, page)
 
         def projects_storage():
             page.locator("#btnNewProject").click()
@@ -125,7 +161,7 @@ def main():
             page.once("dialog", lambda dialog: dialog.accept())
             page.locator("#btnDeleteProject").click()
             expect(page.locator("#projectSelect option")).to_have_count(4, timeout=5000)
-        check("IndexedDB autosave and safe project deletion", projects_storage)
+        check("IndexedDB autosave and safe project deletion", projects_storage, page)
 
         def image_upload():
             # 1x1 PNG test fixture; upload processing is real, not mocked.
@@ -134,7 +170,7 @@ def main():
             page.locator("#pPhoto").set_input_files({"name": "pixel.png", "mimeType": "image/png", "buffer": png})
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
             expect(page.locator("#pZoom")).to_be_visible()
-        check("photo upload and image asset workflow", image_upload)
+        check("photo upload and image asset workflow", image_upload, page)
 
         def export_workflow():
             with page.expect_download(timeout=10000) as download_info:
@@ -145,19 +181,21 @@ def main():
             page.locator('.tabs [data-tab="biodata"]').click()
             page.locator("#btnPrint").click()
             page.wait_for_function("window.__printCalled === true", timeout=10000)
-        check("PNG download and biodata print invocation", export_workflow)
+        check("PNG download and biodata print invocation", export_workflow, page)
 
         def mobile_layout():
             page.set_viewport_size({"width": 390, "height": 844})
             expect(page.locator(".tabs")).to_be_visible()
             expect(page.locator("#preview")).to_be_visible()
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
-        check("mobile viewport layout remains within screen width", mobile_layout)
+        check("mobile viewport layout remains within screen width", mobile_layout, page)
 
-        check("no uncaught browser page errors", lambda: assert_no_errors(console_errors))
+        check("no uncaught browser console, page or request errors", lambda: assert_no_errors(browser_errors), page)
+        context.tracing.stop(path=str(OUTPUT_DIR / "browser-trace.zip"))
+        save_report(started_at)
         browser.close()
 
-    print(f"\nBROWSER RESULT: {len(PASS)} PASS, {len(FAIL)} FAIL")
+    print(f"\nBROWSER RESULT: {len(PASS)} PASS, {len(FAIL)} FAIL, {sum(1 for item in OUTCOMES if item['status'] == 'BLOCKED')} BLOCKED")
     for name, error in FAIL:
         print(f"- {name}: {error}")
     return 1 if FAIL else 0

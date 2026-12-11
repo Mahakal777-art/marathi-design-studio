@@ -24,7 +24,7 @@
 
 ## Changes on release branch
 
-1. `.github/workflows/ci.yml` — deterministic baseline workflow for PRs and `release/**` pushes; runs Node tests and existing grouped browser smoke scenarios; uploads logs.
+1. `.github/workflows/ci.yml` — deterministic baseline workflow for PRs and `release/**` pushes; runs Node tests, reporter unit tests and existing grouped browser smoke scenarios; emits JSON/HTML reports, traces and failure screenshots; uploads logs/evidence.
 2. `requirements-ci.txt` — pinned Playwright/Python dependencies.
 3. `ACCEPTANCE-GATE.md` — explicitly prevents baseline smoke CI from being mistaken for A001–A127 certification.
 4. `.gitignore` — excludes local test artifacts.
@@ -35,6 +35,8 @@
 - `npm ci`: PASS.
 - `npm test`: PASS, 20/20 Node tests, 0 failures; fresh run after final code commit.
 - Workflow YAML syntax parse: PASS.
+- Browser evidence reporter tests: 2/2 PASS.
+- Local browser attempt: 1 BLOCKED navigation result; JSON/HTML report and Playwright trace were generated.
 - Pinned installed Python packages: Playwright 1.57.0, greenlet 3.5.1, pyee 13.0.1.
 - Local Playwright browser run: BLOCKED before app load by host Chromium policy, `net::ERR_BLOCKED_BY_ADMINISTRATOR`; no browser acceptance was marked PASS.
 - GitHub Actions: NOT RUN; no GitHub repository exists and no remote can be pushed.
