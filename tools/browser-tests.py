@@ -355,12 +355,29 @@ def main():
               request.onerror = () => resolve(false);
               request.onsuccess = () => {
                 const db = request.result;
-                const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
-                get.onerror = () => resolve(false);
-                get.onsuccess = () => resolve(!!get.result?.content?.assetIds?.p);
+                const tx = db.transaction(["projects", "meta", "assets"], "readonly");
+                const projectRequest = tx.objectStore("projects").get(id);
+                const metaRequest = tx.objectStore("meta").get("last-active-project");
+                let project = null, lastActive = null, assetExists = false;
+                let projectDone = false, metaDone = false, assetDone = false;
+                const finish = () => {
+                  if (projectDone && metaDone && assetDone) resolve(!!project?.content?.assetIds?.p && assetExists && lastActive?.value === id);
+                };
+                projectRequest.onsuccess = () => {
+                  project = projectRequest.result;
+                  const assetId = project?.content?.assetIds?.p;
+                  if (!assetId) { projectDone = true; assetDone = true; finish(); return; }
+                  const assetRequest = tx.objectStore("assets").get(assetId);
+                  assetRequest.onsuccess = () => { assetExists = !!assetRequest.result; assetDone = true; projectDone = true; finish(); };
+                  assetRequest.onerror = () => { assetDone = true; projectDone = true; finish(); };
+                };
+                projectRequest.onerror = () => { projectDone = true; assetDone = true; finish(); };
+                metaRequest.onsuccess = () => { lastActive = metaRequest.result; metaDone = true; finish(); };
+                metaRequest.onerror = () => { metaDone = true; finish(); };
               };
             })""", arg=project_id, timeout=15000)
             page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("(id) => document.querySelector('#projectSelect')?.value === id", arg=project_id, timeout=15000)
             page.locator("#preview").wait_for(state="visible", timeout=10000)
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
             expect(page.locator("#pPhotoRemove")).to_be_visible()
