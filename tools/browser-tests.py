@@ -12,7 +12,9 @@ browser-native APIs that are stubbed (print/share/clipboard) from real features.
 from __future__ import annotations
 
 import os
+import struct
 import sys
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
@@ -28,6 +30,45 @@ OUTCOMES = []
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def solid_png(width=64, height=64, rgba=(220, 30, 70, 255)):
+    signature = b"\\x89PNG\\r\\n\\x1a\\n"
+    raw = b"".join(b"\\x00" + bytes(rgba) * width for _ in range(height))
+    def chunk(kind, payload):
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff)
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return signature + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def png_idat(data):
+    if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        raise AssertionError("download is not a PNG file")
+    offset, chunks = 8, []
+    while offset + 12 <= len(data):
+        length = int.from_bytes(data[offset:offset + 4], "big")
+        kind = data[offset + 4:offset + 8]
+        payload = data[offset + 8:offset + 8 + length]
+        if len(payload) != length:
+            raise AssertionError("truncated PNG chunk")
+        if kind == b"IDAT":
+            chunks.append(payload)
+        offset += 12 + length
+        if kind == b"IEND":
+            break
+    if not chunks:
+        raise AssertionError("PNG contains no IDAT data")
+    return b"".join(chunks)
+
+
+def download_png(page):
+    with page.expect_download(timeout=10000) as download_info:
+        page.locator("#btnDownload").click()
+    download = download_info.value
+    path = download.path()
+    data = Path(path).read_bytes()
+    png_idat(data)
+    return data
 
 
 def save_report(started_at):
