@@ -348,7 +348,11 @@ def main():
                 fresh_page.wait_for_function("!!document.querySelector('#projectSelect option') && !!document.querySelector('#projectSelect').value", timeout=15000)
                 fresh_page.locator('.tabs [data-tab="quote"]').click()
                 expect(fresh_page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"), timeout=15000)
-                fresh_page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+                previous_project_id = fresh_page.locator("#projectSelect").input_value()
+                before_count = fresh_page.locator("#projectSelect option").count()
+                fresh_page.locator("#btnNewProject").click()
+                expect(fresh_page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=15000)
+                fresh_page.wait_for_function("(previous) => !!document.querySelector('#projectSelect')?.value && document.querySelector('#projectSelect').value !== previous", arg=previous_project_id, timeout=15000)
                 project_id = fresh_page.locator("#projectSelect").input_value()
                 project_info = fresh_page.evaluate("""async (id) => await new Promise((resolve) => {
                   const request = indexedDB.open("marathi-design-studio");
@@ -359,14 +363,14 @@ def main():
                     const projectRequest = tx.objectStore("projects").get(id);
                     const metaRequest = tx.objectStore("meta").get("last-active-project");
                     let project = null, meta = null, projectDone = false, metaDone = false;
-                    const finish = () => { if (projectDone && metaDone) { db.close(); resolve({ studioId: project?.studioId, lastActive: meta?.value }); } };
+                    const finish = () => { if (projectDone && metaDone) { db.close(); resolve({ studioId: project?.studioId, template: project?.content?.template, lastActive: meta?.value }); } };
                     projectRequest.onsuccess = () => { project = projectRequest.result; projectDone = true; finish(); };
                     projectRequest.onerror = () => { projectDone = true; finish(); };
                     metaRequest.onsuccess = () => { meta = metaRequest.result; metaDone = true; finish(); };
                     metaRequest.onerror = () => { metaDone = true; finish(); };
                   };
                 })""", project_id)
-                assert project_info and project_info["studioId"] == "quote", f"fresh context did not start on a quote project: {project_info}"
+                assert project_info and project_info["studioId"] == "quote" and project_info["template"] != "starter", f"fresh project is not an editable Quote project: {project_info}"
                 history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
                 fresh_page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
                 expect(fresh_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
