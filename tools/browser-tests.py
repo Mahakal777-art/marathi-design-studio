@@ -173,6 +173,36 @@ def main():
             assert page.locator("#invName1").is_enabled()
         check("all eight invitation event choices and dynamic form", invitation_workflow, page)
 
+        def invitation_dynamic_fields():
+            page.locator('.tabs [data-tab="invite"]').click()
+            choices = page.locator("#invTypes [data-inv-type]")
+            assert choices.count() == 8
+            for index in range(choices.count()):
+                choice = page.locator("#invTypes [data-inv-type]").nth(index)
+                choice.click()
+                expect(page.locator("#invN1Lbl")).not_to_have_text("")
+                expect(page.locator("#invN2Lbl")).not_to_have_text("")
+                assert page.locator("#invName1").get_attribute("placeholder").strip()
+                assert page.locator("#invName2").get_attribute("placeholder").strip()
+                assert page.locator("#invVerse").input_value().strip()
+        check("A028 each invitation event updates both labels, placeholders and verse", invitation_dynamic_fields, page)
+
+        def invitation_verse_cycle():
+            page.locator('.tabs [data-tab="invite"]').click()
+            page.locator('#invTypes [data-inv-type="लग्न"]').click()
+            first = page.locator("#invVerse").input_value()
+            page.locator("#invVerseNext").click()
+            second = page.locator("#invVerse").input_value()
+            assert first and second and first != second
+            page.locator("#invVerseNext").click()
+            expect(page.locator("#invVerse")).to_have_value(first)
+            page.locator('#invTypes [data-inv-type="साखरपुडा"]').click()
+            single = page.locator("#invVerse").input_value()
+            page.locator("#invVerseNext").click()
+            expect(page.locator("#invVerse")).to_have_value(single)
+            expect(page.locator("#toast")).to_contain_text("एकच")
+        check("A030 invitation verse cycling and single-verse handling", invitation_verse_cycle, page)
+
         def business_workflow():
             page.locator('.tabs [data-tab="business"]').click()
             assert page.locator("#bizTypes [data-biz-type]").count() == 8
@@ -181,6 +211,34 @@ def main():
             page.locator("#bizHead").fill("विशेष ऑफर")
             expect(page.locator("#bizName")).to_have_value("चाचणी दुकान")
         check("all eight business categories and editable business content", business_workflow, page)
+
+        def business_contact_fields():
+            page.locator('.tabs [data-tab="business"]').click()
+            for field, value in [("bizName", "शिवगंगा स्टोअर्स"), ("bizOwner", "हेमंत पाटील")]:
+                page.locator("#" + field).fill(value)
+                expect(page.locator("#" + field)).to_have_value(value)
+        check("A037 business name and owner fields accept edits", business_contact_fields, page)
+
+        def business_content_fields():
+            page.locator('.tabs [data-tab="business"]').click()
+            for field, value in [("bizHead", "विशेष मराठी ऑफर"), ("bizDesc", "पहिली ओळ\nदुसरी ओळ")]:
+                page.locator("#" + field).fill(value)
+                expect(page.locator("#" + field)).to_have_value(value)
+        check("A038 business headline and multiline description accept edits", business_content_fields, page)
+
+        def business_offer_fields():
+            page.locator('.tabs [data-tab="business"]').click()
+            for field, value in [("bizBadge", "४०% सूट"), ("bizPrice", "फक्त ₹९९"), ("bizValid", "३१ डिसेंबर")]:
+                page.locator("#" + field).fill(value)
+                expect(page.locator("#" + field)).to_have_value(value)
+        check("A039 business badge, price and validity fields accept edits", business_offer_fields, page)
+
+        def business_contact_details():
+            page.locator('.tabs [data-tab="business"]').click()
+            for field, value in [("bizPhone", "9876543210"), ("bizAddress", "मुख्य रस्ता, पुणे")]:
+                page.locator("#" + field).fill(value)
+                expect(page.locator("#" + field)).to_have_value(value)
+        check("A040 business phone and address fields accept edits", business_contact_details, page)
 
         def layer_editor():
             page.locator("#addTextLayer").click()
@@ -193,6 +251,49 @@ def main():
             page.locator("#btnUndo").click()
             page.locator("#btnRedo").click()
         check("layer add, text edit, lock and undo/redo controls", layer_editor, page)
+
+        def layer_text_undo_redo():
+            page.locator("#addTextLayer").click()
+            original = page.locator("#layerText").input_value()
+            changed = "A070 मजकूर इतिहास चाचणी"
+            page.locator("#layerText").fill(changed)
+            page.wait_for_timeout(550)
+            page.locator("#btnUndo").click()
+            expect(page.locator("#layerText")).to_have_value(original)
+            page.locator("#btnRedo").click()
+            expect(page.locator("#layerText")).to_have_value(changed)
+        check("A070 layer text edits undo and redo through the UI", layer_text_undo_redo, page)
+
+        def theme_undo_redo():
+            page.locator('.tabs [data-tab="quote"]').click()
+            original = page.locator("#themes [data-t].active").get_attribute("data-t")
+            target = "peshwai" if original != "peshwai" else "warli"
+            page.locator(f'#themes [data-t="{target}"]').click()
+            expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            page.locator("#btnUndo").click()
+            expect(page.locator(f'#themes [data-t="{original}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            page.locator("#btnRedo").click()
+            expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+        check("A072 theme changes undo and redo through the UI", theme_undo_redo, page)
+
+        def layer_add_delete_undo_redo():
+            before = page.locator("#layerList li").count()
+            page.locator("#addTextLayer").click()
+            expect(page.locator("#layerList li")).to_have_count(before + 1)
+            page.locator("#deleteLayer").click()
+            expect(page.locator("#layerList li")).to_have_count(before)
+            page.locator("#btnUndo").click()
+            expect(page.locator("#layerList li")).to_have_count(before + 1)
+            page.locator("#btnRedo").click()
+            expect(page.locator("#layerList li")).to_have_count(before)
+        check("A076 layer creation and deletion undo and redo through the UI", layer_add_delete_undo_redo, page)
+
+        def keyboard_layer_nudge():
+            page.locator("#addTextLayer").click()
+            before = int(page.locator("#layerX").input_value())
+            page.keyboard.press("ArrowRight")
+            expect(page.locator("#layerX")).to_have_value(str(before + 1))
+        check("A114 keyboard arrow keys move the selected unlocked layer", keyboard_layer_nudge, page)
 
         def projects_storage():
             page.locator("#btnNewProject").click()
@@ -211,6 +312,36 @@ def main():
             page.locator("#btnDeleteProject").click()
             expect(page.locator("#projectSelect option")).to_have_count(4, timeout=5000)
         check("IndexedDB autosave and safe project deletion", projects_storage, page)
+
+        def project_switch_reopen():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(6, timeout=5000)
+            project_id = page.locator("#projectSelect").input_value()
+            title = "A081 project reopen verification"
+            text_value = "A082 unsaved switch मराठी मजकूर"
+            page.locator("#projectTitle").fill(title)
+            page.locator("#projectTitle").press("Tab")
+            page.locator("#qText").fill(text_value)
+            options = page.locator("#projectSelect option").evaluate_all("(items) => items.map(item => item.value)")
+            other_id = next(value for value in options if value != project_id)
+            page.locator("#projectSelect").select_option(other_id)
+            page.locator("#projectSelect").select_option(project_id)
+            expect(page.locator("#projectTitle")).to_have_value(title)
+            expect(page.locator("#qText")).to_have_value(text_value)
+        check("A081 A082 project switching flushes edits and reopening restores content", project_switch_reopen, page)
+
+        def image_reload_recovery():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator("#btnNewProject").click()
+            history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
+            page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.reload(wait_until="domcontentloaded")
+            page.locator("#preview").wait_for(state="visible", timeout=10000)
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            expect(page.locator("#pPhotoRemove")).to_be_visible()
+        check("A083 uploaded image asset and project metadata survive a full page reload", image_reload_recovery, page)
 
         def image_upload():
             # 1x1 PNG test fixture; upload processing is real, not mocked.
@@ -250,6 +381,17 @@ def main():
             page.wait_for_function("window.__printCalled === true", timeout=10000)
         check("PNG download and biodata print invocation", export_workflow, page)
 
+        def print_image_integrity():
+            page.locator('.tabs [data-tab="biodata"]').click()
+            page.evaluate("window.print = () => { window.__printCalled = true; }")
+            page.locator("#btnPrint").click()
+            page.wait_for_function("window.__printCalled === true", timeout=10000)
+            dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
+            image_dimensions = page.locator("#printImg").evaluate("(img) => [img.naturalWidth, img.naturalHeight]")
+            assert image_dimensions == dimensions, f"print image dimensions {image_dimensions} do not match canvas {dimensions}"
+            assert page.locator("#printImg").get_attribute("src").startswith("blob:")
+        check("A090 biodata print image is loaded and matches the rendered canvas dimensions", print_image_integrity, page)
+
         def png_integrity():
             page.locator('.tabs [data-tab="quote"]').click()
             for key, expected in [("square", (1080, 1080)), ("story", (1080, 1920))]:
@@ -274,6 +416,50 @@ def main():
             expect(page.locator("#preview")).to_be_visible()
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
         check("mobile viewport layout remains within screen width", mobile_layout, page)
+
+        def modal_faq_footer_ads():
+            page.locator("#guides").scroll_into_view_if_needed()
+            assert page.locator("#guides .faq details").count() == 4
+            page.locator('[data-modal="privacy"]').click()
+            expect(page.locator("#modal")).to_have_class(__import__("re").compile(r"\\bopen\\b"))
+            expect(page.locator("#modalBody h2")).to_contain_text("गोपनीयता")
+            page.locator("#modalX").click()
+            assert "open" not in (page.locator("#modal").get_attribute("class") or "")
+            for ad_id in ["ad-top", "ad-bottom", "ad-bottom-sticky"]:
+                expect(page.locator("#" + ad_id)).to_be_attached()
+        check("A121 A122 A126 FAQ content, privacy modal and ad placeholders", modal_faq_footer_ads, page)
+
+        def footer_navigation():
+            page.locator('footer [data-goto="business"]').click()
+            expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+        check("A125 footer studio navigation opens the selected studio", footer_navigation, page)
+
+        def random_quote_and_toast():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator("#btnDice").click()
+            expect(page.locator("#qText")).not_to_have_value("")
+            expect(page.locator("#toast")).to_contain_text("नवीन सुविचार", timeout=10000)
+            family = page.locator("#fonts [data-f].active").get_attribute("data-f")
+            assert page.evaluate("(family) => document.fonts.check('24px ' + JSON.stringify(family), 'मराठी')", family)
+        check("A012 A123 random quote generation loads its font and announces success", random_quote_and_toast, page)
+
+        def pwa_offline_shell():
+            offline_context = browser.new_context(viewport={"width": 1280, "height": 900})
+            offline_page = offline_context.new_page()
+            try:
+                offline_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
+                offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
+                registration = offline_page.evaluate("""async () => {
+                  const reg = await navigator.serviceWorker.ready;
+                  return { scope: reg.scope, script: reg.active && reg.active.scriptURL };
+                }""")
+                assert registration["script"] and registration["script"].endswith("/sw.js"), registration
+                offline_context.set_offline(True)
+                offline_page.reload(wait_until="domcontentloaded", timeout=15000)
+                offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
+            finally:
+                offline_context.close()
+        check("A109 A110 service worker registers and cached application shell opens offline", pwa_offline_shell, page)
 
         check("no uncaught browser console, page or request errors", lambda: assert_no_errors(browser_errors), page)
         context.tracing.stop(path=str(OUTPUT_DIR / "browser-trace.zip"))
