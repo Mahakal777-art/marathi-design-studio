@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "audit_run_id": 48824595838,
+  "candidate_count": 13,
+  "reviewed_not_findings": true,
+  "items": [
+    {
+      "file": "js/app.mjs",
+      "line": 652,
+      "pattern": ".innerHTML",
+      "classification": "constant_markup",
+      "disposition": "Internal modal content object; four fixed keys selected by data-modal buttons; no user-controlled HTML interpolation."
+    },
+    {
+      "file": "js/app.mjs",
+      "line": 685,
+      "pattern": ".innerHTML",
+      "classification": "constant_markup",
+      "disposition": "Festival banner uses fixed FESTIVALS catalog, computed date difference and static button markup; no user-controlled HTML interpolation."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 794,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 795,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 818,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 823,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 831,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 881,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 903,
+      "pattern": ".innerHTML",
+      "classification": "unused_legacy_reference",
+      "disposition": "Historical reference excluded from modular runtime asset manifest and not imported by current app. File remains byte-for-byte preserved."
+    },
+    {
+      "file": "legacy/index.legacy.html",
+      "line": 889,
+      "pattern": "fetch(",
+      "classification": "unused_legacy_reference",
+      "disposition": "Embedded service-worker code in unused legacy reference; not registered by current app."
+    },
+    {
+      "file": "sw.js",
+      "line": 35,
+      "pattern": "fetch(",
+      "classification": "same_origin_get_cache",
+      "disposition": "GET-only fetch after same-origin check; used for service-worker cache/network fallback."
+    },
+    {
+      "file": "sw.js",
+      "line": 52,
+      "pattern": "fetch(",
+      "classification": "same_origin_get_cache",
+      "disposition": "GET-only fetch after same-origin check; used for service-worker cache/network fallback."
+    },
+    {
+      "file": "tools/verify.mjs",
+      "line": 189,
+      "pattern": "fetch(",
+      "classification": "loopback_test_request",
+      "disposition": "CI verifier requests its own loopback static test server at 127.0.0.1."
+    }
+  ]
+}

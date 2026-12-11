@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "audit_run_id": 48824595838,
+  "audit_run_url": "https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48824595838",
+  "artifact_id": 16544996020,
+  "artifact_name": "marathi-design-studio-security-audit-48824595838",
+  "target_commit": "19de22c1c22ec7d19d3caec3149fb6f028c3b0ba",
+  "branch": "release/127-acceptance-closure",
+  "started_at_utc": "2026-12-11T16:24:36Z",
+  "scanner_statuses": [
+    {
+      "scanner": "npm ci",
+      "version": "10.9.2",
+      "exit_code": 0
+    },
+    {
+      "scanner": "npm audit",
+      "version": "10.9.2",
+      "command": "npm audit --audit-level=low --json",
+      "exit_code": 0,
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      }
+    },
+    {
+      "scanner": "Gitleaks working tree",
+      "version": "8.30.1",
+      "exit_code": 0,
+      "findings": 0
+    },
+    {
+      "scanner": "Gitleaks full history",
+      "version": "8.30.1",
+      "exit_code": 0,
+      "findings": 0
+    },
+    {
+      "scanner": "Semgrep",
+      "version": "1.189.0",
+      "rulesets": [
+        "p/javascript",
+        "p/secrets"
+      ],
+      "rules_executed": 106,
+      "files_scanned": 71,
+      "exit_code": 0,
+      "findings": 0,
+      "errors": 0
+    },
+    {
+      "scanner": "OSV-Scanner",
+      "version": "2.7.1",
+      "scalibr_version": "0.5.3",
+      "exit_code": 0,
+      "vulnerabilities_reported": 0
+    },
+    {
+      "scanner": "Cloudflare Pages preview HTTP verification",
+      "exit_code": 0,
+      "base_url": "https://release-127-acceptance-closu.marathi-design-studio-preview.pages.dev",
+      "paths_checked": 25,
+      "http_200": 25,
+      "failures": 0,
+      "status": "PASS"
+    }
+  ],
+  "static_pattern_inventory": {
+    "matches": 13,
+    "manual_review": "Reviewed in context; not scanner findings",
+    "disposition_document": "docs/SECURITY-AUDIT.md"
+  },
+  "limitations": [
+    "GitHub-native Dependabot/code-scanning/secret-scanning alert states not verified",
+    "No independent network packet capture or full physical-device privacy test",
+    "Latest deployment-specific URL was not separately fetched; release branch alias was independently verified"
+  ]
+}
