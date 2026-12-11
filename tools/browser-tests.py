@@ -33,8 +33,8 @@ def utc_now():
 
 
 def solid_png(width=64, height=64, rgba=(220, 30, 70, 255)):
-    signature = b"\\x89PNG\\r\\n\\x1a\\n"
-    raw = b"".join(b"\\x00" + bytes(rgba) * width for _ in range(height))
+    signature = bytes.fromhex("89504e470d0a1a0a")
+    raw = b"".join(bytes([0]) + bytes(rgba) * width for _ in range(height))
     def chunk(kind, payload):
         return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff)
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
@@ -42,7 +42,7 @@ def solid_png(width=64, height=64, rgba=(220, 30, 70, 255)):
 
 
 def png_idat(data):
-    if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
         raise AssertionError("download is not a PNG file")
     offset, chunks = 8, []
     while offset + 12 <= len(data):
