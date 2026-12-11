@@ -344,12 +344,15 @@ def main():
             page.locator('.tabs [data-tab="quote"]').click()
             expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             before_count = page.locator("#projectSelect option").count()
+            previous_project_id = page.locator("#projectSelect").input_value()
             page.locator("#btnNewProject").click()
             expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            page.wait_for_function("(previous) => !!document.querySelector('#projectSelect')?.value && document.querySelector('#projectSelect').value !== previous", arg=previous_project_id, timeout=10000)
             project_id = page.locator("#projectSelect").input_value()
             history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
             page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
-            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            label_before_reload = page.locator("#pPhotoLbl").inner_text()
+            assert "सेव्ह" in label_before_reload, f"photo upload did not reach saved UI state before reload: {label_before_reload}"
             page.wait_for_function("""async (id) => await new Promise((resolve) => {
               const request = indexedDB.open("marathi-design-studio");
               request.onerror = () => resolve(false);
@@ -379,7 +382,19 @@ def main():
             page.reload(wait_until="domcontentloaded")
             page.wait_for_function("(id) => document.querySelector('#projectSelect')?.value === id", arg=project_id, timeout=15000)
             page.locator("#preview").wait_for(state="visible", timeout=10000)
-            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            reloaded_record = page.evaluate("""async (id) => await new Promise((resolve) => {
+              const request = indexedDB.open("marathi-design-studio");
+              request.onerror = () => resolve(null);
+              request.onsuccess = () => {
+                const db = request.result;
+                const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
+                get.onsuccess = () => { const result = get.result; db.close(); resolve(result ? { assetId: result.content?.assetIds?.p || null } : null); };
+                get.onerror = () => { db.close(); resolve(null); };
+              };
+            })""", project_id)
+            label_after_reload = page.locator("#pPhotoLbl").inner_text()
+            assert reloaded_record and reloaded_record["assetId"], f"project {project_id} lost its photo asset reference after reload: {reloaded_record}"
+            assert "सेव्ह" in label_after_reload, f"photo label not hydrated after reload for project {project_id}: {label_after_reload}"
             expect(page.locator("#pPhotoRemove")).to_be_visible()
         check("A083 uploaded image asset and project metadata survive a full page reload", image_reload_recovery, page)
 
