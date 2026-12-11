@@ -552,7 +552,19 @@ function bindStudioForms() {
   $("#bdSample").addEventListener("click", () => { mutateProject(() => { Object.assign(activeForm(), BD_SAMPLE); }); hydrateForm(); toast("नमुना माहिती भरली."); });
   $("#bdClear").addEventListener("click", () => {
     if (!confirm("बायोडाटा माहिती रिकामी करायची आहे का?")) return;
-    mutateProject(() => { for (const id of BD_IDS) if (!["bdHeader", "bdGender"].includes(id)) activeForm()[id] = ""; }); hydrateForm(); toast("बायोडाटा माहिती रिकामी केली.");
+    mutateProject((project) => {
+      for (const id of BD_IDS) if (!["bdHeader", "bdGender"].includes(id)) project.content.form[id] = "";
+      // Keep the asset record: history may need it for Undo. Clear only this
+      // project's reference so the generated photo layer and preview disappear.
+      delete project.content.assetIds.bd;
+      const photoState = project.content.state.bd ||= {};
+      photoState.zoom = 1;
+      photoState.px = 0;
+      photoState.py = 0;
+    });
+    hydrateForm();
+    void renderer.loadProjectAssets().catch((error) => appError("बायोडाटा फोटो अपडेट करता आला नाही.", error));
+    toast("बायोडाटा माहिती रिकामी केली.");
   });
   $$(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
   $$('[data-goto]').forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));

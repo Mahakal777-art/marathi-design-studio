@@ -258,6 +258,44 @@ def main():
             expect(page.locator("#bdName")).not_to_have_value("")
             saved_header = page.locator("#bdHeader").input_value()
             saved_gender = page.locator("#bdGender").input_value()
+            page.locator("#bdPhoto").set_input_files({"name":"biodata-clear.png","mimeType":"image/png","buffer":solid_png()})
+            expect(page.locator("#bdPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            project_id = page.locator("#projectSelect").input_value()
+
+            def read_project():
+                return page.evaluate("""async (id) => await new Promise((resolve, reject) => {
+                  const request = indexedDB.open("marathi-design-studio");
+                  request.onerror = () => reject(request.error);
+                  request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction(["projects", "assets"], "readonly");
+                    const get = tx.objectStore("projects").get(id);
+                    get.onsuccess = () => {
+                      const project = get.result;
+                      const assetId = project?.content?.assetIds?.bd || null;
+                      const assetGet = assetId ? tx.objectStore("assets").get(assetId) : null;
+                      if (!assetGet) { db.close(); resolve({project, asset: null}); return; }
+                      assetGet.onsuccess = () => { db.close(); resolve({project, asset: assetGet.result || null}); };
+                      assetGet.onerror = () => { db.close(); reject(assetGet.error); };
+                    };
+                    get.onerror = () => { db.close(); reject(get.error); };
+                  };
+                })""", project_id)
+
+            before = read_project()
+            old_asset_id = before["project"]["content"]["assetIds"]["bd"]
+            assert before["asset"] is not None, "uploaded Biodata asset was not stored"
+
+            cancel_dialogs = []
+            def cancel_clear_confirmation(dialog):
+                cancel_dialogs.append(dialog.message)
+                dialog.dismiss()
+            page.once("dialog", cancel_clear_confirmation)
+            page.locator("#bdClear").click()
+            assert cancel_dialogs == ["बायोडाटा माहिती रिकामी करायची आहे का?"]
+            expect(page.locator("#bdName")).not_to_have_value("")
+            assert read_project()["project"]["content"]["assetIds"]["bd"] == old_asset_id, "cancel changed the photo reference"
+
             clear_dialogs = []
             def accept_clear_confirmation(dialog):
                 clear_dialogs.append(dialog.message)
@@ -265,11 +303,46 @@ def main():
             page.once("dialog", accept_clear_confirmation)
             page.locator("#bdClear").click()
             assert clear_dialogs == ["बायोडाटा माहिती रिकामी करायची आहे का?"]
+            for field in (await page.evaluate("() => import('/js/data/legacy-data.mjs').then(m => m.BD_IDS)")):
+                if field not in ("bdHeader", "bdGender"):
+                    expect(page.locator("#" + field)).to_have_value("")
+            expect(page.locator("#bdHeader")).to_have_value(saved_header)
+            expect(page.locator("#bdGender")).to_have_value(saved_gender)
+            expect(page.locator("#bdPhotoLbl")).not_to_contain_text("सेव्ह")
+            expect(page.locator("#bdPhotoRemove")).to_be_hidden()
+            page.wait_for_timeout(900)
+            cleared = read_project()
+            assert "bd" not in cleared["project"]["content"]["assetIds"], "autosaved project retained Biodata photo reference"
+            assert cleared["project"]["content"]["state"]["bd"].get("zoom", 1) == 1
+            assert cleared["project"]["content"]["state"]["bd"].get("px", 0) == 0
+            assert cleared["project"]["content"]["state"]["bd"].get("py", 0) == 0
+            photo_layer = next(layer for layer in cleared["project"]["document"]["layers"] if layer.get("id") == "photo-bd")
+            assert not photo_layer.get("assetId") and photo_layer.get("visible") is False, "Biodata photo layer still references old asset"
+
+            page.locator("#btnUndo").click()
+            expect(page.locator("#bdName")).not_to_have_value("")
+            expect(page.locator("#bdPhotoLbl")).to_contain_text("सेव्ह")
+            restored = read_project()
+            assert restored["project"]["content"]["assetIds"]["bd"] == old_asset_id, "Undo did not restore exact asset id"
+            assert restored["asset"] is not None, "Undo photo asset bytes were not retained"
+            page.locator("#btnRedo").click()
+            for field in (await page.evaluate("() => import('/js/data/legacy-data.mjs').then(m => m.BD_IDS)")):
+                if field not in ("bdHeader", "bdGender"):
+                    expect(page.locator("#" + field)).to_have_value("")
+            expect(page.locator("#bdPhotoLbl")).not_to_contain_text("सेव्ह")
+            page.wait_for_timeout(900)
+            redone = read_project()
+            assert "bd" not in redone["project"]["content"]["assetIds"], "Redo did not reapply cleared asset reference"
+
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bdName")).to_have_value("")
             expect(page.locator("#bdHeader")).to_have_value(saved_header)
             expect(page.locator("#bdGender")).to_have_value(saved_gender)
-            expect(page.locator("#btnPrint")).to_be_visible()
-        check("biodata sample and clear semantics", biodata_workflow, page)
+            expect(page.locator("#bdPhotoLbl")).not_to_contain_text("सेव्ह")
+            reloaded = read_project()
+            assert "bd" not in reloaded["project"]["content"]["assetIds"], "reload restored cleared Biodata photo reference"
+        check("Biodata Clear cancel, full reset, photo detach, autosave, reload, Undo and Redo", biodata_workflow, page)
 
         def biodata_header_gender():
             page.locator('.tabs [data-tab="biodata"]').click()
