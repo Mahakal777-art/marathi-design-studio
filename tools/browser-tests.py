@@ -271,6 +271,7 @@ def main():
 
         def theme_undo_redo():
             page.locator('.tabs [data-tab="quote"]').click()
+            expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             original = page.locator("#themes [data-t].active").get_attribute("data-t")
             target = "peshwai" if original != "peshwai" else "warli"
             page.locator(f'#themes [data-t="{target}"]').click()
@@ -345,9 +346,20 @@ def main():
             before_count = page.locator("#projectSelect option").count()
             page.locator("#btnNewProject").click()
             expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            project_id = page.locator("#projectSelect").input_value()
             history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
             page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.wait_for_function("""async (id) => await new Promise((resolve) => {
+              const request = indexedDB.open("marathi-design-studio");
+              request.onerror = () => resolve(false);
+              request.onsuccess = () => {
+                const db = request.result;
+                const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
+                get.onerror = () => resolve(false);
+                get.onsuccess = () => resolve(!!get.result?.content?.assetIds?.p);
+              };
+            })""", project_id, timeout=15000)
             page.reload(wait_until="domcontentloaded")
             page.locator("#preview").wait_for(state="visible", timeout=10000)
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
