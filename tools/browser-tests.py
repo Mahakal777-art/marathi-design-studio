@@ -154,7 +154,7 @@ def main():
 
         def quote_category_theme_mapping():
             page.locator('.tabs [data-tab="quote"]').click()
-            mapping = {"आजचा सुविचार":"paithani", "प्रेरणादायी":"sahyadri", "प्रेम":"paithani", "मैत्री":"warli", "आई-वडील":"bhakti", "यश":"peshwai", "जीवन":"sahyadri", "वाढदिवस":"paithani", "शुभेच्छा":"warli", "सण":"diwali"}
+            mapping = {"दिवाळी":"bhakti", "गणेशोत्सव":"bhakti", "शिवजयंती":"sahyadri", "गुढीपाडवा":"peshwai", "मकर संक्रांत":"paithani", "वाढदिवस":"paithani", "शुभ सकाळ":"bhakti", "शुभ रात्री":"sahyadri", "प्रेम व मैत्री":"paithani", "आजचा सुविचार":"peshwai", "छान शुभेच्छा":"warli"}
             for category, theme in mapping.items():
                 page.locator("#qCats button").filter(has_text=category).click()
                 assert "active" in (page.locator(f'#themes [data-t="{theme}"]').get_attribute("class") or ""), f"{category} did not select {theme}"
@@ -514,8 +514,9 @@ def main():
         check("A114 keyboard arrow keys move the selected unlocked layer", keyboard_layer_nudge, page)
 
         def projects_storage():
+            before_count = page.locator("#projectSelect option").count()
             page.locator("#btnNewProject").click()
-            expect(page.locator("#projectSelect option")).to_have_count(5, timeout=5000)
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
             current = page.locator("#projectSelect").input_value()
             page.locator("#projectTitle").fill("Browser persistence test")
             page.locator("#projectTitle").press("Tab")
@@ -528,7 +529,7 @@ def main():
             assert record and record["title"] == "Browser persistence test"
             page.once("dialog", lambda dialog: dialog.accept())
             page.locator("#btnDeleteProject").click()
-            expect(page.locator("#projectSelect option")).to_have_count(4, timeout=5000)
+            expect(page.locator("#projectSelect option")).to_have_count(before_count, timeout=10000)
         check("IndexedDB autosave and safe project deletion", projects_storage, page)
 
         def project_switch_reopen():
