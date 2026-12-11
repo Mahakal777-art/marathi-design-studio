@@ -254,13 +254,18 @@ def main():
 
         def layer_text_undo_redo():
             page.locator("#addTextLayer").click()
+            expect(page.locator("#layerText")).to_be_enabled()
+            page.wait_for_timeout(500)
+            layer_id = page.locator("#layerList li.is-selected").get_attribute("data-layer-id")
             original = page.locator("#layerText").input_value()
             changed = "A070 मजकूर इतिहास चाचणी"
             page.locator("#layerText").fill(changed)
             page.wait_for_timeout(550)
             page.locator("#btnUndo").click()
+            page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
             expect(page.locator("#layerText")).to_have_value(original)
             page.locator("#btnRedo").click()
+            page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
             expect(page.locator("#layerText")).to_have_value(changed)
         check("A070 layer text edits undo and redo through the UI", layer_text_undo_redo, page)
 
@@ -270,6 +275,7 @@ def main():
             target = "peshwai" if original != "peshwai" else "warli"
             page.locator(f'#themes [data-t="{target}"]').click()
             expect(page.locator(f'#themes [data-t="{target}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+            page.wait_for_timeout(250)
             page.locator("#btnUndo").click()
             expect(page.locator(f'#themes [data-t="{original}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             page.locator("#btnRedo").click()
@@ -315,8 +321,10 @@ def main():
 
         def project_switch_reopen():
             page.locator('.tabs [data-tab="quote"]').click()
+            expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+            before_count = page.locator("#projectSelect option").count()
             page.locator("#btnNewProject").click()
-            expect(page.locator("#projectSelect option")).to_have_count(6, timeout=5000)
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
             project_id = page.locator("#projectSelect").input_value()
             title = "A081 project reopen verification"
             text_value = "A082 unsaved switch मराठी मजकूर"
@@ -333,7 +341,10 @@ def main():
 
         def image_reload_recovery():
             page.locator('.tabs [data-tab="quote"]').click()
+            expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+            before_count = page.locator("#projectSelect option").count()
             page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
             history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
             page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
@@ -354,8 +365,11 @@ def main():
 
         def photo_undo_redo():
             history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
+            page.locator('.tabs [data-tab="quote"]').click()
+            expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+            before_count = page.locator("#projectSelect option").count()
             page.locator("#btnNewProject").click()
-            page.wait_for_timeout(300)
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
             page.locator("#pPhoto").set_input_files({"name": "history-pixel.png", "mimeType": "image/png", "buffer": history_png})
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
             page.locator("#btnUndo").click()
@@ -419,7 +433,7 @@ def main():
 
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
-            assert page.locator("#guides .faq details").count() == 4
+            assert page.locator("#guides .faq details").count() == 5
             page.locator('[data-modal="privacy"]').click()
             expect(page.locator("#modal")).to_have_class(__import__("re").compile(r"\bopen\b"))
             expect(page.locator("#modalBody h2")).to_contain_text("गोपनीयता")
