@@ -282,6 +282,7 @@ def main():
                   };
                 })""", project_id)
 
+            page.wait_for_timeout(900)
             before = read_project()
             old_asset_id = before["project"]["content"]["assetIds"]["bd"]
             assert before["asset"] is not None, "uploaded Biodata asset was not stored"
@@ -303,7 +304,7 @@ def main():
             page.once("dialog", accept_clear_confirmation)
             page.locator("#bdClear").click()
             assert clear_dialogs == ["बायोडाटा माहिती रिकामी करायची आहे का?"]
-            for field in (await page.evaluate("() => import('/js/data/legacy-data.mjs').then(m => m.BD_IDS)")):
+            for field in (page.evaluate("() => import('/js/data/legacy-data.mjs').then(m => m.BD_IDS)")):
                 if field not in ("bdHeader", "bdGender"):
                     expect(page.locator("#" + field)).to_have_value("")
             expect(page.locator("#bdHeader")).to_have_value(saved_header)
@@ -326,7 +327,7 @@ def main():
             assert restored["project"]["content"]["assetIds"]["bd"] == old_asset_id, "Undo did not restore exact asset id"
             assert restored["asset"] is not None, "Undo photo asset bytes were not retained"
             page.locator("#btnRedo").click()
-            for field in (await page.evaluate("() => import('/js/data/legacy-data.mjs').then(m => m.BD_IDS)")):
+            for field in (page.evaluate("() => import('/js/data/legacy-data.mjs').then(m => m.BD_IDS)")):
                 if field not in ("bdHeader", "bdGender"):
                     expect(page.locator("#" + field)).to_have_value("")
             expect(page.locator("#bdPhotoLbl")).not_to_contain_text("सेव्ह")
