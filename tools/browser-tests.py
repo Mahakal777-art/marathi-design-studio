@@ -362,9 +362,27 @@ def main():
               };
             })""", arg=project_id, timeout=10000)
             history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
+            page.locator("#pPhoto").evaluate("(input) => { input.value = ''; }")
             page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
+            page.wait_for_timeout(350)
             label_before_reload = page.locator("#pPhotoLbl").inner_text()
-            assert "सेव्ह" in label_before_reload, f"photo upload did not reach saved UI state before reload: {label_before_reload}"
+            upload_debug = page.evaluate("""async () => {
+              const input = document.querySelector("#pPhoto");
+              const id = document.querySelector("#projectSelect")?.value;
+              const toast = document.querySelector("#toast")?.textContent || "";
+              const request = indexedDB.open("marathi-design-studio");
+              const record = await new Promise((resolve) => {
+                request.onerror = () => resolve(null);
+                request.onsuccess = () => {
+                  const db = request.result;
+                  const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
+                  get.onsuccess = () => { const value = get.result; db.close(); resolve(value ? { studioId: value.studioId, template: value.content?.template, assetIds: value.content?.assetIds } : null); };
+                  get.onerror = () => { db.close(); resolve(null); };
+                };
+              });
+              return { projectId: id, disabled: input?.disabled, fileCount: input?.files?.length, label: document.querySelector("#pPhotoLbl")?.textContent, toast, record };
+            }""")
+            assert "सेव्ह" in label_before_reload, f"photo upload did not reach saved UI state before reload: label={label_before_reload}; debug={upload_debug}"
             page.wait_for_function("""async (id) => await new Promise((resolve) => {
               const request = indexedDB.open("marathi-design-studio");
               request.onerror = () => resolve(false);
