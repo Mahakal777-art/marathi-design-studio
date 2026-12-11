@@ -1,0 +1,12 @@
+{
+  "name": "marathi-design-studio",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Modular Marathi Design Studio with Canvas editor and static Cloudflare Pages deployment.",
+  "scripts": {
+    "verify": "node tools/verify.mjs",
+    "test": "node tools/verify.mjs && node --test tools/unit-tests.mjs",
+    "test:browser": "python tools/browser-tests.py"
+  }
+}
