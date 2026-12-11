@@ -144,6 +144,47 @@ def main():
             assert page.locator("#textColors [data-color]").count() == 8
         check("quote category, custom text, counter, theme, fonts and colors", quote_workflow, page)
 
+        def quote_character_limit():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator("#qText").fill("अ" * 321)
+            actual = page.locator("#qText").input_value()
+            assert len(actual) == 320, f"expected 320-character limit, got {len(actual)}"
+            expect(page.locator("#qCount")).to_have_text("320")
+        check("A009 custom quote input enforces the 320-character limit and counter", quote_character_limit, page)
+
+        def quote_category_theme_mapping():
+            page.locator('.tabs [data-tab="quote"]').click()
+            mapping = {"आजचा सुविचार":"paithani", "प्रेरणादायी":"sahyadri", "प्रेम":"paithani", "मैत्री":"warli", "आई-वडील":"bhakti", "यश":"peshwai", "जीवन":"sahyadri", "वाढदिवस":"paithani", "शुभेच्छा":"warli", "सण":"diwali"}
+            for category, theme in mapping.items():
+                page.locator("#qCats button").filter(has_text=category).click()
+                assert "active" in (page.locator(f'#themes [data-t="{theme}"]').get_attribute("class") or ""), f"{category} did not select {theme}"
+        check("A013 quote categories automatically select their documented theme", quote_category_theme_mapping, page)
+
+        def quote_profile_and_content_reload():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator("#pName").fill("A011 हेमंत पाटील")
+            page.locator("#pSub").fill("A011 उपशीर्षक")
+            page.locator("#qText").fill("A016 मराठी सुविचार मजकूर रीलोड चाचणी")
+            page.wait_for_timeout(900)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            expect(page.locator("#pName")).to_have_value("A011 हेमंत पाटील")
+            expect(page.locator("#pSub")).to_have_value("A011 उपशीर्षक")
+            expect(page.locator("#qText")).to_have_value("A016 मराठी सुविचार मजकूर रीलोड चाचणी")
+        check("A011 A016 quote sender subtitle and quote content survive reload", quote_profile_and_content_reload, page)
+
+        def quote_photo_crop_zoom():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator("#pPhoto").set_input_files({"name":"quote-crop.png","mimeType":"image/png","buffer":solid_png()})
+            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#cropModeToggle").click()
+            expect(page.locator("#cropModeToggle")).to_have_attribute("aria-pressed", "true")
+            page.locator("#pZoom").evaluate("(el) => { el.value='1.8'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            expect(page.locator("#pZoom")).to_have_value("1.8")
+            page.locator("#cropModeToggle").click()
+            expect(page.locator("#cropModeToggle")).to_have_attribute("aria-pressed", "false")
+        check("A015 quote photo crop mode and zoom controls respond to user input", quote_photo_crop_zoom, page)
+
         def font_choices():
             buttons = page.locator("#fonts [data-f]")
             assert buttons.count() == 5
@@ -167,6 +208,30 @@ def main():
                 selected = page.locator(f'#textColors [data-color="{value}"]')
                 assert "active" in (selected.get_attribute("class") or ""), f"color not selected: {value}"
         check("A052 all eight text colours can be selected", color_choices, page)
+
+        def background_photo_overlay():
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.locator('#themes [data-t="photo"]').click()
+            expect(page.locator("#bgField")).to_be_visible()
+            page.locator("#bgPhoto").set_input_files({"name":"background-photo.png","mimeType":"image/png","buffer":solid_png(96,96,(20,120,180,255))})
+            expect(page.locator("#bgPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#bgOverlay").evaluate("(el) => { el.value='0.7'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            expect(page.locator("#bgOverlay")).to_have_value("0.7")
+            was_on = "on" in (page.locator("#bgDark").get_attribute("class") or "")
+            page.locator("#bgDark").click()
+            assert ("on" in (page.locator("#bgDark").get_attribute("class") or "")) != was_on
+        check("A049 background photo and dark overlay controls update the design", background_photo_overlay, page)
+
+        def font_scale_stickers_watermark():
+            page.locator("#fontScale").evaluate("(el) => { el.value='1.25'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            expect(page.locator("#fontScale")).to_have_value("1.25")
+            for element_id in ["stickers", "watermark"]:
+                before = "on" in (page.locator("#" + element_id).get_attribute("class") or "")
+                page.locator("#" + element_id).click()
+                after = "on" in (page.locator("#" + element_id).get_attribute("class") or "")
+                assert after != before, f"{element_id} switch did not toggle"
+                page.locator("#" + element_id).click()
+        check("A053 A054 A055 font scale stickers and watermark controls work", font_scale_stickers_watermark, page)
 
         def format_dimensions():
             for key, expected in [("square", (1080, 1080)), ("story", (1080, 1920))]:
@@ -206,6 +271,49 @@ def main():
             expect(page.locator("#btnPrint")).to_be_visible()
         check("biodata sample and clear semantics", biodata_workflow, page)
 
+        def biodata_header_gender():
+            page.locator('.tabs [data-tab="biodata"]').click()
+            header_values = page.locator("#bdHeader option").evaluate_all("(items) => items.map(item => item.value)")
+            gender_values = page.locator("#bdGender option").evaluate_all("(items) => items.map(item => item.value)")
+            assert len(header_values) >= 2 and len(gender_values) >= 2
+            page.locator("#bdHeader").select_option(header_values[1])
+            page.locator("#bdGender").select_option(gender_values[1])
+            expect(page.locator("#bdHeader")).to_have_value(header_values[1])
+            expect(page.locator("#bdGender")).to_have_value(gender_values[1])
+        check("A018 A019 biodata header and gender choices can be selected", biodata_header_gender, page)
+
+        def biodata_photo_shape_zoom():
+            page.locator('.tabs [data-tab="biodata"]').click()
+            before_count = page.locator("#projectSelect option").count()
+            previous_id = page.locator("#projectSelect").input_value()
+            page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            page.wait_for_function("(previous) => document.querySelector('#projectSelect')?.value !== previous", arg=previous_id, timeout=10000)
+            page.locator("#bdPhoto").set_input_files({"name":"biodata-photo.png","mimeType":"image/png","buffer":solid_png()})
+            expect(page.locator("#bdPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator('#bdPhotoShape [data-v="portrait"]').click()
+            assert "active" in (page.locator('#bdPhotoShape [data-v="portrait"]').get_attribute("class") or "")
+            page.locator("#bdZoom").evaluate("(el) => { el.value='1.75'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            expect(page.locator("#bdZoom")).to_have_value("1.75")
+            page.locator('#bdPhotoShape [data-v="circle"]').click()
+            assert "active" in (page.locator('#bdPhotoShape [data-v="circle"]').get_attribute("class") or "")
+            page.locator("#bdPhotoRemove").click()
+            expect(page.locator("#bdPhotoLbl")).not_to_contain_text("सेव्ह")
+        check("A022 A023 A024 biodata photo upload removal crop shape and zoom", biodata_photo_shape_zoom, page)
+
+        def biodata_reload_persistence():
+            page.locator('.tabs [data-tab="biodata"]').click()
+            page.locator("#bdName").fill("A025 चि. आर्यन देशमुख")
+            page.locator("#bdFather").fill("सुरेश देशमुख")
+            page.locator("#bdPhone").fill("9876543210")
+            page.wait_for_timeout(900)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            expect(page.locator("#bdName")).to_have_value("A025 चि. आर्यन देशमुख")
+            expect(page.locator("#bdFather")).to_have_value("सुरेश देशमुख")
+            expect(page.locator("#bdPhone")).to_have_value("9876543210")
+        check("A025 biodata form fields autosave and restore after reload", biodata_reload_persistence, page)
+
         def invitation_workflow():
             page.locator('.tabs [data-tab="invite"]').click()
             assert page.locator("#invTypes [data-inv-type]").count() == 8
@@ -244,6 +352,40 @@ def main():
             expect(page.locator("#toast")).to_contain_text("एकच")
         check("A030 invitation verse cycling and single-verse handling", invitation_verse_cycle, page)
 
+        def invitation_live_preview():
+            page.locator('.tabs [data-tab="invite"]').click()
+            page.locator('#invTypes [data-inv-type="लग्न"]').click()
+            before = page.locator("#preview").evaluate("(canvas) => canvas.toDataURL()")
+            for field, value in [("invName1","A031 वराचे नाव"),("invName2","A031 वधूचे नाव"),("invDate","१५ जानेवारी २०२७"),("invTime","सकाळी १० वाजता"),("invVenue","पुणे"),("invHost","देशमुख परिवार"),("invPhone","9876543210")]:
+                page.locator("#" + field).fill(value)
+            page.wait_for_timeout(500)
+            after = page.locator("#preview").evaluate("(canvas) => canvas.toDataURL()")
+            assert after != before, "invitation form edits did not change the rendered canvas"
+            expect(page.locator("#invName1")).to_have_value("A031 वराचे नाव")
+            expect(page.locator("#invName2")).to_have_value("A031 वधूचे नाव")
+        check("A031 A032 invitation names date venue and contact render into the live preview", invitation_live_preview, page)
+
+        def invitation_story_size():
+            page.locator('.tabs [data-tab="invite"]').click()
+            before_count = page.locator("#projectSelect option").count()
+            previous_id = page.locator("#projectSelect").input_value()
+            page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            page.wait_for_function("(previous) => document.querySelector('#projectSelect')?.value !== previous", arg=previous_id, timeout=10000)
+            dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
+            assert dimensions == [1080, 1920], f"new invitation project should default to Story size, got {dimensions}"
+        check("A034 new invitation projects default to 1080 by 1920 Story size", invitation_story_size, page)
+
+        def invitation_photo_upload_zoom_remove():
+            page.locator('.tabs [data-tab="invite"]').click()
+            page.locator("#invPhoto").set_input_files({"name":"invitation-photo.png","mimeType":"image/png","buffer":solid_png()})
+            expect(page.locator("#invPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#invZoom").evaluate("(el) => { el.value='1.8'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            expect(page.locator("#invZoom")).to_have_value("1.8")
+            page.locator("#invPhotoRemove").click()
+            expect(page.locator("#invPhotoLbl")).not_to_contain_text("सेव्ह")
+        check("A033 invitation photo upload zoom and removal work", invitation_photo_upload_zoom_remove, page)
+
         def business_workflow():
             page.locator('.tabs [data-tab="business"]').click()
             assert page.locator("#bizTypes [data-biz-type]").count() == 8
@@ -280,6 +422,34 @@ def main():
                 page.locator("#" + field).fill(value)
                 expect(page.locator("#" + field)).to_have_value(value)
         check("A040 business phone and address fields accept edits", business_contact_details, page)
+
+        def business_photo_upload_zoom_remove():
+            page.locator('.tabs [data-tab="business"]').click()
+            before_count = page.locator("#projectSelect option").count()
+            previous_id = page.locator("#projectSelect").input_value()
+            page.locator("#btnNewProject").click()
+            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
+            page.wait_for_function("(previous) => document.querySelector('#projectSelect')?.value !== previous", arg=previous_id, timeout=10000)
+            page.locator("#bizPhoto").set_input_files({"name":"business-photo.png","mimeType":"image/png","buffer":solid_png()})
+            expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#bizZoom").evaluate("(el) => { el.value='1.9'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            expect(page.locator("#bizZoom")).to_have_value("1.9")
+            page.locator("#bizPhotoRemove").click()
+            expect(page.locator("#bizPhotoLbl")).not_to_contain_text("सेव्ह")
+        check("A041 A042 business photo upload zoom and removal work", business_photo_upload_zoom_remove, page)
+
+        def business_reload_persistence():
+            page.locator('.tabs [data-tab="business"]').click()
+            page.locator("#bizName").fill("A043 शिवगंगा व्यवसाय")
+            page.locator("#bizOwner").fill("हेमंत पाटील")
+            page.locator("#bizAddress").fill("मुख्य बाजारपेठ, पुणे")
+            page.wait_for_timeout(900)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            expect(page.locator("#bizName")).to_have_value("A043 शिवगंगा व्यवसाय")
+            expect(page.locator("#bizOwner")).to_have_value("हेमंत पाटील")
+            expect(page.locator("#bizAddress")).to_have_value("मुख्य बाजारपेठ, पुणे")
+        check("A043 business details autosave and restore after reload", business_reload_persistence, page)
 
         def layer_editor():
             page.locator("#addTextLayer").click()
