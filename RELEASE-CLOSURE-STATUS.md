@@ -1,51 +1,70 @@
 # Marathi Design Studio — Release Closure Status
 
-**Release state: OPEN — NOT CERTIFIED**
+**Release state: OPEN — NOT CERTIFIED**  
 **Updated:** 2026-12-11
 
 ## Git state
 
 - Repository: https://github.com/Mahakal777-art/marathi-design-studio
 - Working branch: `release/127-acceptance-closure`
-- Latest application/test commit: `f433902f2b6ee743bdb719c8901a727c172d1f35`
-- Latest verified workflow: [Run #38](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48805163357)
-- Run #38 conclusion: SUCCESS.
+- Baseline source commit for this checkpoint: `d87fcea7126dd6303acd65cf72f286f703ff1944`
+- Latest verified CI workflow at checkpoint start: [Run #39](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48805988656)
+- Run #39 conclusion: SUCCESS.
 - `legacy/index.legacy.html` remains unchanged at blob SHA `ab154020a3b0cd083881b7446d3f5261fc617f29`.
 
-## Verified CI evidence
+## Verified CI and preview evidence
 
-- Node unit tests: 21 PASS, 0 FAIL.
-- Browser smoke: 50 PASS, 0 FAIL, 0 BLOCKED.
-- Python browser evidence reporter: PASS.
+- Run #39 Node unit tests: 21 PASS, 0 FAIL.
+- Run #39 grouped browser smoke scenarios: 50 PASS, 0 FAIL, 0 BLOCKED.
+- Python browser evidence reporter tests: PASS.
 - Source verifier: PASS.
 - Chromium setup and static application server: PASS.
-- CI artifact: `marathi-design-studio-ci-48805163357` (artifact ID `16533786589`).
-- Browser report: `test-results/report.json`.
-- Browser log: `artifacts/browser-smoke.log`.
+- CI artifact: `marathi-design-studio-ci-48805988656` (artifact ID `16533868249`).
+- The workflow label explicitly states that the grouped smoke suite is not A001–A127 certification.
 
-The two Run #36 defects now have passing end-to-end evidence:
-- Biodata Clear: cancel preserves state; confirm clears intended fields while retaining header and gender; photo reference detaches; autosave and reload preserve cleared state; Undo restores the exact photo reference and form; Redo reapplies the cleared state.
-- A090: the generated print PNG is checked for PNG signature, MIME type, byte size, IHDR dimensions, exact 1240 × 1754 canvas size, A4 aspect ratio and nonblank pixels.
+A separate preview deployment is live:
+- Project: `marathi-design-studio-preview`
+- Preview: https://eb9ec364.marathi-design-studio-preview.pages.dev
+- Deployment: `eb9ec364-d6b2-4932-a8a3-3f05ebf9e885`
+- Environment: preview.
+- Source metadata: branch `release/127-acceptance-closure`, commit `d87fcea7126dd6303acd65cf72f286f703ff1944`.
+- Public HTTPS root and required runtime assets were fetched successfully. Security response headers and CSP were observed.
+- A hosted Playwright run completed 50 PASS / 0 FAIL / 0 BLOCKED after test-only CSP-compatible adjustments made in a temporary test-harness copy. Those adjustments have not yet been committed; see `docs/DEPLOYMENT-VERIFICATION.md`.
 
-Run #37 recorded 49 PASS, 1 FAIL (the missing `pytest` test symbol). The assertion was changed to a standard-library numeric tolerance. Run #38 passes.
+## Cloudflare source integration and safety
+
+- A new standalone Pages preview project was created because the connected account had no existing Pages project.
+- Cloudflare Git integration could not be attached: the Pages API returned error `8000011` (internal issue with the Pages Git installation).
+- The current deployment was made through Direct Upload from the immutable release commit. It is not automatically connected to GitHub.
+- No custom domain, DNS zone, production deployment or production routing change was made.
+- The unrelated `autumn-dust-2202` Worker and `shivganga-tenders` D1 database were not repurposed.
+- See `docs/DEPLOYMENT-VERIFICATION.md`.
 
 ## Acceptance register
 
-See `docs/A001-A127-TRACEABILITY.md`. Only criteria with a directly matching executed Run #38 scenario are marked PASS. The grouped smoke suite is not treated as 127 individual acceptance tests. Unmatched criteria remain BLOCKED or NOT RUN.
+See `docs/A001-A127-TRACEABILITY.md`.
 
-## Cloudflare Pages
+- Evidence-based PASS: **79 / 127**
+- BLOCKED: **48 / 127**
+- Preview deployment and hosted browser checks do not automatically change trace-register statuses.
+- The separate criterion-focused exploratory script is not committed and had unresolved assertions; it does not contribute to the PASS count.
+- No unmatched criterion is promoted to PASS by inference or grouped test coverage.
 
-- Deployment was not performed.
-- Repository includes `release/cloudflare-upload.zip`; previously documented SHA-256: `688f4f9d1bd0978ea2005a73d86fe3b941ecfbadf551b209f434eb9fba6ba765`.
-- No Cloudflare Pages API/CLI/connector is available in the current connected tools.
-- No Wrangler config or Pages deployment workflow exists on this branch.
-- Required access to deploy a preview: an authenticated Cloudflare account session or scoped Cloudflare API token with permission to create a deployment on the existing Pages project. Production routing and resources were not changed.
+## Security audit
+
+- A dedicated pinned-tool security workflow has been added.
+- Gitleaks working-tree and full-history scans, Semgrep, OSV-Scanner, npm audit and deployed-preview checks are **PENDING until the new workflow executes**.
+- No claim of “no vulnerabilities” is made.
+- GitHub-native Dependabot, code-scanning and secret-scanning alerts were not accessible through the connected GitHub read interface; their state remains NOT VERIFIED.
+- See `docs/SECURITY-AUDIT.md`.
 
 ## Remaining gate
 
 - A001–A127: NOT CERTIFIED.
-- Criteria without matching CI assertions: BLOCKED or NOT RUN in the traceability register.
-- Full physical-device/manual visual acceptance: NOT RUN.
-- Cloudflare preview and deployed URL verification: BLOCKED on Cloudflare access.
+- Current acceptance tally: 79 PASS / 48 BLOCKED.
+- Full independently committed acceptance coverage of all 48 remaining rows: NOT COMPLETE.
+- Security findings and scanner disposition: PENDING.
+- GitHub-to-Cloudflare Pages automatic source integration: BLOCKED by Cloudflare Git integration error.
+- Physical-device/manual print-to-PDF and two-version service-worker upgrade checks: NOT RUN.
 
 **Decision: OPEN — NOT CERTIFIED.**

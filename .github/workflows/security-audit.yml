@@ -1,0 +1,243 @@
+name: Marathi Design Studio Security Audit
+
+on:
+  push:
+    branches:
+      - 'release/**'
+  pull_request:
+    branches:
+      - 'release/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mds-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  security:
+    name: Dependency, secret, static and preview security checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PREVIEW_BASE_URL: https://eb9ec364.marathi-design-studio-preview.pages.dev
+      EVIDENCE_DIR: evidence/security-audit
+    steps:
+      - name: Checkout complete release history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create evidence directory and execution metadata
+        shell: bash
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          printf 'commit=%s\nbranch=%s\nevent=%s\nrun_id=%s\nstarted_utc=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_REF_NAME" "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" \
+            > "$EVIDENCE_DIR/execution.txt"
+          printf 'scanner\texit_code\n' > "$EVIDENCE_DIR/scanner-status.tsv"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+
+      - name: Install committed lockfile dependencies
+        shell: bash
+        run: |
+          set +e
+          npm ci --ignore-scripts 2>&1 | tee "$EVIDENCE_DIR/npm-ci.log"
+          code=${PIPESTATUS[0]}
+          printf 'npm ci\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          exit 0
+
+      - name: Record Node and npm versions
+        run: |
+          node --version | tee "$EVIDENCE_DIR/node-version.txt"
+          npm --version | tee "$EVIDENCE_DIR/npm-version.txt"
+
+      - name: npm audit using committed package-lock.json
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=low --json > "$EVIDENCE_DIR/npm-audit.json" 2> "$EVIDENCE_DIR/npm-audit.stderr"
+          code=$?
+          printf 'npm audit\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "npm_audit_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Install pinned Gitleaks 8.30.1
+        shell: bash
+        run: |
+          set -e
+          archive=gitleaks_8.30.1_linux_x64.tar.gz
+          url="https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$archive"
+          curl --fail --silent --show-error --location "$url" --output "$RUNNER_TEMP/$archive"
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  '"$RUNNER_TEMP/$archive" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version | tee "$EVIDENCE_DIR/gitleaks-version.txt"
+
+      - name: Scan current files with Gitleaks
+        shell: bash
+        run: |
+          set +e
+          "$RUNNER_TEMP/gitleaks" dir --redact --report-format json \
+            --report-path "$EVIDENCE_DIR/gitleaks-working-tree.json" .
+          code=$?
+          printf 'gitleaks dir (working tree)\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "gitleaks_worktree_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Scan complete Git history with Gitleaks
+        shell: bash
+        run: |
+          set +e
+          "$RUNNER_TEMP/gitleaks" git --redact --report-format json \
+            --report-path "$EVIDENCE_DIR/gitleaks-history.json" .
+          code=$?
+          printf 'gitleaks git (full history)\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "gitleaks_history_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Install pinned Semgrep 1.189.0
+        shell: bash
+        run: |
+          set -e
+          python -m pip install --disable-pip-version-check 'semgrep==1.189.0'
+          semgrep --version | tee "$EVIDENCE_DIR/semgrep-version.txt"
+
+      - name: Run Semgrep JavaScript and secrets rulesets
+        shell: bash
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          set +e
+          semgrep scan --config p/javascript --config p/secrets --error \
+            --json --output "$EVIDENCE_DIR/semgrep.json" .
+          code=$?
+          printf 'Semgrep p/javascript + p/secrets\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "semgrep_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Set up Go for OSV-Scanner
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.2'
+          cache: false
+
+      - name: Install pinned OSV-Scanner v2.7.1
+        shell: bash
+        run: |
+          set -e
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+          "$(go env GOPATH)/bin/osv-scanner" --version | tee "$EVIDENCE_DIR/osv-scanner-version.txt"
+
+      - name: Scan dependency manifests with OSV-Scanner
+        shell: bash
+        run: |
+          set +e
+          "$(go env GOPATH)/bin/osv-scanner" scan source -r . --format json \
+            --output-file "$EVIDENCE_DIR/osv-scanner.json"
+          code=$?
+          printf 'OSV-Scanner v2.7.1\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "osv_scanner_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Record security-sensitive source patterns for manual review
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          patterns = {
+              "eval(": "dynamic evaluation",
+              "new Function": "dynamic function construction",
+              ".innerHTML": "HTML string insertion",
+              "insertAdjacentHTML": "HTML string insertion",
+              "document.write": "document write",
+              "XMLHttpRequest": "network request",
+              "fetch(": "network request",
+              "WebSocket": "socket connection",
+              "sendBeacon": "beacon transmission",
+          }
+          findings = []
+          for path in sorted(Path(".").rglob("*")):
+              if not path.is_file() or path.suffix not in {".js", ".mjs", ".html"}:
+                  continue
+              if any(part in {".git", "node_modules"} for part in path.parts):
+                  continue
+              try:
+                  lines = path.read_text(encoding="utf-8").splitlines()
+              except (UnicodeError, OSError):
+                  continue
+              for number, line in enumerate(lines, 1):
+                  for needle, label in patterns.items():
+                      if needle in line:
+                          findings.append({
+                              "file": str(path),
+                              "line": number,
+                              "pattern": needle,
+                              "classification": label,
+                              "source_line": line.strip()[:500],
+                              "manual_validation": "PENDING"
+                          })
+          report = {
+              "target_commit": "${{ github.sha }}",
+              "patterns": list(patterns),
+              "finding_count": len(findings),
+              "findings": findings
+          }
+          Path("evidence/security-audit/static-pattern-review.json").write_text(
+              json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print("static_pattern_matches=", len(findings))
+          PY
+
+      - name: Verify deployed preview and security headers
+        shell: bash
+        run: |
+          set +e
+          python tools/deployment-verification.py \
+            --base-url "$PREVIEW_BASE_URL" \
+            --commit "$GITHUB_SHA" \
+            --output "$EVIDENCE_DIR/deployment-verification.json"
+          code=$?
+          printf 'Cloudflare Pages preview HTTP verification\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "preview_verification_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Evaluate scanner and verification exit codes
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import csv, sys
+          from pathlib import Path
+          path = Path("evidence/security-audit/scanner-status.tsv")
+          rows = list(csv.DictReader(path.open(), delimiter="\t"))
+          failures = [(row["scanner"], row["exit_code"]) for row in rows if row["exit_code"] != "0"]
+          print("Recorded checks:", len(rows))
+          for name, code in failures:
+              print(f"NONZERO: {name}: exit {code}")
+          if failures:
+              print("Audit is not clear. Inspect every report and disposition each finding.")
+              sys.exit(1)
+          print("All recorded checks exited 0; manual review of scanner findings is still required.")
+          PY
+
+      - name: Upload machine-readable audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marathi-design-studio-security-audit-${{ github.run_id }}
+          path: evidence/security-audit/
+          if-no-files-found: warn
+          retention-days: 90
