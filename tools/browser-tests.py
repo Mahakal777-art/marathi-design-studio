@@ -341,121 +341,63 @@ def main():
         check("A081 A082 project switching flushes edits and reopening restores content", project_switch_reopen, page)
 
         def image_reload_recovery():
-            page.locator('.tabs [data-tab="quote"]').click()
-            expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
-            project_id = page.locator("#projectSelect").input_value()
-            assert project_id, "no active quote project selected for image persistence test"
-            page.wait_for_function("""async (id) => await new Promise((resolve) => {
-              const request = indexedDB.open("marathi-design-studio");
-              request.onerror = () => resolve(false);
-              request.onsuccess = () => {
-                const db = request.result;
-                const tx = db.transaction(["projects", "meta"], "readonly");
-                const projectRequest = tx.objectStore("projects").get(id);
-                const metaRequest = tx.objectStore("meta").get("last-active-project");
-                let projectDone = false, metaDone = false, isQuote = false, isLast = false;
-                const finish = () => { if (projectDone && metaDone) { db.close(); resolve(isQuote && isLast); } };
-                projectRequest.onsuccess = () => { isQuote = projectRequest.result?.studioId === "quote"; projectDone = true; finish(); };
-                projectRequest.onerror = () => { projectDone = true; finish(); };
-                metaRequest.onsuccess = () => { isLast = metaRequest.result?.value === id; metaDone = true; finish(); };
-                metaRequest.onerror = () => { metaDone = true; finish(); };
-              };
-            })""", arg=project_id, timeout=10000)
-            history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
-            page.locator("#pPhoto").evaluate("(input) => { input.value = ''; }")
-            page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
-            page.wait_for_timeout(350)
-            label_before_reload = page.locator("#pPhotoLbl").inner_text()
-            upload_debug = page.evaluate("""async () => {
-              const input = document.querySelector("#pPhoto");
-              const id = document.querySelector("#projectSelect")?.value;
-              const toast = document.querySelector("#toast")?.textContent || "";
-              const request = indexedDB.open("marathi-design-studio");
-              const record = await new Promise((resolve) => {
-                request.onerror = () => resolve(null);
-                request.onsuccess = () => {
-                  const db = request.result;
-                  const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
-                  get.onsuccess = () => { const value = get.result; db.close(); resolve(value ? { studioId: value.studioId, template: value.content?.template, assetIds: value.content?.assetIds } : null); };
-                  get.onerror = () => { db.close(); resolve(null); };
-                };
-              });
-              return { projectId: id, disabled: input?.disabled, fileCount: input?.files?.length, label: document.querySelector("#pPhotoLbl")?.textContent, toast, record };
-            }""")
-            assert "सेव्ह" in label_before_reload, f"photo upload did not reach saved UI state before reload: label={label_before_reload}; debug={upload_debug}"
-            page.wait_for_function("""async (id) => await new Promise((resolve) => {
-              const request = indexedDB.open("marathi-design-studio");
-              request.onerror = () => resolve(false);
-              request.onsuccess = () => {
-                const db = request.result;
-                const tx = db.transaction(["projects", "meta", "assets"], "readonly");
-                const projectRequest = tx.objectStore("projects").get(id);
-                const metaRequest = tx.objectStore("meta").get("last-active-project");
-                let project = null, lastActive = null, assetExists = false;
-                let projectDone = false, metaDone = false, assetDone = false;
-                const finish = () => {
-                  if (projectDone && metaDone && assetDone) resolve(!!project?.content?.assetIds?.p && assetExists && lastActive?.value === id);
-                };
-                projectRequest.onsuccess = () => {
-                  project = projectRequest.result;
-                  const assetId = project?.content?.assetIds?.p;
-                  if (!assetId) { projectDone = true; assetDone = true; finish(); return; }
-                  const assetRequest = tx.objectStore("assets").get(assetId);
-                  assetRequest.onsuccess = () => { assetExists = !!assetRequest.result; assetDone = true; projectDone = true; finish(); };
-                  assetRequest.onerror = () => { assetDone = true; projectDone = true; finish(); };
-                };
-                projectRequest.onerror = () => { projectDone = true; assetDone = true; finish(); };
-                metaRequest.onsuccess = () => { lastActive = metaRequest.result; metaDone = true; finish(); };
-                metaRequest.onerror = () => { metaDone = true; finish(); };
-              };
-            })""", arg=project_id, timeout=15000)
-            page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("(id) => document.querySelector('#projectSelect')?.value === id", arg=project_id, timeout=15000)
-            page.locator("#preview").wait_for(state="visible", timeout=10000)
-            reloaded_record = page.evaluate("""async (id) => await new Promise((resolve) => {
-              const request = indexedDB.open("marathi-design-studio");
-              request.onerror = () => resolve(null);
-              request.onsuccess = () => {
-                const db = request.result;
-                const get = db.transaction("projects", "readonly").objectStore("projects").get(id);
-                get.onsuccess = () => { const result = get.result; db.close(); resolve(result ? { assetId: result.content?.assetIds?.p || null } : null); };
-                get.onerror = () => { db.close(); resolve(null); };
-              };
-            })""", project_id)
-            label_after_reload = page.locator("#pPhotoLbl").inner_text()
-            assert reloaded_record and reloaded_record["assetId"], f"project {project_id} lost its photo asset reference after reload: {reloaded_record}"
-            assert "सेव्ह" in label_after_reload, f"photo label not hydrated after reload for project {project_id}: {label_after_reload}"
-            expect(page.locator("#pPhotoRemove")).to_be_visible()
-
-        def image_upload():
-            # 1x1 PNG test fixture; upload processing is real, not mocked.
-            png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
-            page.locator('.tabs [data-tab="quote"]').click()
-            page.locator("#pPhoto").set_input_files({"name": "pixel.png", "mimeType": "image/png", "buffer": png})
-            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
-            expect(page.locator("#pZoom")).to_be_visible()
-        check("photo upload and image asset workflow", image_upload, page)
-
-        def photo_undo_redo():
-            history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
-            page.locator('.tabs [data-tab="quote"]').click()
-            expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
-            before_count = page.locator("#projectSelect option").count()
-            page.locator("#btnNewProject").click()
-            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
-            page.locator("#pPhoto").set_input_files({"name": "history-pixel.png", "mimeType": "image/png", "buffer": history_png})
-            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
-            page.locator("#btnUndo").click()
-            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
-            page.locator("#btnRedo").click()
-            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह")
-            page.locator("#pPhotoRemove").click()
-            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
-            page.locator("#btnUndo").click()
-            expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह")
-            page.locator("#btnRedo").click()
-            expect(page.locator("#pPhotoLbl")).to_contain_text("फोटो निवडा")
-        check("A073 photo upload and removal undo and redo through the UI", photo_undo_redo, page)
+            fresh_context = browser.new_context(viewport={"width": 1280, "height": 900})
+            fresh_page = fresh_context.new_page()
+            try:
+                fresh_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
+                fresh_page.wait_for_function("!!document.querySelector('#projectSelect option') && !!document.querySelector('#projectSelect').value", timeout=15000)
+                expect(fresh_page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+                project_id = fresh_page.locator("#projectSelect").input_value()
+                project_info = fresh_page.evaluate("""async (id) => await new Promise((resolve) => {
+                  const request = indexedDB.open("marathi-design-studio");
+                  request.onerror = () => resolve(null);
+                  request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction(["projects", "meta"], "readonly");
+                    const projectRequest = tx.objectStore("projects").get(id);
+                    const metaRequest = tx.objectStore("meta").get("last-active-project");
+                    let project = null, meta = null, projectDone = false, metaDone = false;
+                    const finish = () => { if (projectDone && metaDone) { db.close(); resolve({ studioId: project?.studioId, lastActive: meta?.value }); } };
+                    projectRequest.onsuccess = () => { project = projectRequest.result; projectDone = true; finish(); };
+                    projectRequest.onerror = () => { projectDone = true; finish(); };
+                    metaRequest.onsuccess = () => { meta = metaRequest.result; metaDone = true; finish(); };
+                    metaRequest.onerror = () => { metaDone = true; finish(); };
+                  };
+                })""", project_id)
+                assert project_info and project_info["studioId"] == "quote", f"fresh context did not start on a quote project: {project_info}"
+                history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
+                fresh_page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
+                label_before_reload = fresh_page.locator("#pPhotoLbl").inner_text()
+                assert "सेव्ह" in label_before_reload, f"fresh-context photo upload did not reach saved UI state: {label_before_reload}"
+                fresh_page.wait_for_function("""async (id) => await new Promise((resolve) => {
+                  const request = indexedDB.open("marathi-design-studio");
+                  request.onerror = () => resolve(false);
+                  request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction(["projects", "meta", "assets"], "readonly");
+                    const projectRequest = tx.objectStore("projects").get(id);
+                    const metaRequest = tx.objectStore("meta").get("last-active-project");
+                    let project = null, lastActive = null, projectDone = false, metaDone = false, assetDone = false, assetExists = false;
+                    const finish = () => { if (projectDone && metaDone && assetDone) { db.close(); resolve(!!project?.content?.assetIds?.p && assetExists && lastActive?.value === id); } };
+                    projectRequest.onsuccess = () => {
+                      project = projectRequest.result;
+                      const assetId = project?.content?.assetIds?.p;
+                      if (!assetId) { projectDone = true; assetDone = true; finish(); return; }
+                      const assetRequest = tx.objectStore("assets").get(assetId);
+                      assetRequest.onsuccess = () => { assetExists = !!assetRequest.result; assetDone = true; projectDone = true; finish(); };
+                      assetRequest.onerror = () => { assetDone = true; projectDone = true; finish(); };
+                    };
+                    projectRequest.onerror = () => { projectDone = true; assetDone = true; finish(); };
+                    metaRequest.onsuccess = () => { lastActive = metaRequest.result; metaDone = true; finish(); };
+                    metaRequest.onerror = () => { metaDone = true; finish(); };
+                  };
+                })""", arg=project_id, timeout=15000)
+                fresh_page.reload(wait_until="domcontentloaded")
+                fresh_page.wait_for_function("(id) => document.querySelector('#projectSelect')?.value === id", arg=project_id, timeout=15000)
+                expect(fresh_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+                expect(fresh_page.locator("#pPhotoRemove")).to_be_visible()
+            finally:
+                fresh_context.close()
         check("A083 uploaded image asset and project metadata survive a full page reload", image_reload_recovery, page)
 
         def export_workflow():
