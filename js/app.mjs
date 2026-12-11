@@ -647,7 +647,7 @@ function bindKeyboard() {
     if (mod && event.key.toLowerCase() === "s") { event.preventDefault(); $("#btnDownload").click(); }
     else if (mod && !isTyping && event.key.toLowerCase() === "z") { event.preventDefault(); event.shiftKey ? redo() : undo(); }
     else if (mod && !isTyping && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); }
-    else if (!isTyping && event.shiftKey && event.key.toLowerCase() === "r" && currentStudio() === "quote") { event.preventDefault(); randomQuote(); }
+    else if (!isTyping && event.shiftKey && event.key.toLowerCase() === "r" && currentStudio() === "quote") { event.preventDefault(); void randomQuote().catch((error) => appError("नवीन सुविचार तयार करता आला नाही.", error)); }
     else if (!isTyping && !mod && editor?.selected() && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
       event.preventDefault(); const layer = editor.selected(); if (layer.locked) return; const step = event.shiftKey ? 10 : 1;
       const patch = { x: layer.x + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0), y: layer.y + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0) };
