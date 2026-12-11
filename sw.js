@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v2-pro-editor`;
+const CACHE_VERSION = `${CACHE_PREFIX}v3-model3-offers`;
 const CORE_ASSETS = [
   "/", "/index.html", "/manifest.webmanifest", "/css/app.css", "/assets/icons/icon.svg",
   "/js/app.mjs", "/js/data/legacy-data.mjs",

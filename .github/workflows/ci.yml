@@ -87,6 +87,9 @@ jobs:
       - name: Run browser evidence reporter tests
         run: python -m unittest discover -s tools -p 'test_*.py' -v
 
+      - name: Run Model 3 worker and template unit tests
+        run: npm run test:model3
+
       - name: Run source verifier and Node unit tests
         run: |
           mkdir -p artifacts

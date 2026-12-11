@@ -12,6 +12,7 @@ import { createProjectForStudio } from "./studios/registry.mjs";
 import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, FONT_OPTIONS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
 import { buildCaption, copyCaption, downloadBlob, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
 import { sortLayersByZIndex } from "./core/geometry.mjs";
+import { applyBusinessTemplate } from "./business-template-packs.mjs";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -617,6 +618,68 @@ function bindEditorControls() {
   $("#projectSelect").addEventListener("change", (event) => { void openProject(event.target.value).catch((error) => appError("प्रकल्प उघडता आला नाही.", error)); });
   $("#projectTitle").addEventListener("change", (event) => { mutateProject(() => { activeProject.title = event.target.value.trim() || STUDIO_TITLES[currentStudio()]; }, { sync: false }); });
 }
+
+function offerOwnerKey(slug){return "mds_offer_owner_"+slug;}
+function activePublishedOffer(){const slug=localStorage.getItem("mds_active_offer_slug")||"";return slug&&localStorage.getItem(offerOwnerKey(slug))?slug:"";}
+function offerStatus(message,state=""){const el=$("#offerStatus");el.textContent=message;el.dataset.state=state;}
+function currentOfferPayload(){
+ const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);const ownerToken=[...bytes].map(v=>v.toString(16).padStart(2,"0")).join("");
+ const form=activeForm(),date=$("#offerExpiryDate").value;
+ return {ownerToken,payload:{owner_token:ownerToken,business:{name:form.bizName||"",owner:form.bizOwner||"",phone:form.bizPhone||"",address:form.bizAddress||"",hours:form.bizHours||""},offer:{headline:form.bizHead||"",description:form.bizDesc||"",price:form.bizPrice||"",discount:form.bizBadge||"",validity:form.bizValid||"",expires_at:date?new Date(date+"T23:59:59+05:30").toISOString():"",template_id:form.bizTemplateId||$("#bizTemplatePack").value||"retail-new-stock"}}};
+}
+function showOfferLink(slug,link,state="published"){
+ $("#offerLinkResult").hidden=false;$("#offerPublicLink").href=link;$("#offerPublicLink").textContent=link;$("#btnDownloadOfferPoster").href=link+"/poster.svg";
+ $("#btnCreateOffer").hidden=true;$("#btnUpdateOffer").hidden=false;$("#btnDisableOffer").hidden=state!=="published";$("#btnDeleteOffer").hidden=false;
+ offerStatus(state==="published"?"ऑफर प्रकाशित झाली आहे.":"ऑफर सध्या बंद आहे.",state);
+}
+async function createOfferLink(){
+ if(!navigator.onLine){offerStatus("ऑफलाइन आहात. हा मसुदा प्रकाशित झालेला नाही; इंटरनेट आल्यावर पुन्हा प्रयत्न करा.","pending");return;}
+ const {ownerToken,payload}=currentOfferPayload();offerStatus("ऑफर प्रकाशित होत आहे…");
+ const idem=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("");
+ const response=await fetch("/api/offers",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idem},body:JSON.stringify(payload)});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"ऑफर प्रकाशित करता आली नाही.");
+ localStorage.setItem(offerOwnerKey(data.slug),ownerToken);localStorage.setItem("mds_active_offer_slug",data.slug);showOfferLink(data.slug,data.url);toast("ऑफर लिंक प्रकाशित झाली.");
+}
+async function updateOfferLink(){
+ const slug=activePublishedOffer();if(!slug)throw new Error("या ब्राउझरमध्ये ऑफरचे मालक टोकन उपलब्ध नाही.");
+ const {payload}=currentOfferPayload();delete payload.owner_token;
+ const response=await fetch("/api/offers/"+slug,{method:"PUT",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify(payload)});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"ऑफर अपडेट झाली.");showOfferLink(slug,data.url,data.state);toast("ऑफर अपडेट झाली.");
+}
+async function changeOfferState(action){
+ const slug=activePublishedOffer();if(!slug)throw new Error("मालक टोकन उपलब्ध नाही.");
+ if(action==="delete"&&!confirm("ही सार्वजनिक ऑफर आणि तिची माहिती हटवायची आहे का?"))return;
+ const response=await fetch("/api/offers/"+slug+"/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:"{}"});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"ऑफर बदलता आली नाही.");
+ if(action==="delete"){localStorage.removeItem(offerOwnerKey(slug));localStorage.removeItem("mds_active_offer_slug");$("#offerLinkResult").hidden=true;$("#btnCreateOffer").hidden=false;$("#btnUpdateOffer").hidden=true;$("#btnDisableOffer").hidden=true;$("#btnDeleteOffer").hidden=true;offerStatus("ऑफर हटवली. ती सार्वजनिकरित्या उपलब्ध नाही.");}
+ else{$("#btnDisableOffer").hidden=true;offerStatus("ऑफर बंद केली. सार्वजनिक लिंक आता निष्क्रिय आहे.","disabled");}
+}
+async function startDirectUpiPayment(planCode){
+ const slug=activePublishedOffer();if(!slug)throw new Error("पेमेंट सुरू करण्यासाठी आधी ऑफर प्रकाशित करा.");
+ const response=await fetch("/api/offers/"+slug+"/payments",{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify({plan_code:planCode})});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"UPI पेमेंट ऑर्डर तयार झाली नाही.");
+ $("#paymentResult").hidden=false;$("#upiPayLink").href=data.upi_uri;$("#paymentStatus").textContent="रेफरन्स: "+data.payment_ref+" · ₹"+(data.amount_paise/100).toFixed(2)+" · Status: PENDING";$("#btnCopyPaymentReference").dataset.reference=data.payment_ref;$("#paymentResult").dataset.reference=data.payment_ref;
+}
+async function submitPaymentUtr(){
+ const reference=$("#paymentResult").dataset.reference,utr=$("#paymentUtr").value.trim();if(!reference||!utr)throw new Error("Payment reference आणि UTR भरा.");
+ const response=await fetch("/api/payments/"+reference+"/utr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({utr})});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"UTR सबमिट झाला नाही.");$("#paymentStatus").textContent="UTR नोंदवला: "+reference+" · PENDING — खातेधारकाची स्वतंत्र बँक पडताळणी आवश्यक.";
+}
+function bindOfferControls(){
+ $("#bizApplyTemplatePack").addEventListener("click",()=>{const id=$("#bizTemplatePack").value;if(!id){toast("आधी टेम्पलेट पॅक निवडा.");return;}const updated=applyBusinessTemplate(activeForm(),id);mutateProject(()=>Object.assign(activeForm(),updated));hydrateForm();toast("मराठी टेम्पलेट मजकूर भरला.");});
+ $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>appError(error.message,error)));
+ $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>appError(error.message,error)));
+ $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError(error.message,error)));
+ $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError(error.message,error)));
+ $("#btnCopyOfferLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#offerPublicLink").href);toast("ऑफर लिंक कॉपी झाली.");}catch{appError("लिंक कॉपी करता आली नाही.");}});
+ $("#btnShareOfferLink").addEventListener("click",async()=>{const link=$("#offerPublicLink").href;try{if(navigator.share)await navigator.share({title:"व्यवसायाची ऑफर",url:link});else window.open("https://wa.me/?text="+encodeURIComponent(link),"_blank","noopener,noreferrer");}catch(error){if(error.name!=="AbortError")appError("लिंक शेअर करता आली नाही.",error);}});
+ $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError(error.message,error)));
+ $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError(error.message,error)));
+ $("#btnCopyPaymentReference").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#btnCopyPaymentReference").dataset.reference||"");toast("पेमेंट रेफरन्स कॉपी झाला.");}catch{appError("रेफरन्स कॉपी करता आला नाही.");}});
+ $("#btnSubmitUtr").addEventListener("click",()=>void submitPaymentUtr().catch(error=>appError(error.message,error)));
+ const slug=activePublishedOffer();if(slug)showOfferLink(slug,location.origin+"/o/"+slug);
+}
+
 function bindActions() {
   $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const output = await exportProjectPng(renderer, activeProject); downloadBlob(output.blob, output.fileName); toast(`HD PNG तयार: ${output.width} × ${output.height}`); } catch (error) { appError(error.message, error); } });
   $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "PNG डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
@@ -726,7 +789,7 @@ async function boot() {
   const lastId = await storage.getMeta("last-active-project");
   const initial = projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
   await setActiveProject(initial);
-  bindStudioForms(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindKeyboard();
+  bindStudioForms(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindOfferControls(); bindKeyboard();
   renderProjectSelect();
   if (storage.warning) toast("ब्राउझर IndexedDB बंद आहे; सेव्ह केलेले बदल कायम राहणार नाहीत.", 5000);
   if (activeProject.content?.template !== "starter") await saveActiveProject();

@@ -47,7 +47,7 @@ export const FESTIVALS = [['01-14','मकर संक्रांत','मक�
 export const TEXT_COLORS = ['#ffffff','#fff3d6','#f6d56a','#2b1e6b','#3a1f0b','#7a0f1f','#0f4c3a','#111111'];
 export const BD_IDS = ["bdHeader","bdName","bdGender","bdDob","bdTob","bdPob","bdHeight","bdBlood","bdComplexion","bdEdu","bdJob","bdIncome","bdCaste","bdGotra","bdKul","bdRashi","bdMangal","bdDevak","bdFather","bdMother","bdSiblings","bdMama","bdAddress","bdPhone","bdExpect"];
 export const INV_IDS = ["invHeader","invName1","invName2","invVerse","invDate","invTime","invVenue","invHost","invPhone","invFooter"];
-export const BIZ_IDS = ["bizName","bizOwner","bizHead","bizDesc","bizBadge","bizPrice","bizValid","bizPhone","bizAddress"];
+export const BIZ_IDS = ["bizName","bizOwner","bizHead","bizDesc","bizBadge","bizPrice","bizValid","bizPhone","bizAddress","bizHours"];
 export const FORM_IDS = [...BD_IDS, ...INV_IDS, ...BIZ_IDS];
 export const BD_SAMPLE = {
   bdName:'चि. ओंकार सुरेश देशमुख',bdDob:'१५/०८/१९९६',bdTob:'सकाळी ०७:३०',bdPob:'पुणे',bdHeight:'५ फूट ९ इंच',bdBlood:'B+',bdComplexion:'गोरा',bdEdu:'B.E. (Computer), MBA',bdJob:'सॉफ्टवेअर इंजिनिअर, इन्फोसिस पुणे',bdIncome:'₹ १२ लाख',bdCaste:'मराठा ९६ कुळी',bdGotra:'कश्यप',bdKul:'श्री खंडोबा, जेजुरी',bdRashi:'सिंह / मघा',bdMangal:'नाही',bdDevak:'पंचपल्लव',bdFather:'श्री. सुरेश देशमुख (निवृत्त शिक्षक)',bdMother:'सौ. सुनीता देशमुख (गृहिणी)',bdSiblings:'१ बहीण (विवाहित)',bdMama:'श्री. अनिल जाधव, सातारा',bdAddress:'"स्वराज्य", शिवाजीनगर, पुणे - ४११००५',bdPhone:'98xxxxxx00',bdExpect:'सुशिक्षित, संस्कारी, नोकरी करणारी'

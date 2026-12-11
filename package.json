@@ -7,6 +7,7 @@
   "scripts": {
     "verify": "node tools/verify.mjs",
     "test": "node tools/verify.mjs && node --test tools/unit-tests.mjs",
-    "test:browser": "python tools/browser-tests.py"
+    "test:browser": "python tools/browser-tests.py",
+    "test:model3": "node --test tools/model3-tests.mjs"
   }
 }

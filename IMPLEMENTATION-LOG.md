@@ -60,3 +60,15 @@ Date: 2026-12-11
 ## Remaining work
 
 Run the supplied Playwright suite in an environment that permits local or hosted browser navigation; certify actual IndexedDB, file upload, print/export, share, mobile touch and offline behavior; capture legacy-versus-modular screenshots; then re-run all 127 checks and update statuses only from actual evidence.
+
+
+## Model #3 implementation batch 1
+
+- Added six versioned Marathi text packs for coaching, food/tiffin, retail/grocery, clothing, salon and repair businesses.
+- Added Business Studio offer publishing with cryptographic slugs and a browser-held owner token; Worker stores only the SHA-256 hash.
+- Added structured public offer pages with Open Graph/Twitter metadata, WhatsApp enquiry, copy/share controls and generated SVG poster fallback.
+- Added offer edit/disable/delete API, expiry, queue-backed event aggregates and privacy-minimal event payloads.
+- Added direct UPI order generation, unique references, pending UTR submission and owner-only manual verify/reject/reverse APIs. No payment gateway or automatic activation exists.
+- Uploaded Business Studio photos remain local; R2 is not enabled and the public SVG does not include local images.
+- QR generation and a merchant-facing owner verification UI remain subsequent acceptance items.
+- Added Node-native Model #3 validation tests; the original editor test suite remains enabled.

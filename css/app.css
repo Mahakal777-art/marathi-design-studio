@@ -183,3 +183,20 @@ footer .copy{border-top:1px solid rgba(255,255,255,.15);padding-top:14px;text-al
 @media(max-width:760px){.project-manager{align-items:stretch;flex-direction:column}.project-manager-meta{align-items:flex-start}.editor-grid{grid-template-columns:1fr}.property-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.format-advanced{justify-content:space-between}.project-manager-main .compact-field{max-width:none;min-width:130px}.project-manager-main button{flex:1}}
 @media(max-width:420px){.editor-grid{padding:10px}.layer-actions .btn{flex:1}.format-advanced select{max-width:150px}}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:grid!important;place-items:center;position:static!important;width:100%!important;min-height:100vh!important;background:#fff!important}#printArea img{max-width:100%!important;max-height:100vh!important;object-fit:contain!important}}
+
+/* Model 3 Business Studio offer publisher */
+.offer-publish{margin-top:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.offer-publish h3,.offer-payments h4{color:var(--indigo);margin-bottom:8px}
+.offer-publish .muted{color:var(--muted);font-size:13px;line-height:1.55;margin-bottom:12px}
+.offer-template-row{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px;margin:12px 0}
+.offer-template-row label{font-size:12px;font-weight:700;color:var(--muted)}
+.offer-template-row select,.offer-template-row input,.offer-payments input{padding:9px;border:1px solid var(--line);border-radius:9px;background:#fffdf8;min-width:0}
+.offer-storage-note{border-left:3px solid var(--gold);padding:8px 10px;background:#fff9e8;border-radius:6px;color:#6b571f;font-size:12px;margin:12px 0}
+.offer-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.offer-status{font-size:13px;color:var(--muted);margin:8px 0}
+.offer-link-result{padding:12px;border:1px solid #c7e7d1;background:#f0faf3;border-radius:10px;margin-top:12px}
+.offer-link-result>a{font-weight:700;overflow-wrap:anywhere}
+.offer-payments{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+.offer-payments label{display:block;font-size:12px;font-weight:700;margin-top:10px}
+.offer-payments input{display:block;width:100%;max-width:360px;margin-top:5px}
+@media(max-width:620px){.offer-template-row{grid-template-columns:1fr}.offer-template-row button{justify-self:start}.offer-actions .btn{flex:1}}
