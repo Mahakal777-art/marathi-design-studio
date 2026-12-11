@@ -359,7 +359,7 @@ def main():
                 get.onerror = () => resolve(false);
                 get.onsuccess = () => resolve(!!get.result?.content?.assetIds?.p);
               };
-            })""", project_id, timeout=15000)
+            })""", arg=project_id, timeout=15000)
             page.reload(wait_until="domcontentloaded")
             page.locator("#preview").wait_for(state="visible", timeout=10000)
             expect(page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
