@@ -1,0 +1,56 @@
+const CACHE_PREFIX = "marathi-design-studio-";
+const CACHE_VERSION = `${CACHE_PREFIX}v2-pro-editor`;
+const CORE_ASSETS = [
+  "/", "/index.html", "/manifest.webmanifest", "/css/app.css", "/assets/icons/icon.svg",
+  "/js/app.mjs", "/js/data/legacy-data.mjs",
+  "/js/core/project-model.mjs", "/js/core/geometry.mjs", "/js/core/history.mjs",
+  "/js/core/storage.mjs", "/js/core/image-assets.mjs", "/js/core/legacy-migration.mjs", "/js/core/text-layout.mjs",
+  "/js/core/theme-renderer.mjs", "/js/core/canvas-renderer.mjs",
+  "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
+  "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
+  "/js/studios/business.mjs", "/js/studios/registry.mjs"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(CORE_ASSETS)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_VERSION).map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          const cache = await caches.open(CACHE_VERSION);
+          await cache.put("/index.html", response.clone());
+        }
+        return response;
+      } catch {
+        const cache = await caches.open(CACHE_VERSION);
+        return (await cache.match(request)) || (await cache.match("/index.html")) || Response.error();
+      }
+    })());
+    return;
+  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_VERSION);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && response.type !== "opaque") event.waitUntil(cache.put(request, response.clone()));
+    return response;
+  })());
+});

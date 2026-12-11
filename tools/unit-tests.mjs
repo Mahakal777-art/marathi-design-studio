@@ -1,0 +1,360 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createStudioProject, syncStudioLayers, STUDIO_IDS } from "../js/core/studio-content.mjs";
+import { createProjectForStudio } from "../js/studios/registry.mjs";
+import { validateProject, upgradeProject, createTextLayer, CANVAS_PRESETS } from "../js/core/project-model.mjs";
+import { ProjectHistory } from "../js/core/history.mjs";
+import { EditorController } from "../js/core/editor-controller.mjs";
+import { wrapText, layoutText, graphemes } from "../js/core/text-layout.mjs";
+import { drawThemeBackground } from "../js/core/theme-renderer.mjs";
+import { findTopLayerAtPoint, hitResizeHandle, sortLayersByZIndex } from "../js/core/geometry.mjs";
+import { StudioStorage } from "../js/core/storage.mjs";
+import { CanvasRenderer } from "../js/core/canvas-renderer.mjs";
+import { migrateLegacyLocalStorage, LEGACY_MIGRATION_KEY } from "../js/core/legacy-migration.mjs";
+import { createImageLayer } from "../js/core/project-model.mjs";
+import { QUOTES, INV, BIZ, BD_IDS, INV_IDS, BIZ_IDS, TEXT_COLORS, FONT_OPTIONS, THEME_IDS, CAT_THEME, BD_SAMPLE } from "../js/data/legacy-data.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function mockCanvasContext() {
+  const gradient = { addColorStop() {} };
+  return new Proxy({}, {
+    get(_target, key) {
+      if (key === "createLinearGradient" || key === "createRadialGradient") return () => gradient;
+      if (key === "measureText") return (text) => ({ width: [...String(text)].length * 12 });
+      return () => {};
+    },
+    set(target, key, value) { target[key] = value; return true; }
+  });
+}
+
+async function listFiles(path) {
+  const found = [];
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    const full = join(path, entry.name);
+    if (entry.isDirectory()) found.push(...await listFiles(full));
+    else found.push(full);
+  }
+  return found;
+}
+
+test("all four legacy studio projects construct and validate", () => {
+  for (const studio of STUDIO_IDS) {
+    const project = createStudioProject(studio);
+    assert.equal(validateProject(project).ok, true, `${studio}: ${validateProject(project).errors.join("; ")}`);
+    assert.ok(project.document.layers.length > 0);
+    const ids = project.document.layers.map((layer) => layer.id);
+    assert.equal(new Set(ids).size, ids.length, `${studio} has duplicate layer IDs`);
+  }
+});
+
+test("all four original modular starter designs remain available and valid", () => {
+  for (const studio of STUDIO_IDS) {
+    const project = createProjectForStudio(studio);
+    const validation = validateProject(project);
+    assert.equal(validation.ok, true, `${studio}: ${validation.errors.join("; ")}`);
+    assert.ok(project.document.layers.length >= 5, `${studio} should retain its original starter layers`);
+  }
+});
+
+test("legacy catalog preserves all category and control counts", () => {
+  assert.equal(Object.keys(QUOTES).length, 12);
+  assert.equal(Object.keys(INV).length, 8);
+  assert.equal(Object.keys(BIZ).length, 8);
+  assert.equal(BD_IDS.length, 25);
+  assert.equal(INV_IDS.length, 10);
+  assert.equal(BIZ_IDS.length, 9);
+  assert.equal(TEXT_COLORS.length, 8);
+  assert.equal(FONT_OPTIONS.length, 5);
+  assert.equal(THEME_IDS.length, 7);
+  assert.ok(Object.keys(CAT_THEME).length >= 10);
+  assert.ok(Object.values(QUOTES).every((quotes) => Array.isArray(quotes) && quotes.length > 0));
+  assert.ok(Object.values(INV).every((event) => event.title && event.n1 && event.n2 && event.verses.length > 0 && event.ph.length === 2));
+  assert.ok(Object.values(BIZ).every((category) => category.head && category.badge && /^#[0-9a-f]{6}$/i.test(category.accent)));
+  assert.ok(Object.keys(BD_SAMPLE).length >= 18);
+});
+
+test("quote, invitation, business and biodata catalog entries are preserved from the legacy source", async () => {
+  const legacy = await readFile(join(root, "legacy/index.legacy.html"), "utf8");
+  for (const entries of Object.values(QUOTES)) for (const quote of entries) if (quote) assert.ok(legacy.includes(quote), `missing legacy quote: ${quote}`);
+  for (const event of Object.values(INV)) {
+    for (const value of [event.title, event.n1, event.n2, ...event.ph, ...event.verses.flatMap((verse) => verse.split("\n"))]) {
+      if (value) assert.ok(legacy.includes(value), `missing legacy invitation entry: ${value}`);
+    }
+  }
+  for (const category of Object.values(BIZ)) for (const value of [category.head, category.badge, category.accent]) assert.ok(legacy.includes(value), `missing legacy business entry: ${value}`);
+  for (const value of Object.values(BD_SAMPLE)) if (value) assert.ok(legacy.includes(value), `missing legacy biodata sample: ${value}`);
+});
+
+test("all four original document presets remain available", () => {
+  assert.deepEqual(Object.keys(CANVAS_PRESETS), ["square", "portrait", "story", "a4"]);
+  assert.deepEqual(CANVAS_PRESETS.square, { label: "Square Post", width: 1080, height: 1080 });
+  assert.deepEqual(CANVAS_PRESETS.story, { label: "Story / Status", width: 1080, height: 1920 });
+  assert.deepEqual(CANVAS_PRESETS.portrait, { label: "Portrait Post", width: 1080, height: 1350 });
+  assert.deepEqual(CANVAS_PRESETS.a4, { label: "A4 Document", width: 1240, height: 1754 });
+});
+
+test("project validation rejects duplicate IDs and zero or negative geometry", () => {
+  const duplicate = upgradeProject(createStudioProject("quote"));
+  duplicate.document.layers.push({ ...duplicate.document.layers[0] });
+  assert.equal(validateProject(duplicate).ok, false);
+  for (const value of [0, -1]) {
+    const invalid = createStudioProject("quote");
+    invalid.document.layers[0].width = value;
+    assert.equal(validateProject(invalid).ok, false);
+  }
+});
+
+test("z-order sorting and top-layer hit testing select the upper eligible layer", () => {
+  const lower = { id: "lower", type: "rect", x: 10, y: 10, width: 100, height: 100, zIndex: 1 };
+  const upper = { id: "upper", type: "rect", x: 10, y: 10, width: 100, height: 100, zIndex: 2 };
+  assert.equal(sortLayersByZIndex([upper, lower])[1].id, "upper");
+  assert.equal(findTopLayerAtPoint({ x: 50, y: 50 }, [lower, upper]).id, "upper");
+  upper.locked = true;
+  assert.equal(findTopLayerAtPoint({ x: 50, y: 50 }, [lower, upper]).id, "lower");
+  upper.visible = false;
+  assert.equal(findTopLayerAtPoint({ x: 50, y: 50 }, [lower, upper]).id, "lower");
+});
+
+test("editor supports add, select, text editing, visibility, locking, ordering and deletion", () => {
+  const project = createStudioProject("quote");
+  const history = new ProjectHistory();
+  let selected = null;
+  const fakeRenderer = {
+    selectLayer(id) { selected = project.document.layers.find((layer) => layer.id === id) || null; },
+    getSelectedLayer() { return selected; },
+    setProject(next) { this.project = next; selected = null; }
+  };
+  const editor = new EditorController({ project, renderer: fakeRenderer, history });
+  const added = editor.addText();
+  assert.equal(added.type, "text");
+  editor.select(added.id);
+  assert.equal(editor.selected().id, added.id);
+  assert.equal(editor.updateLayer(added.id, { text: "मराठी संपादन" }), true);
+  assert.equal(editor.selected().id, added.id);
+  assert.equal(editor.setVisible(added.id, false), true);
+  assert.equal(editor.project.document.layers.find((layer) => layer.id === added.id).visible, false);
+  assert.equal(editor.setLocked(added.id, true), true);
+  assert.equal(editor.updateLayer(added.id, { text: "लॉक" }), false);
+  assert.equal(editor.moveZ(added.id, 1), false);
+  assert.equal(editor.setLocked(added.id, false), true);
+  assert.equal(editor.moveZ(added.id, 1), true);
+  editor.select(added.id);
+  assert.equal(editor.deleteSelected(), true);
+  assert.equal(editor.project.document.layers.some((layer) => layer.id === added.id), false);
+});
+
+test("complete project history restores content, design, assets and layer changes", () => {
+  const project = createStudioProject("quote");
+  const history = new ProjectHistory();
+  let replaced = null;
+  const fakeRenderer = { selectLayer() {}, getSelectedLayer() { return null; }, setProject(next) { this.project = next; } };
+  const editor = new EditorController({ project, renderer: fakeRenderer, history, onReplace: (next) => { replaced = next; } });
+  const layer = editor.addText();
+  editor.updateLayer(layer.id, { text: "मराठी चाचणी" });
+  history.begin(editor.project);
+  editor.project.content.form.bdName = "आधीचे नाव";
+  editor.project.content.state.q.zoom = 1.7;
+  editor.project.content.assetIds.p = "history-photo";
+  editor.project.design.theme = "mumbai";
+  editor.project.document.layers.find((item) => item.id === layer.id).x = 245;
+  history.commit(editor.project);
+  assert.equal(editor.project.document.layers.find((item) => item.id === layer.id).text, "मराठी चाचणी");
+  assert.equal(editor.undo(), true);
+  assert.ok(replaced);
+  assert.equal(editor.project.document.layers.find((item) => item.id === layer.id).text, "मराठी चाचणी");
+  assert.equal(editor.project.content.form.bdName || "", "");
+  assert.equal(editor.project.content.state.q.zoom || 1, 1);
+  assert.equal(editor.project.content.assetIds.p, undefined);
+  assert.notEqual(editor.project.design.theme, "mumbai");
+  assert.notEqual(editor.project.document.layers.find((item) => item.id === layer.id).x, 245);
+  assert.equal(editor.redo(), true);
+  assert.equal(editor.project.content.form.bdName, "आधीचे नाव");
+  assert.equal(editor.project.content.state.q.zoom, 1.7);
+  assert.equal(editor.project.content.assetIds.p, "history-photo");
+  assert.equal(editor.project.design.theme, "mumbai");
+  assert.equal(editor.project.document.layers.find((item) => item.id === layer.id).x, 245);
+});
+
+test("Marathi wrapping preserves grapheme clusters and reports overflow", () => {
+  const ctx = mockCanvasContext();
+  assert.deepEqual(graphemes("क्ष"), ["क्ष"]);
+  assert.deepEqual(graphemes("किं"), ["किं"]);
+  const wrapped = wrapText(ctx, "मराठी डिझाईन संपादक", 72, "40px sans-serif");
+  assert.ok(wrapped.length > 1);
+  const long = "अतिशयलांबलचकशब्दमजकूरजोपुढेहीचालूराहतो";
+  assert.ok(wrapText(ctx, long, 60, "24px sans-serif").length > 1);
+  const result = layoutText(ctx, { text: "हा खूप मोठा मराठी मजकूर आहे आणि त्याला योग्य प्रकारे मांडले पाहिजे", width: 60, height: 40, fontSize: 40, fontFamily: "sans-serif", autoFit: false }, { minFontSize: 12 });
+  assert.equal(result.overflow, true);
+});
+
+test("all advertised themes execute their rendering paths without runtime exceptions", () => {
+  const ctx = mockCanvasContext();
+  const project = createStudioProject("quote");
+  const renderedThemes = [];
+  for (const theme of THEME_IDS) {
+    project.design.theme = theme;
+    const output = drawThemeBackground(ctx, project, {});
+    assert.ok(output && typeof output.accent === "string", theme);
+    renderedThemes.push(output);
+  }
+  assert.equal(new Set(renderedThemes).size, THEME_IDS.length, "each theme must resolve to its own renderer configuration");
+});
+
+test("new image assets reveal their layer and retain photo crop settings", () => {
+  const project = createStudioProject("quote");
+  project.content.assetIds.p = "test-photo";
+  project.content.state.q.zoom = 1.5;
+  project.content.state.q.px = .25;
+  syncStudioLayers(project);
+  const photo = project.document.layers.find((layer) => layer.type === "image" && layer.slot === "p");
+  assert.ok(photo?.visible);
+  assert.equal(photo.zoom, 1.5);
+  assert.equal(photo.px, .25);
+});
+
+test("resize-handle hit testing recognizes the southeast handle", () => {
+  const box = { x: 30, y: 40, width: 120, height: 80 };
+  assert.equal(hitResizeHandle({ x: 150, y: 120 }, box, 4), "se");
+});
+
+
+test("CanvasRenderer pointer gestures drag, resize and crop an image layer", () => {
+  const project = createStudioProject("quote");
+  const layer = createTextLayer({ id: "pointer-layer", name: "Pointer layer", text: "चाचणी", x: 50, y: 60, width: 200, height: 120, zIndex: 1 });
+  project.document.layers = [layer];
+  const renderer = Object.create(CanvasRenderer.prototype);
+  renderer.project = project;
+  renderer.canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1080, height: 1080 }), setPointerCapture() {} };
+  renderer.selectedLayerId = null; renderer.cropMode = false; renderer.gesture = null;
+  let editStarts = 0, editEnds = 0;
+  renderer.requestRender = () => {}; renderer.onSelectionChange = () => {}; renderer.onEditStart = () => { editStarts += 1; }; renderer.onEditEnd = () => { editEnds += 1; }; renderer.onProjectChange = () => {};
+  const event = (x, y, pointerId = 1) => ({ button: 0, pointerId, clientX: x, clientY: y, preventDefault() {} });
+  renderer.handlePointerDown(event(100, 100));
+  assert.equal(renderer.getSelectedLayer().id, layer.id);
+  renderer.handlePointerMove(event(130, 125)); renderer.handlePointerUp(event(130, 125));
+  assert.equal(layer.x, 80); assert.equal(layer.y, 85);
+  renderer.handlePointerDown(event(280, 205, 2));
+  assert.equal(renderer.gesture.type, "resize");
+  renderer.handlePointerMove(event(320, 235, 2)); renderer.handlePointerUp(event(320, 235, 2));
+  assert.equal(layer.width, 240); assert.equal(layer.height, 150);
+  assert.equal(editStarts, 2, "one edit history start is emitted per pointer gesture");
+  assert.equal(editEnds, 2, "one edit history commit is emitted per pointer gesture");
+
+  const imageProject = createStudioProject("quote");
+  const image = createImageLayer({ id: "photo-test", assetId: "test-asset", slot: "p", x: 100, y: 100, width: 200, height: 200, visible: true });
+  imageProject.document.layers = [image]; imageProject.content.state.q = { zoom: 1, px: 0, py: 0 };
+  const crop = Object.create(CanvasRenderer.prototype);
+  crop.project = imageProject; crop.canvas = renderer.canvas; crop.selectedLayerId = null; crop.cropMode = true; crop.gesture = null;
+  crop.requestRender = () => {}; crop.onSelectionChange = () => {}; crop.onEditStart = () => {}; crop.onEditEnd = () => {}; crop.onProjectChange = () => {};
+  crop.handlePointerDown(event(200, 200, 3));
+  assert.equal(crop.gesture.type, "crop");
+  crop.handlePointerMove(event(250, 220, 3)); crop.handlePointerUp(event(250, 220, 3));
+  assert.equal(image.px, .25); assert.equal(image.py, .1);
+});
+
+test("legacy localStorage migration creates four projects and assets without deleting source keys", async () => {
+  const storage = await new StudioStorage().init();
+  const entries = new Map([
+    ["ms_state", JSON.stringify({ theme: "sahyadri", q: { cat: "शुभ सकाळ", text: "जुना सुविचार", zoom: 1.4, px: .1, py: -.1 }, _invSizeTouched: true })],
+    ["ms_form", JSON.stringify({ bdName: "जुने नाव", invName1: "नाव एक", bizName: "जुने दुकान" })],
+    ["ms_images", JSON.stringify({ p: "data:image/png;base64,iVBORw0KGgo=", bg: "data:image/png;base64,iVBORw0KGgo=" })]
+  ]);
+  const localStorageRef = { getItem(key) { return entries.get(key) ?? null; }, removeItem(key) { entries.delete(key); } };
+  const migrated = await migrateLegacyLocalStorage({ storage, localStorageRef });
+  assert.equal(migrated.length, 4);
+  assert.equal(migrated.find((item) => item.studioId === "quote").content.state.q.text, "जुना सुविचार");
+  assert.equal(migrated.find((item) => item.studioId === "biodata").content.form.bdName, "जुने नाव");
+  assert.equal(migrated.find((item) => item.studioId === "invitation").content.state.size, "square");
+  assert.ok(migrated.every((item) => item.content.assetIds.p && item.content.assetIds.bg));
+  assert.equal((await storage.getMeta(LEGACY_MIGRATION_KEY)).projects.length, 4);
+  assert.ok(entries.has("ms_state") && entries.has("ms_form") && entries.has("ms_images"));
+  assert.equal((await migrateLegacyLocalStorage({ storage, localStorageRef })).length, 0);
+});
+
+test("project storage can delete one project without damaging other projects or shared assets", async () => {
+  const storage = await new StudioStorage().init();
+  const shared = { id: `test-shared-${Date.now()}`, blob: new Blob(["shared"], { type: "text/plain" }) };
+  const privateAsset = { id: `test-private-${Date.now()}`, blob: new Blob(["private"], { type: "text/plain" }) };
+  const first = createStudioProject("business");
+  const second = createStudioProject("quote");
+  first.content.assetIds = { businessPhoto: shared.id, background: privateAsset.id };
+  second.content.assetIds = { quotePhoto: shared.id };
+  await storage.putAsset(shared); await storage.putAsset(privateAsset);
+  await storage.saveProject(first); await storage.saveProject(second);
+  assert.equal((await storage.getProject(first.id)).id, first.id);
+  assert.ok((await storage.listProjects()).some((item) => item.id === first.id));
+  const removedAssets = await storage.deleteProject(first.id);
+  assert.equal(await storage.getProject(first.id), null);
+  assert.equal((await storage.getProject(second.id)).id, second.id);
+  assert.ok(await storage.getAsset(shared.id), "an asset referenced by the remaining project must be retained");
+  assert.equal(await storage.getAsset(privateAsset.id), null, "an unreferenced project asset should be removed");
+  assert.deepEqual(removedAssets, [privateAsset.id]);
+  const secondRemoved = await storage.deleteProject(second.id);
+  assert.deepEqual(secondRemoved, [shared.id]);
+  assert.equal(await storage.getProject(second.id), null);
+  assert.equal(await storage.getAsset(shared.id), null);
+});
+
+test("all source-relative module imports and HTML production references resolve", async () => {
+  const files = await listFiles(join(root, "js"));
+  const sourceFiles = [...files, join(root, "sw.js")];
+  const importedRuntimePaths = new Set();
+  for (const file of sourceFiles) {
+    const source = await readFile(file, "utf8");
+    for (const match of source.matchAll(/(?:from\s*|import\s*)["'](\.[^"']+)["']/g)) {
+      const target = resolve(dirname(file), match[1]);
+      await readFile(target, "utf8");
+      if (target.startsWith(join(root, "js") + "/")) importedRuntimePaths.add("/" + target.slice(root.length + 1).replaceAll("\\", "/"));
+    }
+    assert.doesNotMatch(source, /(?:[A-Z]:\\\\|\\\\\\\\Users\\\\)/, `${file} contains a local Windows path`);
+  }
+  const sw = await readFile(join(root, "sw.js"), "utf8");
+  const precache = new Set([...sw.matchAll(/"(\/(?:js|css|assets|index\.html|manifest\.webmanifest)[^" ]*)"/g)].map((m) => m[1]));
+  for (const path of importedRuntimePaths) assert.ok(precache.has(path), `${path} is imported but not precached`);
+  const html = await readFile(join(root, "index.html"), "utf8");
+  for (const path of [...html.matchAll(/(?:src|href)=["'](\/(?:css|js|assets|manifest)[^"']*)["']/g)].map((m) => m[1])) {
+    await readFile(join(root, path.slice(1)), "utf8");
+  }
+});
+
+test("the new modular HTML retains every legacy element ID", async () => {
+  const [legacy, current] = await Promise.all([
+    readFile(join(root, "legacy/index.legacy.html"), "utf8"),
+    readFile(join(root, "index.html"), "utf8")
+  ]);
+  const ids = (source) => new Set([...source.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
+  const currentIds = ids(current);
+  const legacyStaticIds = ids(legacy);
+  // Static IDs must remain available; dynamically-created legacy IDs are checked
+  // by their modular equivalent (the festival CTA is created as festivalQuote).
+  const dynamicLegacyIds = new Set(["festGo"]);
+  for (const id of legacyStaticIds) {
+    if (!dynamicLegacyIds.has(id)) assert.ok(currentIds.has(id), `missing legacy HTML ID ${id}`);
+  }
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  assert.match(app, /festivalQuote/);
+  assert.ok(currentIds.has("btnDeleteProject"), "project manager must expose project deletion");
+  assert.match(app, /btnDeleteProject.*deleteCurrentProject/s);
+});
+
+test("manifest is valid and service worker only deletes application-owned cache versions", async () => {
+  const manifest = JSON.parse(await readFile(join(root, "manifest.webmanifest"), "utf8"));
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.scope, "/");
+  assert.ok(manifest.icons.some((item) => item.src === "/assets/icons/icon.svg"));
+  const sw = await readFile(join(root, "sw.js"), "utf8");
+  assert.match(sw, /name\.startsWith\(CACHE_PREFIX\)/);
+  assert.match(sw, /if \(request\.mode === "navigate"\)/);
+  assert.doesNotMatch(sw, /register\(\s*URL\.createObjectURL/);
+});
+
+test("the preserved legacy implementation is unchanged from the uploaded baseline", async () => {
+  const baseline = await readFile(join(root, "../source/legacy/index.legacy.html"));
+  const current = await readFile(join(root, "legacy/index.legacy.html"));
+  assert.equal(createHash("sha256").update(current).digest("hex"), createHash("sha256").update(baseline).digest("hex"));
+});

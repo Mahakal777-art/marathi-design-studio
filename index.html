@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>मराठी शुभेच्छा व कार्ड स्टुडिओ | Professional Design Editor</title>
+  <meta name="description" content="मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस पोस्टर तयार करा. Marathi Design Studio मध्ये HD PNG, WhatsApp शेअरिंग आणि ऑफलाइन वापर.">
+  <meta name="theme-color" content="#2b1e6b">
+  <meta property="og:title" content="मराठी शुभेच्छा व कार्ड स्टुडिओ">
+  <meta property="og:description" content="मराठी सुविचार कार्ड, बायोडाटा, आमंत्रण आणि बिझनेस पोस्टर तयार करा.">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="/">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icons/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Rozha+One&family=Yatra+One&family=Tiro+Devanagari+Marathi:ital@0;1&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="container">
+    <div class="brand">
+      <div class="logo">शु</div>
+      <div>
+        <h1>मराठी शुभेच्छा व कार्ड स्टुडिओ</h1>
+        <p>मोफत मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस बॅनर बनवा</p>
+      </div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn btn-ghost btn-sm" id="btnInstallHdr" style="display:none">📲 अ‍ॅप इन्स्टॉल</button>
+      <button class="btn btn-gold btn-sm" id="btnShareSite">शेअर करा</button>
+    </div>
+  </div>
+</header>
+
+<div class="festival" id="festivalStrip"></div>
+
+<div class="container project-manager" aria-label="Project management">
+  <div class="project-manager-main">
+    <div class="field compact-field"><label for="projectSelect">जतन केलेले प्रकल्प</label><select id="projectSelect" aria-label="Saved projects"></select></div>
+    <div class="field compact-field"><label for="projectTitle">प्रकल्पाचे नाव</label><input id="projectTitle" type="text" maxlength="80" value="माझा डिझाईन प्रकल्प"></div>
+    <button class="btn btn-indigo btn-sm" id="btnNewProject" type="button">＋ नवीन प्रकल्प</button>
+    <button class="btn btn-outline btn-sm" id="btnStarter" type="button">मूळ Starter डिझाईन</button>
+    <button class="btn btn-outline btn-sm danger-button" id="btnDeleteProject" type="button">प्रकल्प हटवा</button>
+  </div>
+  <div class="project-manager-meta"><span id="activeStudioName">सुविचार स्टुडिओ</span><span id="canvasSizeLabel">1080 × 1080</span><span id="saveStatus" role="status">तयार</span><span id="appStatus">मॉड्युलर प्रो एडिटर</span></div>
+</div>
+
+<main class="container">
+  <div class="steps" aria-label="३ सोप्या पायऱ्या">
+    <div class="step active" id="step1"><i>१</i> माहिती भरा</div>
+    <div class="step" id="step2"><i>२</i> डिझाईन निवडा</div>
+    <div class="step" id="step3"><i>३</i> डाउनलोड / WhatsApp शेअर</div>
+  </div>
+
+  <div id="ad-top-banner" class="ad"></div>
+
+  <div class="install" id="installBanner">
+    <span>📲 हा स्टुडिओ फोनवर अ‍ॅपसारखा वापरा - ऑफलाइनही चालतो!</span>
+    <div style="display:flex;gap:6px"><button class="btn btn-indigo btn-sm" id="btnInstall">इन्स्टॉल</button><button class="btn btn-sm" id="btnInstallNo">नंतर</button></div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="quote" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v12H8l-4 4z"/></svg>सुविचार व सण कार्ड</button>
+    <button class="tab" data-tab="biodata" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="9" r="2.5"/><path d="M8 17c0-2 2-3 4-3s4 1 4 3"/></svg>लग्न बायोडाटा</button>
+    <button class="tab" data-tab="invite" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9 6 9-6"/><rect x="3" y="5" width="18" height="14" rx="2"/></svg>आमंत्रण पत्रिका</button>
+    <button class="tab" data-tab="business" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l2-5h14l2 5"/><path d="M4 9h16v11H4z"/><path d="M9 20v-6h6v6"/></svg>बिझनेस बॅनर</button>
+  </nav>
+
+  <section class="studio">
+    <!-- LEFT: Controls -->
+    <div class="controls-col">
+
+      <!-- QUOTE TAB -->
+      <div class="view active" id="view-quote">
+        <div class="panel">
+          <div class="panel-h"><h2>१. सुविचार निवडा</h2><button class="btn btn-gold btn-sm" id="btnDice" title="रँडम सुविचार + थीम (Shift+R)">🎲 रँडम</button></div>
+          <div class="panel-b">
+            <div class="field"><label>प्रकार</label><div class="chips" id="qCats"></div></div>
+            <div class="field"><label>सुविचार यादी</label><div class="qlist" id="qList"></div></div>
+            <div class="field"><label>मजकूर (हवा तसा बदला)</label><textarea id="qText" maxlength="320" placeholder="तुमचा स्वतःचा सुविचार / शुभेच्छा संदेश लिहा..."></textarea><div class="hint"><span id="qCount">0</span>/320 अक्षरे</div></div>
+            <div class="row">
+              <div class="field"><label>शुभेच्छुक (तुमचे नाव)</label><input type="text" id="pName" placeholder="उदा. राजेश पाटील" maxlength="40"></div>
+              <div class="field"><label>मोबाईल / उपनाव (ऐच्छिक)</label><input type="text" id="pSub" placeholder="उदा. 98xxxxxx00 / पाटील परिवार" maxlength="40"></div>
+            </div>
+            <div class="field"><label>तुमचा फोटो (गोल फ्रेम)</label>
+              <div class="upload" id="pPhotoBox"><input type="file" accept="image/*" id="pPhoto"><span id="pPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
+              <div class="up-actions"><button class="btn btn-outline btn-sm" id="pPhotoRemove" style="display:none">फोटो काढा</button></div>
+            </div>
+            <div class="field" id="zoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="pZoom" min="1" max="3" step="0.05" value="1"><div class="hint">प्रिव्ह्यूमधील फोटो बोटाने/माऊसने हलवूनही सेट करता येतो</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BIODATA TAB -->
+      <div class="view" id="view-biodata">
+        <div class="panel">
+          <div class="panel-h"><h2>१. बायोडाटा माहिती</h2><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" id="bdSample">नमुना भरा</button><button class="btn btn-outline btn-sm" id="bdClear">रिकामे</button></div></div>
+          <div class="panel-b">
+            <div class="field"><label>शीर्षक मंगलाचरण</label><select id="bdHeader"><option>॥ श्री गणेशाय नमः ॥</option><option>॥ श्री ॥</option><option>॥ श्री स्वामी समर्थ ॥</option><option>॥ श्री गजानन महाराज प्रसन्न ॥</option><option>॥ श्री साईनाथ प्रसन्न ॥</option><option>॥ श्री तुळजाभवानी प्रसन्न ॥</option><option>॥ जय श्रीराम ॥</option><option>॥ श्री कुलस्वामिनी प्रसन्न ॥</option></select></div>
+            <div class="row">
+              <div class="field"><label>पूर्ण नाव *</label><input type="text" id="bdName" placeholder="उदा. कु. स्नेहल सुरेश देशमुख"></div>
+              <div class="field"><label>वधू / वर</label><select id="bdGender"><option value="वर">वर (मुलगा)</option><option value="वधू">वधू (मुलगी)</option></select></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>जन्मतारीख</label><input type="text" id="bdDob" placeholder="१५/०८/१९९८"></div>
+              <div class="field"><label>जन्मवेळ</label><input type="text" id="bdTob" placeholder="सकाळी ०७:३०"></div>
+              <div class="field"><label>जन्मठिकाण</label><input type="text" id="bdPob" placeholder="पुणे"></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>उंची</label><input type="text" id="bdHeight" placeholder="५ फूट ६ इंच"></div>
+              <div class="field"><label>रक्तगट</label><input type="text" id="bdBlood" placeholder="B+"></div>
+              <div class="field"><label>वर्ण</label><input type="text" id="bdComplexion" placeholder="गोरा / सावळा"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>शिक्षण</label><input type="text" id="bdEdu" placeholder="B.E. (Computer)"></div>
+              <div class="field"><label>नोकरी / व्यवसाय</label><input type="text" id="bdJob" placeholder="सॉफ्टवेअर इंजिनिअर, पुणे"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>वार्षिक उत्पन्न</label><input type="text" id="bdIncome" placeholder="₹ ८ लाख"></div>
+              <div class="field"><label>जात / पोटजात</label><input type="text" id="bdCaste" placeholder="मराठा / ९६ कुळी"></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>गोत्र</label><input type="text" id="bdGotra" placeholder="कश्यप"></div>
+              <div class="field"><label>कुलदैवत</label><input type="text" id="bdKul" placeholder="श्री खंडोबा, जेजुरी"></div>
+              <div class="field"><label>राशी / नक्षत्र</label><input type="text" id="bdRashi" placeholder="सिंह / मघा"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>मंगळ</label><select id="bdMangal"><option value="">-- निवडा --</option><option>नाही</option><option>आहे</option><option>सौम्य</option></select></div>
+              <div class="field"><label>देवक</label><input type="text" id="bdDevak" placeholder="पंचपल्लव"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>वडिलांचे नाव व व्यवसाय</label><input type="text" id="bdFather" placeholder="श्री. सुरेश देशमुख (शेती)"></div>
+              <div class="field"><label>आईचे नाव</label><input type="text" id="bdMother" placeholder="सौ. सुनीता देशमुख (गृहिणी)"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>भावंडे</label><input type="text" id="bdSiblings" placeholder="१ भाऊ (विवाहित), १ बहीण"></div>
+              <div class="field"><label>मामाचे नाव व गाव</label><input type="text" id="bdMama" placeholder="श्री. अनिल जाधव, सातारा"></div>
+            </div>
+            <div class="field"><label>पत्ता</label><input type="text" id="bdAddress" placeholder="मु. पो. ..., ता. ..., जि. ..."></div>
+            <div class="row">
+              <div class="field"><label>संपर्क क्रमांक</label><input type="tel" id="bdPhone" placeholder="98xxxxxx00"></div>
+              <div class="field"><label>अपेक्षा (ऐच्छिक)</label><input type="text" id="bdExpect" placeholder="सुशिक्षित, नोकरी करणारी"></div>
+            </div>
+            <div class="field"><label>फोटो</label>
+              <div class="upload" id="bdPhotoBox"><input type="file" accept="image/*" id="bdPhoto"><span id="bdPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
+              <div class="up-actions"><button class="btn btn-outline btn-sm" id="bdPhotoRemove" style="display:none">फोटो काढा</button>
+              <div class="seg" id="bdPhotoShape"><button class="active" data-v="circle">गोल</button><button data-v="portrait">आयताकृती</button></div></div>
+            </div>
+            <div class="field" id="bdZoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="bdZoom" min="1" max="3" step="0.05" value="1"></div>
+            <div class="hint">💾 माहिती आपोआप या फोनमध्ये सेव्ह होते; पुढच्या वेळी पुन्हा भरावी लागणार नाही.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INVITE TAB -->
+      <div class="view" id="view-invite">
+        <div class="panel">
+          <div class="panel-h"><h2>१. कार्यक्रमाची माहिती</h2></div>
+          <div class="panel-b">
+            <div class="field"><label>कार्यक्रम</label><div class="chips" id="invTypes"></div></div>
+            <div class="field"><label>शीर्षक मंगलाचरण</label><input type="text" id="invHeader" value="॥ श्री गणेशाय नमः ॥"></div>
+            <div class="row">
+              <div class="field"><label id="invN1Lbl">वराचे नाव</label><input type="text" id="invName1" placeholder="चि. अमोल"></div>
+              <div class="field"><label id="invN2Lbl">वधूचे नाव</label><input type="text" id="invName2" placeholder="चि.सौ.कां. प्रिया"></div>
+            </div>
+            <div class="field"><label>आमंत्रण मजकूर (काव्यपंक्ती)</label><textarea id="invVerse"></textarea><button class="btn btn-outline btn-sm" id="invVerseNext" style="margin-top:6px">↻ दुसरी काव्यपंक्ती</button></div>
+            <div class="row">
+              <div class="field"><label>तारीख</label><input type="text" id="invDate" placeholder="रविवार, १५ डिसेंबर २०२६"></div>
+              <div class="field"><label>वेळ (मुहूर्त)</label><input type="text" id="invTime" placeholder="दुपारी १२:३० वा."></div>
+            </div>
+            <div class="field"><label>स्थळ</label><textarea id="invVenue" placeholder="श्री मंगल कार्यालय, स्टेशन रोड, कोल्हापूर" style="min-height:56px"></textarea></div>
+            <div class="field"><label>आमंत्रक (निमंत्रक)</label><input type="text" id="invHost" placeholder="देशमुख व पाटील परिवार"></div>
+            <div class="row">
+              <div class="field"><label>संपर्क</label><input type="text" id="invPhone" placeholder="98xxxxxx00"></div>
+              <div class="field"><label>तळटीप</label><input type="text" id="invFooter" placeholder="आपली उपस्थिती प्रार्थनीय आहे"></div>
+            </div>
+            <div class="field"><label>जोडप्याचा / बाळाचा फोटो (ऐच्छिक)</label>
+              <div class="upload" id="invPhotoBox"><input type="file" accept="image/*" id="invPhoto"><span id="invPhotoLbl">📷 फोटो निवडा</span></div>
+              <div class="up-actions"><button class="btn btn-outline btn-sm" id="invPhotoRemove" style="display:none">फोटो काढा</button></div>
+            </div>
+            <div class="field" id="invZoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="invZoom" min="1" max="3" step="0.05" value="1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUSINESS TAB -->
+      <div class="view" id="view-business">
+        <div class="panel">
+          <div class="panel-h"><h2>१. दुकान / व्यवसायाची माहिती</h2></div>
+          <div class="panel-b">
+            <div class="field"><label>पोस्टर प्रकार</label><div class="chips" id="bizTypes"></div></div>
+            <div class="row">
+              <div class="field"><label>दुकान / व्यवसायाचे नाव *</label><input type="text" id="bizName" placeholder="श्री गणेश किराणा स्टोअर्स"></div>
+              <div class="field"><label>मालकाचे नाव</label><input type="text" id="bizOwner" placeholder="प्रो. प्रा. सचिन मोरे"></div>
+            </div>
+            <div class="field"><label>मुख्य हेडलाइन *</label><input type="text" id="bizHead" placeholder="दिवाळी धमाका ऑफर!" maxlength="40"></div>
+            <div class="field"><label>वर्णन / वस्तूंची यादी</label><textarea id="bizDesc" placeholder="ताजा भाजीपाला, किराणा, दूध-दही, मिठाई&#10;घरपोच सेवा उपलब्ध"></textarea></div>
+            <div class="row3">
+              <div class="field"><label>बॅज मजकूर</label><input type="text" id="bizBadge" placeholder="५०% सूट" maxlength="14"></div>
+              <div class="field"><label>किंमत (ऐच्छिक)</label><input type="text" id="bizPrice" placeholder="फक्त ₹९९/-" maxlength="16"></div>
+              <div class="field"><label>वैधता</label><input type="text" id="bizValid" placeholder="३१ डिसेंबर पर्यंत"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>फोन / WhatsApp *</label><input type="tel" id="bizPhone" placeholder="98xxxxxx00"></div>
+              <div class="field"><label>पत्ता</label><input type="text" id="bizAddress" placeholder="मेन रोड, बारामती"></div>
+            </div>
+            <div class="field"><label>उत्पादन / दुकानाचा फोटो</label>
+              <div class="upload" id="bizPhotoBox"><input type="file" accept="image/*" id="bizPhoto"><span id="bizPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
+              <div class="up-actions"><button class="btn btn-outline btn-sm" id="bizPhotoRemove" style="display:none">फोटो काढा</button></div>
+            </div>
+            <div class="field" id="bizZoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="bizZoom" min="1" max="3" step="0.05" value="1"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ad-mid-studio" class="ad"></div>
+
+      <!-- SHARED DESIGN PANEL -->
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-h"><h2>२. डिझाईन निवडा</h2><span class="kbd">Ctrl+Z / Ctrl+Y</span></div>
+        <div class="panel-b">
+          <div class="field"><label>थीम</label>
+            <div class="themes" id="themes">
+              <button class="theme active" data-t="paithani"><div class="sw sw-paithani"></div>पैठणी व मोरपीस</button>
+              <button class="theme" data-t="peshwai"><div class="sw sw-peshwai"></div>पेशवाई शाही कमान</button>
+              <button class="theme" data-t="warli"><div class="sw sw-warli"></div>वारली लोककला</button>
+              <button class="theme" data-t="bhakti"><div class="sw sw-bhakti"></div>भक्तिमय भगवा कमळ</button>
+              <button class="theme" data-t="sahyadri"><div class="sw sw-sahyadri"></div>सह्याद्री गड-किल्ले</button>
+<button class="theme" data-t="mumbai"><div class="sw sw-mumbai"></div>मुंबई मरीन ड्राइव्ह</button>
+              <button class="theme" data-t="photo"><div class="sw sw-photo"></div>स्वतःचा फोटो</button>
+            </div>
+          </div>
+          <div class="field" id="bgField" style="display:none"><label>बॅकग्राउंड फोटो</label>
+            <div class="upload" id="bgPhotoBox"><input type="file" accept="image/*" id="bgPhoto"><span id="bgPhotoLbl">🖼️ बॅकग्राउंड फोटो निवडा</span></div>
+            <div class="toggle"><span>गडद ओव्हरले (मजकूर वाचनीय)</span><div class="switch on" id="bgDark"></div></div>
+            <label>ओव्हरले तीव्रता</label><input type="range" class="range" id="bgOverlay" min="0" max="0.85" step="0.05" value="0.45">
+          </div>
+          <div class="field"><label>मराठी फॉन्ट</label>
+            <div class="chips" id="fonts">
+              <button class="chip active" data-f="Tiro Devanagari Marathi" style="font-family:'Tiro Devanagari Marathi'">पारंपरिक</button>
+              <button class="chip" data-f="Rozha One" style="font-family:'Rozha One'">शाही</button>
+              <button class="chip" data-f="Yatra One" style="font-family:'Yatra One'">उत्सवी</button>
+              <button class="chip" data-f="Kalam" style="font-family:'Kalam'">हस्ताक्षर</button>
+              <button class="chip" data-f="Noto Sans Devanagari" style="font-family:'Noto Sans Devanagari'">आधुनिक</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field"><label>मजकुराचा रंग</label><div class="swatches" id="textColors"></div></div>
+            <div class="field"><label>मजकुराचा आकार</label><input type="range" class="range" id="fontScale" min="0.7" max="1.5" step="0.05" value="1"></div>
+          </div>
+          <div class="toggle"><span>✨ उत्सवी स्टिकर्स (दिवा, झेंडू, स्वस्तिक)</span><div class="switch on" id="stickers"></div></div>
+          <div class="toggle"><span>🔗 छोटी वेबसाइट लिंक (वॉटरमार्क)</span><div class="switch on" id="watermark"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Preview -->
+    <div class="preview-col">
+      <div class="panel preview-wrap">
+        <div class="preview-toolbar">
+          <h2 style="font-size:16px;color:var(--indigo)">३. प्रिव्ह्यू व शेअर</h2>
+          <div class="seg" id="sizeSeg"><button class="active" data-s="square">चौरस 1:1</button><button data-s="story">WhatsApp स्टेटस 9:16</button></div>
+        </div>
+        <div class="canvas-box"><canvas id="preview" width="1080" height="1080" aria-label="कार्ड प्रिव्ह्यू"></canvas></div>
+        <div class="format-advanced"><label for="advancedSizeSelect">अधिक साइज</label><select id="advancedSizeSelect"><option value="square">Square 1080 × 1080</option><option value="story">Story 1080 × 1920</option><option value="portrait">Portrait 1080 × 1350</option><option value="a4">A4 1240 × 1754</option></select><button class="btn btn-outline btn-sm" id="cropModeToggle" type="button" aria-pressed="false">फोटो Crop / Position मोड</button></div>
+        <div class="actions">
+          <button class="btn btn-indigo" id="btnDownload">⬇️ HD डाउनलोड करा</button>
+          <button class="btn btn-wa" id="btnShare">📲 WhatsApp वर शेअर करा</button>
+          <button class="btn btn-outline full" id="btnPrint" style="display:none">🖨️ प्रिंट / PDF सेव्ह करा</button>
+        </div>
+        <div class="mini-actions">
+          <button class="btn btn-outline" id="btnCopyCaption">📋 कॅप्शन कॉपी</button>
+          <button class="btn btn-outline" id="btnUndo">↶ मागे</button>
+          <button class="btn btn-outline" id="btnRedo">↷ पुढे</button>
+          <button class="btn btn-outline" id="btnReset">🧹 रीसेट</button>
+        </div>
+        <p class="hint" style="text-align:center;margin-top:8px">तुमची माहिती व फोटो फक्त तुमच्याच फोनमध्ये राहतात; कुठेही अपलोड होत नाहीत.</p>
+      </div>
+
+      <section class="panel editor-panel" aria-label="Layer editor">
+        <div class="panel-h"><h2>४. Layer Editor</h2><button class="btn btn-outline btn-sm" id="addTextLayer" type="button">＋ मजकूर Layer</button></div>
+        <div class="editor-grid">
+          <div class="layer-browser"><h3>Layers</h3><p class="hint">Layer निवडा, lock / hide करा किंवा क्रम बदला.</p><ol class="layer-list" id="layerList"></ol></div>
+          <div class="layer-properties">
+            <h3>निवडलेल्या Layer चे गुणधर्म</h3><p class="hint" id="selectedLayerLabel">No layer selected</p>
+            <div class="field"><label for="layerName">Layer नाव</label><input id="layerName" type="text" disabled></div>
+            <div class="field" id="layerTextField"><label for="layerText">मजकूर</label><textarea id="layerText" rows="3" disabled></textarea></div>
+            <div class="property-grid">
+              <div class="field"><label for="layerX">X</label><input id="layerX" type="number" disabled></div>
+              <div class="field"><label for="layerY">Y</label><input id="layerY" type="number" disabled></div>
+              <div class="field"><label for="layerW">Width</label><input id="layerW" type="number" min="20" disabled></div>
+              <div class="field"><label for="layerH">Height</label><input id="layerH" type="number" min="20" disabled></div>
+              <div class="field" id="layerFontField"><label for="layerFontSize">Font size</label><input id="layerFontSize" type="number" min="8" max="240" disabled></div>
+              <div class="field" id="layerColorField"><label for="layerFill">रंग</label><input id="layerFill" type="color" disabled></div>
+            </div>
+            <div class="field" id="layerAlignField"><label for="layerAlign">Text alignment</label><select id="layerAlign" disabled><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+            <div class="layer-actions">
+              <button class="btn btn-outline btn-sm" id="bringForward" type="button" disabled>समोर</button>
+              <button class="btn btn-outline btn-sm" id="sendBackward" type="button" disabled>मागे</button>
+              <button class="btn btn-outline btn-sm" id="toggleLayerVisibility" type="button" disabled>Hide</button>
+              <button class="btn btn-outline btn-sm" id="toggleLayerLock" type="button" disabled>Lock</button>
+              <button class="btn btn-outline btn-sm danger-button" id="deleteLayer" type="button" disabled>Delete</button>
+            </div>
+            <p class="hint" id="layerHelp">Canvas वरील layer निवडा. Double click केल्यास मजकूर संपादनावर फोकस होईल.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- GUIDES -->
+  <section class="guides" id="guides">
+    <h2>असे वापरा - चार सोपे स्टुडिओ</h2>
+    <p class="sub">कोणतेही साइनअप नाही, कोणतेही अ‍ॅप डाउनलोड नाही. मोबाईलवर काही सेकंदात तयार.</p>
+    <div class="gcards">
+      <div class="gcard"><h3>🌸 सुविचार व सण कार्ड</h3><p>रोज सकाळी WhatsApp ग्रुपवर पाठवण्यासाठी स्वतःच्या नावाचे व फोटोचे सुविचार कार्ड.</p><ol><li>प्रकार निवडा (शुभ सकाळ, दिवाळी, शिवजयंती...)</li><li>सुविचार निवडा किंवा 🎲 रँडम दाबा</li><li>नाव व फोटो टाका, थीम निवडा</li><li>HD डाउनलोड किंवा थेट WhatsApp शेअर</li></ol></div>
+      <div class="gcard"><h3>💍 लग्न बायोडाटा</h3><p>पारंपरिक मराठी पद्धतीचा, '॥ श्री गणेशाय नमः ॥' शीर्षकासह, छापण्यायोग्य बायोडाटा.</p><ol><li>सर्व माहिती मराठीत भरा (आपोआप सेव्ह)</li><li>फोटो गोल किंवा आयताकृती निवडा</li><li>पेशवाई / पैठणी बॉर्डर निवडा</li><li>PNG डाउनलोड किंवा प्रिंट/PDF</li></ol></div>
+      <div class="gcard"><h3>💌 आमंत्रण पत्रिका</h3><p>लग्न, साखरपुडा, नामकरण, वास्तुशांत, वाढदिवस, मुंज, डोहाळेजेवण - WhatsApp स्टेटससाठी तयार उभी पत्रिका.</p><ol><li>कार्यक्रम निवडा, काव्यपंक्ती आपोआप येते</li><li>नावे, तारीख, वेळ, स्थळ भरा</li><li>9:16 स्टेटस साइज निवडा</li><li>नातेवाईकांना एका क्लिकमध्ये पाठवा</li></ol></div>
+      <div class="gcard"><h3>🏪 बिझनेस बॅनर</h3><p>किराणा, कपडे, मोबाईल दुकान, शेतकरी, ब्युटी पार्लर, क्लासेस - सर्वांसाठी ऑफर पोस्टर.</p><ol><li>पोस्टर प्रकार निवडा (ऑफर, नवीन स्टॉक, घरपोच)</li><li>दुकानाचे नाव, हेडलाइन, फोन भरा</li><li>उत्पादनाचा फोटो व सूट बॅज टाका</li><li>WhatsApp स्टेटस/ग्रुपवर प्रमोशन करा</li></ol></div>
+    </div>
+    <div class="faq">
+      <details><summary>हा स्टुडिओ खरंच मोफत आहे का?</summary><p>होय, १००% मोफत. कोणतेही साइनअप, लॉगिन किंवा पेमेंट नाही. आम्ही जाहिरातींच्या माध्यमातून सेवा चालू ठेवतो.</p></details>
+      <details><summary>माझा फोटो व माहिती कुठे सेव्ह होते?</summary><p>फक्त तुमच्या ब्राउझरमधील IndexedDB मध्ये. आमच्या अ‍ॅप सर्व्हरवर तुमचा प्रकल्प किंवा फोटो पाठवला जात नाही. 'रीसेट' दाबल्यास सर्व काही पुसले जाते.</p></details>
+      <details><summary>डाउनलोड केलेल्या कार्डची क्वालिटी किती?</summary><p>1080x1080 (चौरस) किंवा 1080x1920 (WhatsApp स्टेटस) पिक्सेलची HD PNG फाईल, प्रिंटसाठीही पुरेशी.</p></details>
+      <details><summary>ऑफलाइन चालतो का?</summary><p>होय. एकदा उघडल्यानंतर 'अ‍ॅप इन्स्टॉल' केल्यास इंटरनेटशिवायही वापरता येतो (फॉन्ट एकदा लोड झालेले असावेत).</p></details>
+      <details><summary>कार्डवरील छोटी वेबसाइट लिंक काढता येते का?</summary><p>होय. डिझाईन विभागातील 'छोटी वेबसाइट लिंक' स्विच बंद करा.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="cols">
+      <div><h4>मराठी शुभेच्छा व कार्ड स्टुडिओ</h4><p>महाराष्ट्रातील प्रत्येक घरासाठी, प्रत्येक दुकानासाठी - स्वतःची ओळख असलेली मराठी डिझाईन्स, मोफत.</p></div>
+      <div><h4>स्टुडिओ</h4><button data-goto="quote">सुविचार व सण कार्ड</button><button data-goto="biodata">लग्न बायोडाटा</button><button data-goto="invite">आमंत्रण पत्रिका</button><button data-goto="business">बिझनेस बॅनर</button></div>
+      <div><h4>माहिती</h4><button data-modal="about">आमच्याबद्दल</button><button data-modal="privacy">गोपनीयता धोरण</button><button data-modal="terms">वापराच्या अटी</button><button data-modal="contact">संपर्क</button></div>
+    </div>
+    <div class="copy">© <span id="year"></span> मराठी शुभेच्छा व कार्ड स्टुडिओ · <span id="siteHost"></span> · महाराष्ट्रात प्रेमाने बनवले 🧡</div>
+  </div>
+</footer>
+
+<div id="ad-bottom-sticky" class="ad ad-sticky"></div>
+<div class="toast" id="toast"></div>
+<div id="printArea"><img id="printImg" alt="बायोडाटा"></div>
+
+<!-- Modals -->
+<div class="modal" id="modal"><div class="box"><button class="x" id="modalX" aria-label="बंद करा">×</button><div id="modalBody"></div></div></div>
+
+
+<script type="module" src="/js/app.mjs"></script>
+</body>
+</html>
