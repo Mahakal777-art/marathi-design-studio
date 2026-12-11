@@ -425,7 +425,7 @@ def main():
             expect(page.locator("#modalBody h2")).to_contain_text("गोपनीयता")
             page.locator("#modalX").click()
             assert "open" not in (page.locator("#modal").get_attribute("class") or "")
-            for ad_id in ["ad-top", "ad-bottom", "ad-bottom-sticky"]:
+            for ad_id in ["ad-top-banner", "ad-mid-studio", "ad-bottom-sticky"]:
                 expect(page.locator("#" + ad_id)).to_be_attached()
         check("A121 A122 A126 FAQ content, privacy modal and ad placeholders", modal_faq_footer_ads, page)
 
