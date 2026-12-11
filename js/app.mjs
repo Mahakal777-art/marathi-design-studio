@@ -369,7 +369,7 @@ function chooseQuote(index) {
   if (typeof quote !== "string") return;
   mutateProject(() => { activeState().q.text = quote; }); hydrateForm();
 }
-function randomQuote() {
+async function randomQuote() {
   const categories = Object.keys(QUOTES).filter((key) => key !== "स्वतःचा मजकूर" && QUOTES[key]?.some(Boolean));
   const category = categories[Math.floor(Math.random() * categories.length)] || "आजचा सुविचार";
   const list = QUOTES[category].filter(Boolean), quote = list[Math.floor(Math.random() * list.length)];
@@ -377,6 +377,7 @@ function randomQuote() {
   const theme = themes[Math.floor(Math.random() * themes.length)];
   const randomFonts = ["Tiro Devanagari Marathi", "Rozha One", "Yatra One", "Kalam"];
   const font = randomFonts[Math.floor(Math.random() * randomFonts.length)];
+  if (!(await loadFontFamily(font))) throw new Error(`मराठी फॉन्ट उपलब्ध नाही: ${font}`);
   const allowedColors = ["peshwai", "bhakti"].includes(theme) ? ["#2b1e6b", "#3a1f0b", "#7a0f1f", "#0f4c3a"] : ["#ffffff", "#fff3d6", "#f6d56a"];
   const color = allowedColors[Math.floor(Math.random() * allowedColors.length)];
   mutateProject(() => { activeState().q.cat = category; activeState().q.text = quote; activeDesign().theme = theme; activeDesign().font = font; activeDesign().color = color; });
@@ -540,7 +541,7 @@ function bindStudioForms() {
   $("#qText").addEventListener("input", () => { $("#qCount").textContent = String($("#qText").value.length); });
   $("#qCats").addEventListener("click", (event) => { const button = event.target.closest("[data-category]"); if (button) selectQuoteCategory(button.dataset.category); });
   $("#qList").addEventListener("click", (event) => { const button = event.target.closest("[data-quote-index]"); if (button) chooseQuote(Number(button.dataset.quoteIndex)); });
-  $("#btnDice").addEventListener("click", randomQuote);
+  $("#btnDice").addEventListener("click", () => { void randomQuote().catch((error) => appError("नवीन सुविचार तयार करता आला नाही.", error)); });
   $("#invTypes").addEventListener("click", (event) => { const button = event.target.closest("[data-inv-type]"); if (button) handleStudioTypeChange("invitation", button.dataset.invType); });
   $("#bizTypes").addEventListener("click", (event) => { const button = event.target.closest("[data-biz-type]"); if (button) handleStudioTypeChange("business", button.dataset.bizType); });
   $("#invVerseNext").addEventListener("click", () => {
