@@ -284,7 +284,9 @@ def main():
 
             page.wait_for_timeout(900)
             before = read_project()
-            old_asset_id = before["project"]["content"]["assetIds"]["bd"]
+            assert before["project"] is not None, "active Biodata project missing from IndexedDB"
+            old_asset_id = before["project"].get("content", {}).get("assetIds", {}).get("bd")
+            assert old_asset_id, f"uploaded Biodata photo reference missing: {before['project'].get('content', {})}"
             assert before["asset"] is not None, "uploaded Biodata asset was not stored"
 
             cancel_dialogs = []
@@ -295,7 +297,7 @@ def main():
             page.locator("#bdClear").click()
             assert cancel_dialogs == ["बायोडाटा माहिती रिकामी करायची आहे का?"]
             expect(page.locator("#bdName")).not_to_have_value("")
-            assert read_project()["project"]["content"]["assetIds"]["bd"] == old_asset_id, "cancel changed the photo reference"
+            assert read_project()["project"].get("content", {}).get("assetIds", {}).get("bd") == old_asset_id, "cancel changed the photo reference"
 
             clear_dialogs = []
             def accept_clear_confirmation(dialog):
@@ -323,6 +325,7 @@ def main():
             page.locator("#btnUndo").click()
             expect(page.locator("#bdName")).not_to_have_value("")
             expect(page.locator("#bdPhotoLbl")).to_contain_text("सेव्ह")
+            page.wait_for_timeout(900)
             restored = read_project()
             assert restored["project"]["content"]["assetIds"]["bd"] == old_asset_id, "Undo did not restore exact asset id"
             assert restored["asset"] is not None, "Undo photo asset bytes were not retained"
@@ -766,6 +769,7 @@ def main():
 
         def print_image_integrity():
             page.locator('.tabs [data-tab="biodata"]').click()
+            page.locator("#bdSample").click()
             page.locator("#advancedSizeSelect").select_option("a4")
             expect(page.locator("#canvasSizeLabel")).to_contain_text("1240 × 1754")
             page.evaluate("window.print = () => { window.__printCalled = true; }")
@@ -773,10 +777,40 @@ def main():
             page.wait_for_function("window.__printCalled === true", timeout=10000)
             dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
             assert dimensions == [1240, 1754], f"A4 canvas dimensions are wrong: {dimensions}"
-            image_dimensions = page.locator("#printImg").evaluate("(img) => [img.naturalWidth, img.naturalHeight]")
-            assert image_dimensions == dimensions, f"print image dimensions {image_dimensions} do not match canvas {dimensions}"
+            print_result = page.locator("#printImg").evaluate("""async (img) => {
+              if (!img.complete || img.naturalWidth === 0) await new Promise((resolve, reject) => {
+                img.addEventListener("load", resolve, { once: true });
+                img.addEventListener("error", () => reject(new Error("print PNG failed to decode")), { once: true });
+              });
+              const response = await fetch(img.src);
+              const blob = await response.blob();
+              const bytes = new Uint8Array(await blob.arrayBuffer());
+              const canvas = document.createElement("canvas");
+              canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+              const context = canvas.getContext("2d", { willReadFrequently: true });
+              context.drawImage(img, 0, 0);
+              const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+              let nonWhite = 0;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i] < 248 || pixels[i + 1] < 248 || pixels[i + 2] < 248) nonWhite++;
+              }
+              return {
+                width: img.naturalWidth, height: img.naturalHeight,
+                mime: blob.type, size: blob.size,
+                signature: Array.from(bytes.slice(0, 8)),
+                pngWidth: (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19],
+                pngHeight: (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23],
+                nonWhite
+              };
+            }""")
+            assert [print_result["width"], print_result["height"]] == dimensions, f"decoded print dimensions invalid: {print_result}"
+            assert print_result["mime"] == "image/png" and print_result["size"] > 10000, f"print blob is empty/invalid: {print_result}"
+            assert print_result["signature"] == [137, 80, 78, 71, 13, 10, 26, 10], f"print output is not PNG: {print_result}"
+            assert [print_result["pngWidth"], print_result["pngHeight"]] == dimensions, f"PNG IHDR dimensions invalid: {print_result}"
+            assert print_result["nonWhite"] > 1000, f"print PNG appears visually blank: {print_result}"
+            assert dimensions[0] / dimensions[1] == pytest.approx(210 / 297, abs=0.001)
             assert page.locator("#printImg").get_attribute("src").startswith("blob:")
-        check("A090 A4 print output has exact dimensions and matches the rendered canvas", print_image_integrity, page)
+        check("A090 A4 print output has valid PNG bytes, exact A4 dimensions, aspect ratio and rendered content", print_image_integrity, page)
 
         def png_integrity():
             page.locator('.tabs [data-tab="quote"]').click()
