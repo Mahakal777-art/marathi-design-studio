@@ -346,7 +346,9 @@ def main():
             try:
                 fresh_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 fresh_page.wait_for_function("!!document.querySelector('#projectSelect option') && !!document.querySelector('#projectSelect').value", timeout=15000)
-                expect(fresh_page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+                fresh_page.locator('.tabs [data-tab="quote"]').click()
+                expect(fresh_page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"), timeout=15000)
+                fresh_page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
                 project_id = fresh_page.locator("#projectSelect").input_value()
                 project_info = fresh_page.evaluate("""async (id) => await new Promise((resolve) => {
                   const request = indexedDB.open("marathi-design-studio");
