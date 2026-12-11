@@ -1,50 +1,44 @@
-# Marathi Design Studio — Execution Status
+# Marathi Design Studio — Release Closure Status
 
 **Release state: OPEN — NOT CERTIFIED**
+**Updated:** 2026-12-11
 
-## Repository creation
+## GitHub repository state
 
-- Requested GitHub repository: `Mahakal777-art/marathi-design-studio`
-- Authenticated account: `Mahakal777-art`
-- GitHub GET repository lookup: HTTP 404 Not Found; repository is also absent from the 7 repositories visible to the installed GitHub integration.
-- The connected GitHub tool catalog exposes repository read/write, branch, blob, tree and commit operations, but exposes no repository-creation operation or POST `/user/repos` action. The local `gh` CLI is not installed.
-- Existing visible repositories show admin/push permissions, but this does not establish account-wide repository-creation permission. No claim of repository creation or permission denial is made.
+- Repository: https://github.com/Mahakal777-art/marathi-design-studio
+- Authenticated GitHub account: `Mahakal777-art` (matches repository owner).
+- Visibility: Public.
+- Connected repository permission snapshot: admin=true, maintain=true, push=true, pull=true.
+- Remote default branch: `main`.
+- Remote `main` commit: `2f9425db45fa136d07fd5a4a194dc5541e1f97f8` (README initialization only).
+- Remote `release/127-acceptance-closure`: NOT PRESENT.
+- Remote Actions workflow: NOT PRESENT; no Actions run exists.
+- A temporary `transport/restore-local-history` branch was created during import evaluation. It contains no bundle file now and has no project source. The connected GitHub toolset has no branch-delete action, so this temporary branch remains until removed through a Git transport or repository UI.
 
-## Local source repository
+## Local project history
 
-- Local path: `/mnt/data/marathi-design-studio`
-- Imported source archive: `/mnt/data/marathi-design-studio-source.zip`
-- Source archive SHA-256: `f1e793bbe6c81362e96f7f9f48aeb959279040a7a8edbb3dfc237fe4859f86e6`
-- Original source files imported: 39
-- Baseline import commit on local `main`: `e145593b497414d3e647c4ec65838237d4e679b0`
-- Working branch: `release/127-acceptance-closure`
-- Git remote: none; no GitHub push or Actions run has occurred.
-- All 39 original archive paths exist. 37 files remain byte-identical; `tools/unit-tests.mjs` contains the portable legacy-integrity assertion change and `tools/browser-tests.py` contains the documented smoke-report/trace/screenshot instrumentation.
-- Legacy file SHA-256: `8f31206e40f09f9975a4b2759793114ca3b3c4a59593dc50654ea65b5528b374` (matches original archive).
+- Local repository path: `/mnt/data/marathi-design-studio`.
+- Local `main`: `e145593b497414d3e647c4ec65838237d4e679b0`.
+- Local `release/127-acceptance-closure`: `85697681c078b96d57b9166f67f78e9448c6bc56`.
+- Original bundle: `/mnt/data/marathi-design-studio-local-history.bundle`.
+- `git bundle verify` PASS; bundle contains exactly the two expected refs and their complete history. The bundle SHA-256 is provided separately with the downloaded bundle artifact because changing this report changes the final bundle hash.
+- The code-bearing local release baseline was `85697681c078b96d57b9166f67f78e9448c6bc56`; this commit remains in the history below the documentation-only release update.
 
-## Changes on release branch
+## Why history import is blocked
 
-1. `.github/workflows/ci.yml` — deterministic baseline workflow for PRs and `release/**` pushes; runs Node tests, reporter unit tests and existing grouped browser smoke scenarios; emits JSON/HTML reports, traces and failure screenshots; uploads logs/evidence.
-2. `requirements-ci.txt` — pinned Playwright/Python dependencies.
-3. `ACCEPTANCE-GATE.md` — explicitly prevents baseline smoke CI from being mistaken for A001–A127 certification.
-4. `.gitignore` — excludes local test artifacts.
-5. `tools/unit-tests.mjs` — replaces non-portable sibling-folder baseline lookup with immutable SHA-256 comparison. Initial run reproduced ENOENT at `/mnt/data/source/legacy/index.legacy.html`; after correction, fresh full suite passed.
-6. `tools/browser-tests.py`, `tools/browser_evidence.py`, `tools/test_browser_evidence.py` — write per-scenario JSON/HTML smoke results, Playwright trace and failure screenshots; reporter tests verify PASS/FAIL/BLOCKED are never conflated.
+The connected GitHub integration supports repository inspection, contents writes, blob/tree/commit creation and branch updates, but it does not expose raw Git push, a binary upload action for the existing bundle, or ref deletion. Its commit creation shape does not expose original author/committer metadata, so recreating commits through Git Database calls would not preserve their original IDs. The local runtime has no `gh` CLI or GitHub credentials in its environment and DNS/network access to `github.com` fails. No force-push or history reconstruction was attempted.
 
-## Verification
+## Local verification
 
-- `npm ci`: PASS.
-- `npm test`: PASS, 20/20 Node tests, 0 failures; fresh run after final code commit.
-- Workflow YAML syntax parse: PASS.
-- Browser evidence reporter tests: 2/2 PASS.
-- Local browser attempt: 1 BLOCKED navigation result; JSON/HTML report and Playwright trace were generated.
-- Pinned installed Python packages: Playwright 1.57.0, greenlet 3.5.1, pyee 13.0.1.
-- Local Playwright browser run: BLOCKED before app load by host Chromium policy, `net::ERR_BLOCKED_BY_ADMINISTRATOR`; no browser acceptance was marked PASS.
-- GitHub Actions: NOT RUN; no GitHub repository exists and no remote can be pushed.
+- `npm ci`: PASS; 1 package audited; 0 vulnerabilities.
+- `npm test`: PASS; 20/20 Node tests; 0 failures.
+- Python reporter tests: PASS; 2/2.
+- Python compilation: PASS.
+- `.github/workflows/ci.yml` YAML syntax: PASS.
+- Playwright local run: BLOCKED before application load by `net::ERR_BLOCKED_BY_ADMINISTRATOR`; report counts: 0 PASS, 0 FAIL, 1 BLOCKED.
+- GitHub Actions: NOT RUN; remote project workflow is not published.
 
-## Acceptance certification
-
-The current detailed register contains exactly 127 unique IDs:
+## Acceptance gate
 
 | Status | Count |
 |---|---:|
@@ -52,17 +46,23 @@ The current detailed register contains exactly 127 unique IDs:
 | FAIL | 0 |
 | BLOCKED | 102 |
 | NOT RUN | 0 |
-| Total | 127 |
+| **Total** | **127** |
 
-This is not a 127-case Playwright run. The 25 PASS entries are the previously evidenced source/unit/package checks. The 102 BLOCKED entries remain uncertified. A051, A052, A056, A071 and A073 require direct functional browser execution.
+The 25 PASS entries are backed by existing source/unit/package assertions; they are not 127 separately executed browser tests. A051, A052, A056, A071 and A073 remain unverified through actual UI interactions.
 
-## External verification and deployment
+## Package and integrity
 
-- TinyFish: NOT AVAILABLE in the connected tool set; no session or cloud-browser evidence.
-- Cloudflare Pages production deployment: NOT PERFORMED.
-- Existing Cloudflare upload ZIP SHA-256: `688f4f9d1bd0978ea2005a73d86fe3b941ecfbadf551b209f434eb9fba6ba765`.
-- This ZIP is a locally verified deployment package, not proof of a Cloudflare-hosted runtime.
+- Cloudflare package: `release/cloudflare-upload.zip`.
+- SHA-256: `688f4f9d1bd0978ea2005a73d86fe3b941ecfbadf551b209f434eb9fba6ba765`.
+- ZIP integrity: PASS; 25 files; root-level `index.html` present.
+- Runtime folder equality: PASS; all 25 files match ZIP paths and bytes.
+- Legacy HTML SHA-256: `8f31206e40f09f9975a4b2759793114ca3b3c4a59593dc50654ea65b5528b374` (matches baseline).
+- Conservative scan found no obvious private-key or hard-coded credential patterns; this is not a complete secret-scanning certification.
 
-## Release decision
+## Other gates
 
-**OPEN — NOT CERTIFIED.** Repository creation, GitHub Actions execution, 127 independent acceptance tests, TinyFish and production deployment remain outstanding. No production deployment, merge or remote push was performed.
+- TinyFish: NOT AVAILABLE in connected tools; no run.
+- P0/P1: not fully triaged because full browser acceptance could not run.
+- Production deployment: NOT PERFORMED; package preparation only.
+
+**Decision: OPEN — NOT CERTIFIED.** The immediate external blocker is publishing the original Git bundle through an authorized Git transport that preserves the existing Git objects, then running the baseline workflow on GitHub-hosted runners.
