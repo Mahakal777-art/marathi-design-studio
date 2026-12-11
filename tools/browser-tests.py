@@ -343,12 +343,24 @@ def main():
         def image_reload_recovery():
             page.locator('.tabs [data-tab="quote"]').click()
             expect(page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
-            before_count = page.locator("#projectSelect option").count()
-            previous_project_id = page.locator("#projectSelect").input_value()
-            page.locator("#btnNewProject").click()
-            expect(page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=10000)
-            page.wait_for_function("(previous) => !!document.querySelector('#projectSelect')?.value && document.querySelector('#projectSelect').value !== previous", arg=previous_project_id, timeout=10000)
             project_id = page.locator("#projectSelect").input_value()
+            assert project_id, "no active quote project selected for image persistence test"
+            page.wait_for_function("""async (id) => await new Promise((resolve) => {
+              const request = indexedDB.open("marathi-design-studio");
+              request.onerror = () => resolve(false);
+              request.onsuccess = () => {
+                const db = request.result;
+                const tx = db.transaction(["projects", "meta"], "readonly");
+                const projectRequest = tx.objectStore("projects").get(id);
+                const metaRequest = tx.objectStore("meta").get("last-active-project");
+                let projectDone = false, metaDone = false, isQuote = false, isLast = false;
+                const finish = () => { if (projectDone && metaDone) { db.close(); resolve(isQuote && isLast); } };
+                projectRequest.onsuccess = () => { isQuote = projectRequest.result?.studioId === "quote"; projectDone = true; finish(); };
+                projectRequest.onerror = () => { projectDone = true; finish(); };
+                metaRequest.onsuccess = () => { isLast = metaRequest.result?.value === id; metaDone = true; finish(); };
+                metaRequest.onerror = () => { metaDone = true; finish(); };
+              };
+            })""", arg=project_id, timeout=10000)
             history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
             page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
             label_before_reload = page.locator("#pPhotoLbl").inner_text()
