@@ -442,9 +442,10 @@ test("service worker bootstrap runs independently of app module initialization",
   assert.ok(!app.includes("registerServiceWorker();"));
 });
 
-test("boot diagnostic is hidden and records only non-sensitive failure stage", async () => {
+test("customer pages do not expose boot diagnostics", async () => {
   const html = await readFile(join(root, "index.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
-  assert.ok(html.includes('id="appBootDiagnostic" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"'));
-  assert.ok(app.includes('diagnostic.textContent = `boot:${bootStage}:${error instanceof Error ? error.name : "Error"}`'));
+  assert.ok(!html.includes("appBootDiagnostic"));
+  assert.ok(!app.includes("diagnostic.textContent"));
+  assert.ok(!app.includes("dataset.appBootStage"));
 });
