@@ -718,3 +718,24 @@ Evidence IDs:
 
 - Corrected `.github/workflows/worker-deploy.yml` in commit `a2623046ac7633b131e82f048ade66f2064b45b5`: the `push` event now explicitly declares both the feature branch and `worker-preview-*` tags, with the same relevant-path filter. GitHub documents that branch and tag filters may both be configured; tag pushes ignore path filters. A job-level ref guard remains as defence in depth.
 - Tag workflow behavior is prepared but deliberately **not exercised**: no tag was created. Exact-SHA validation, ancestor check, local migration replay, unit tests, pre-deploy smoke, concurrency group, deployment and post-deploy SHA smoke are unchanged.
+
+
+### GATE-4 post-smoke restore-point refresh — 2026-12-12 17:16:35Z
+
+This read-only refresh supersedes the earlier bookmark at 17:10:40Z; use this latest bookmark for the currently observed database state.
+
+- Latest Time Travel bookmark: `00000028-00000000-0000513f-78e39707a55fe9a5b15671c5d08129e0`.
+- Migration history still exactly 1 / 2 / 3 with the recorded applied timestamps above.
+- Post-smoke row counts are unchanged: businesses 0; offers 0; offer_assets 0; offer_events 0; daily_offer_metrics 0; idempotency_keys 2; rate_limit_buckets 7; payment_orders 0; payment_events 0; payment_entitlements 0; audit_events 19; admin_sessions 0; schema_migrations 3.
+- All 13 row-count queries reported zero rows written; total rows written across this refresh: 0.
+- Latest deployment metadata still shows Worker version 32 / deployment `32827113-e1bf-4d96-a8e9-a811c9db3e34` with 100% traffic. No version/deployment change occurred.
+
+### Final branch workflow checks
+
+- Feature branch HEAD at this checkpoint: `4a3dadb44c52037dd14e6e5813d2c3c21797da68`.
+- CI run `49002395924`: completed `success` on that exact HEAD. Local/static browser smoke 51 PASS / 0 FAIL / 0 BLOCKED; live Worker API/assets smoke and deployed Worker Playwright smoke passed (50 PASS / 0 FAIL / 0 BLOCKED). Live CRUD/UPI step skipped and remains NOT TESTED.
+- Security run `49002395965`: completed `success` on the same HEAD.
+- Worker Deploy run `49002375862`: completed `success` on workflow revision `a2623046ac7633b131e82f048ade66f2064b45b5`; it reran the fresh local migration test and Wrangler dry run. The live preflight smoke, deploy and post-deploy SHA smoke steps were skipped on the feature-branch push event.
+- The workflow path correction explicitly filters feature branch and `worker-preview-*` tags and retains concurrency, exact SHA validation, local migrations/tests, pre-deploy smoke and post-deploy health/smoke protections. This branch's tag path is prepared only; no tag exists and no tag-triggered deployment was tested.
+
+**GATE-4 remains PASS.** Remote schema, migration history, local replay, live Worker smoke, current row counts and the latest restore bookmark are all verified. No remote D1 writes/migrations, Worker deployment, Pages production changes, tag creation or `main` changes were performed.
