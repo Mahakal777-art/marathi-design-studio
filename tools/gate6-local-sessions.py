@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "worker"
 DATABASE = "mds-model3-preview"
 WRANGLER = ["npx", "--yes", "wrangler@4.135.0"]
+WRANGLER_DEV = ["npx", "--yes", "wrangler@4.173.1"]
 BASE = "http://127.0.0.1:8787"
 
 
@@ -86,7 +87,7 @@ def main() -> None:
         check(True, "all migrations applied to disposable local D1 only")
 
         with log_path.open("w", encoding="utf-8") as log:
-            dev_command = WRANGLER + [
+            dev_command = WRANGLER_DEV + [
                 "dev", "--local", "--persist-to", str(persist),
                 "--config", "wrangler.toml",
                 "--ip", "127.0.0.1", "--port", "8787",
