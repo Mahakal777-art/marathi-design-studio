@@ -140,6 +140,14 @@ async function submitUtr(req,env,ref){
  if(Number(changed[0]?.meta?.changes||0)!==1)return fail("Payment order has already changed or this UTR was already used.",409);
  return json({payment_ref:ref,status:"pending",message:"UTR submitted. Payment remains pending until the account owner verifies the credit independently."},202);
 }
+async function adminPayments(req,env,url){
+ if(!env.ADMIN_VERIFICATION_TOKEN)return fail("Owner verification is not configured.",503);
+ if(!equal(bearer(req),env.ADMIN_VERIFICATION_TOKEN))return fail("Owner authorization required.",403);
+ const status=String(url.searchParams.get("status")||"pending");
+ if(!["pending","verified","rejected","reversed","all"].includes(status))return fail("Invalid payment status filter.",400);
+ const result=await env.DB.prepare("SELECT p.payment_ref,p.plan_code,p.amount_paise,p.currency,p.status,p.description,p.utr,p.utr_submitted_at,p.created_at,p.verified_at,p.reversed_at,p.reversal_note,p.validity_days,b.name AS business_name,b.phone_e164,o.slug,o.headline FROM payment_orders p LEFT JOIN businesses b ON b.id=p.business_id LEFT JOIN offers o ON o.id=p.offer_id WHERE (?='all' OR p.status=?) ORDER BY p.created_at DESC LIMIT 100").bind(status,status).all();
+ return json({payments:result.results||[],filter:status});
+}
 async function adminPayment(req,env,ref,action){
  if(!env.ADMIN_VERIFICATION_TOKEN)return fail("Owner verification is not configured.",503);
  if(!equal(bearer(req),env.ADMIN_VERIFICATION_TOKEN))return fail("Owner authorization required.",403);
@@ -148,32 +156,36 @@ async function adminPayment(req,env,ref,action){
  if(action==="verify"){
   if(order.status!=="pending"||!order.utr)return fail("Only pending orders with a submitted UTR can be verified.",409);
   const expiry=now+Number(order.validity_days)*86400000;
+  const note=String(input.note||"Owner independently confirmed bank credit.").trim().slice(0,240);
   const result=await env.DB.batch([
    env.DB.prepare("UPDATE payment_orders SET status='verified',verified_at=?,verified_by='owner' WHERE id=? AND status='pending' AND utr IS NOT NULL").bind(now,order.id),
-   env.DB.prepare("INSERT OR IGNORE INTO payment_entitlements(id,business_id,payment_order_id,plan_code,status,starts_at,expires_at,created_at,updated_at) SELECT ?,business_id,id,plan_code,'active',?,?,?,? FROM payment_orders WHERE id=? AND status='verified'").bind(randomHex(),now,expiry,now,now,order.id),
-   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) VALUES(?,?,?,?,?,?)").bind(randomHex(),order.id,"verified","owner",String(input.note||"Owner independently confirmed bank credit.").slice(0,240),now),
-   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"owner","payment.verified","payment_order",ref,JSON.stringify({utr:order.utr,amount_paise:order.amount_paise}),now)
+   env.DB.prepare("INSERT OR IGNORE INTO payment_entitlements(id,business_id,payment_order_id,plan_code,status,starts_at,expires_at,created_at,updated_at) SELECT ?,business_id,id,plan_code,'active',?,?,?,? FROM payment_orders WHERE id=? AND status='verified' AND verified_at=?").bind(randomHex(),now,expiry,now,now,order.id,now),
+   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'verified','owner',?,? FROM payment_orders WHERE id=? AND status='verified' AND verified_at=?").bind(randomHex(),note,now,order.id,now),
+   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'owner','payment.verified','payment_order',?,?,? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE id=? AND status='verified' AND verified_at=?)").bind(randomHex(),ref,JSON.stringify({utr:order.utr,amount_paise:order.amount_paise}),now,order.id,now)
   ]);
   if(Number(result[0]?.meta?.changes||0)!==1)return fail("Payment could not be verified; it may already have changed.",409);
   return json({payment_ref:ref,status:"verified",entitlement_expires_at:expiry});
  }
  if(action==="reject"){
   if(order.status!=="pending")return fail("Only pending orders can be rejected.",409);
-  await env.DB.batch([
+  const note=String(input.note||"Rejected after owner review.").trim().slice(0,240);
+  const result=await env.DB.batch([
    env.DB.prepare("UPDATE payment_orders SET status='rejected',verified_at=?,verified_by='owner' WHERE id=? AND status='pending'").bind(now,order.id),
-   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) VALUES(?,?,?,?,?,?)").bind(randomHex(),order.id,"rejected","owner",String(input.note||"Rejected after owner review.").slice(0,240),now),
-   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"owner","payment.rejected","payment_order",ref,"{}",now)
+   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'rejected','owner',?,? FROM payment_orders WHERE id=? AND status='rejected' AND verified_at=?").bind(randomHex(),note,now,order.id,now),
+   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'owner','payment.rejected','payment_order',?,'{}',? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE id=? AND status='rejected' AND verified_at=?)").bind(randomHex(),ref,now,order.id,now)
   ]);
+  if(Number(result[0]?.meta?.changes||0)!==1)return fail("Payment could not be rejected; it may already have changed.",409);
   return json({payment_ref:ref,status:"rejected"});
  }
  if(action==="reverse"){
   const note=String(input.note||"").trim();if(order.status!=="verified")return fail("Only verified payments can be reversed.",409);if(!note||note.length>240)throw new Error("A reversal/refund note is required (max 240 characters).");
-  await env.DB.batch([
+  const result=await env.DB.batch([
    env.DB.prepare("UPDATE payment_orders SET status='reversed',reversed_at=?,reversal_note=? WHERE id=? AND status='verified'").bind(now,note,order.id),
-   env.DB.prepare("UPDATE payment_entitlements SET status='revoked',updated_at=? WHERE payment_order_id=? AND status='active'").bind(now,order.id),
-   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) VALUES(?,?,?,?,?,?)").bind(randomHex(),order.id,"reversed","owner",note,now),
-   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"owner","payment.reversed","payment_order",ref,"{}",now)
+   env.DB.prepare("UPDATE payment_entitlements SET status='revoked',updated_at=? WHERE payment_order_id=? AND status='active' AND EXISTS(SELECT 1 FROM payment_orders WHERE id=? AND status='reversed' AND reversed_at=?)").bind(now,order.id,order.id,now),
+   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'reversed','owner',?,? FROM payment_orders WHERE id=? AND status='reversed' AND reversed_at=?").bind(randomHex(),note,now,order.id,now),
+   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'owner','payment.reversed','payment_order',?,?,? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE id=? AND status='reversed' AND reversed_at=?)").bind(randomHex(),ref,"{}",now,order.id,now)
   ]);
+  if(Number(result[0]?.meta?.changes||0)!==1)return fail("Payment could not be reversed; it may already have changed.",409);
   return json({payment_ref:ref,status:"reversed",entitlement:"revoked"});
  }
  return fail("Unknown admin action.",404);
@@ -203,6 +215,7 @@ async function paymentQr(env,ref){
 async function routeApi(req,env,url){
  const p=url.pathname;
  if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
+ if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
  if(p==="/api/templates"&&req.method==="GET")return json({version:1,packs:[
  {id:"coaching-new-batch",category:"coaching",label:"नवीन बॅच",headline:"नवीन बॅच सुरू होत आहे",description:"प्रवेश सुरू आहेत. वेळ आणि अभ्यासक्रमासाठी संपर्क करा.",badge:"प्रवेश सुरू"},
  {id:"food-tiffin-menu",category:"food",label:"टिफिन सेवा",headline:"घरगुती टिफिन सेवा",description:"आजचा मेनू आणि वेळ जाणून घेण्यासाठी WhatsApp करा.",badge:"ऑर्डर सुरू"},
