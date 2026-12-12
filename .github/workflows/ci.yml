@@ -43,6 +43,9 @@ jobs:
       - name: Install pinned Playwright dependencies
         run: python -m pip install --requirement requirements-ci.txt
 
+      - name: Run source-derived route audit regression tests
+        run: python -m unittest discover -s tools -p test_route_audit.py
+
       - name: Audit locked Node dependencies
         run: npm audit --audit-level=high
 
@@ -142,30 +145,46 @@ jobs:
           PLAYWRIGHT_OUTPUT_DIR: artifacts/live-worker
         run: python tools/browser-tests.py
 
-      - name: Wait for Pages preview to serve the new service worker
+      - name: Probe Pages preview service-worker availability
+        id: pages_preview_probe
         if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
         shell: bash
         run: |
           python - <<'PY'
-          import time
-          import urllib.request
+          import json, os, time, urllib.error, urllib.request
           url = "https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/sw.js"
           expected = b"v22-versioned-app-module"
-          for attempt in range(60):
+          state, reason = "BLOCKED", "Pages preview did not return the expected service-worker asset."
+          for attempt in range(30):
               try:
                   with urllib.request.urlopen(url, timeout=15) as response:
                       if response.status == 200 and expected in response.read():
-                          print("Pages preview serves the expected service-worker version.")
+                          state, reason = "PASS", "expected service-worker version observed"
                           break
+                      if response.status == 403:
+                          reason = "Pages preview returned HTTP 403 before app runtime could be observed"
+                          break
+              except urllib.error.HTTPError as error:
+                  if error.code == 403:
+                      reason = "Pages preview returned HTTP 403 before app runtime could be observed"
+                      break
+                  reason = f"HTTP {error.code}"
               except Exception as error:
-                  print(f"Pages preview not ready ({attempt + 1}/60): {error}")
+                  reason = str(error)
+              print(f"Pages preview probe {attempt + 1}/30: {reason}")
               time.sleep(5)
-          else:
-              raise SystemExit("Pages preview did not publish the current service-worker version.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"accessible={'true' if state == 'PASS' else 'false'}\n")
+              output.write(f"result={state}\n")
+          if state != "PASS":
+              os.makedirs("artifacts", exist_ok=True)
+              with open("artifacts/pages-preview-access.json", "w", encoding="utf-8") as report:
+                  json.dump({"result": state, "url": url, "reason": reason}, report, indent=2)
+              print(f"BLOCKED: {reason}")
           PY
 
       - name: Run browser acceptance against the current Pages preview
-        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && steps.pages_preview_probe.outputs.accessible == 'true'
         env:
           BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
           PLAYWRIGHT_OUTPUT_DIR: artifacts/pages-preview

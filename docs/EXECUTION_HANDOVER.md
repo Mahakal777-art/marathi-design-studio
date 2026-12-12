@@ -1082,3 +1082,13 @@ GO/NO-GO: NO-GO. The open P0 production-environment gap alone prevents GO. See d
 
 ### Next exact action
 Run CI and Security on the current remote HEAD and require both green on the same exact SHA. Only after both pass and Pages route audit can be executed should a worker-preview-* tag be created. The tag workflow must apply migration 4 to mds-model3-preview before deploying the exact Worker SHA; then run and clean the changed-payload live probe and complete GATE-8. Production remains untouched.
+
+
+## GATE-8 route fixture and Pages reachability checkpoint — 2026-12-13
+
+- The source-derived route matrix includes deleted-offer page, poster and QR URLs, wrong methods, and trailing-slash variants for API and public-offer routes.
+- Pages HTTP 403 or runner-unreachable results are recorded as BLOCKED. Worker status/SHA mismatches remain FAIL.
+- A tag-only preview fixture creates one synthetic business/offer, disables it, verifies the public page/poster/QR return unavailable no-store/noindex HTML without offer content, then deletes by exact owner token and D1 IDs. It checks exact cleanup for business/offer/assets/events/daily metrics/idempotency; append-only audit events are retained.
+- GATE-6 cleanup now preserves audit rows rather than deleting them.
+- No tag or remote D1 migration was created/applied in this source checkpoint.
+- Next exact action: wait for same-HEAD CI/Security; only after both are green, run the preview tag workflow, apply migration 4, execute live GATE-6 mismatch probe and GATE-8 disabled-offer fixture, then inspect the Worker/Pages route matrix. Pages 403 remains BLOCKED.
