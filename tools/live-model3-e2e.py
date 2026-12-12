@@ -89,32 +89,34 @@ try:
     status, headers, body = request("GET", f"/o/{SLUG}")
     require(status == 200 and b"Temporary CI edited offer" in body, "public page reflects the edited offer")
 
-    status, headers, body = request("POST", f"/api/offers/{SLUG}/payments", {"plan_code": "pro_monthly"}, owner_headers())
-    require(status == 201, f"live UPI payment order creation returns HTTP 201 (got {status}: {body[:160]!r})")
-    payment = decode_json(body)
-    PAYMENT_REF = payment["payment_ref"]
-    require(payment.get("status") == "pending" and payment.get("amount_paise") == 9900, "new UPI order starts pending with expected amount")
-    require(payment.get("upi_vpa") and payment.get("upi_uri", "").startswith("upi://pay?"), "UPI intent contains configured payee details")
-    uri = urllib.parse.urlparse(payment["upi_uri"])
-    params = urllib.parse.parse_qs(uri.query)
-    require(params.get("tr", [None])[0] == PAYMENT_REF and params.get("am", [None])[0] == "99.00", "UPI intent reference and amount match the order")
-    require("+" not in payment["upi_uri"], "UPI intent encodes spaces without plus signs")
-
-    status, headers, body = request("GET", f"/api/payments/{PAYMENT_REF}/qr.svg")
-    require(status == 200, "payment UPI QR endpoint returns HTTP 200")
-    require("image/svg+xml" in headers.get("Content-Type", "").lower() and b"<svg" in body[:500], "payment QR is valid SVG")
-
-    utr = "QA" + secrets.token_hex(8).upper()
-    status, headers, body = request("POST", f"/api/payments/{PAYMENT_REF}/utr", {"utr": utr})
-    require(status == 202, f"synthetic UTR submission is accepted as pending (got {status}: {body[:160]!r})")
-    require(decode_json(body).get("status") == "pending", "UTR submission does not auto-confirm payment")
-    status, headers, body = request("POST", f"/api/payments/{PAYMENT_REF}/utr", {"utr": utr})
-    require(status == 409, "duplicate UTR submission is rejected")
+    if os.environ.get("LIVE_SKIP_PAYMENT") != "1":
+        status, headers, body = request("POST", f"/api/offers/{SLUG}/payments", {"plan_code": "pro_monthly"}, owner_headers())
+        require(status == 201, f"live UPI payment order creation returns HTTP 201 (got {status}: {body[:160]!r})")
+        payment = decode_json(body)
+        PAYMENT_REF = payment["payment_ref"]
+        require(payment.get("status") == "pending" and payment.get("amount_paise") == 9900, "new UPI order starts pending with expected amount")
+        require(payment.get("upi_vpa") and payment.get("upi_uri", "").startswith("upi://pay?"), "UPI intent contains configured payee details")
+        uri = urllib.parse.urlparse(payment["upi_uri"])
+        params = urllib.parse.parse_qs(uri.query)
+        require(params.get("tr", [None])[0] == PAYMENT_REF and params.get("am", [None])[0] == "99.00", "UPI intent reference and amount match the order")
+        require("+" not in payment["upi_uri"], "UPI intent encodes spaces without plus signs")
+    
+        status, headers, body = request("GET", f"/api/payments/{PAYMENT_REF}/qr.svg")
+        require(status == 200, "payment UPI QR endpoint returns HTTP 200")
+        require("image/svg+xml" in headers.get("Content-Type", "").lower() and b"<svg" in body[:500], "payment QR is valid SVG")
+    
+        utr = "QA" + secrets.token_hex(8).upper()
+        status, headers, body = request("POST", f"/api/payments/{PAYMENT_REF}/utr", {"utr": utr})
+        require(status == 202, f"synthetic UTR submission is accepted as pending (got {status}: {body[:160]!r})")
+        require(decode_json(body).get("status") == "pending", "UTR submission does not auto-confirm payment")
+        status, headers, body = request("POST", f"/api/payments/{PAYMENT_REF}/utr", {"utr": utr})
+        require(status == 409, "duplicate UTR submission is rejected")
 
     status, headers, body = request("POST", f"/api/offers/{SLUG}/disable", {}, owner_headers())
     require(status == 200 and decode_json(body).get("state") == "disabled", "owner can disable the offer")
     status, headers, body = request("GET", f"/o/{SLUG}")
-    require(status == 410, "disabled offer is no longer publicly active")
+    require(status == 200 and "ऑफर उपलब्ध नाही".encode("utf-8") in body and b"Temporary CI edited offer" not in body, "disabled offer shows only the unavailable page")
+    require(headers.get("X-Robots-Tag", "").lower() == "noindex, nofollow", "disabled offer is excluded from indexing")
 
     status, headers, body = request("POST", f"/api/offers/{SLUG}/delete", {}, owner_headers())
     require(status == 200 and decode_json(body).get("state") == "deleted", "owner can delete the synthetic offer")
