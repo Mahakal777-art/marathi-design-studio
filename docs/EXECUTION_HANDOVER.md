@@ -610,4 +610,15 @@ Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-des
 
 ### GATE-3 status
 
-**GATE-3: BLOCKED / NOT YET RUN.** Configuration reconciliation found no unexplained existing settings and the workflow is committed, but the requested pinned Wrangler dry run has not yet completed on the final workflow/source SHA. No Worker deployment was performed.
+**GATE-3: PASS** on Worker build SHA `65697796cecf3282ee91568547dff6a23772c0f1`.
+
+- Worker Deploy run `48999726132`: completed `success`, exact checked-out SHA `65697796cecf3282ee91568547dff6a23772c0f1`. Job `150713266579`: tests, Wrangler configuration contract, and Wrangler `4.135.0` dry run all passed.
+- Dry-run log explicitly listed `env.ASSETS`, `env.DB (mds-model3-preview)`, `env.ANALYTICS_QUEUE (mds-analytics)`, and `env.BUILD_SHA`; bundle file existed. The Python config contract passed all 20 assertions, including queue consumer, DLQ, retries/concurrency, compatibility, observability, and no unconfigured routes/custom domains.
+- Wrangler output ended with `--dry-run: exiting now.`; live-deploy confirmation, Worker deploy, and post-deploy smoke steps were **SKIPPED**. No Worker version/deployment was created and no Cloudflare resource was mutated.
+- CI run `48999726119`: completed `success` on the same SHA. Application verifier, unit tests, browser smoke, deployed Worker API/assets smoke and deployed Worker Playwright smoke passed. The one-time live CRUD/UPI step remains **NOT TESTED** (skipped).
+- Security run `48999726185`: completed `success` on the same SHA. Artifact `16627273032`, SHA-256 `6152f89bd911efecdab1c2c735658dfb811d4ef89c5f02e42ee09b89ad77adb8`, reports 58 findings / 58 REVIEWED / 0 undispositioned and the negative validator test PASS.
+- Cloudflare read-after-dry-run confirms the active Worker is still version 32, source `wrangler`, 100% traffic, deployment ID `32827113-e1bf-4d96-a8e9-a811c9db3e34`. No new version/deployment was made. Historical version 30 is dashboard-sourced; it is not the active version.
+- The only config addition is the declared `BUILD_SHA` fallback, overridden by the exact SHA in the workflow. No existing dashboard variables were found to be dropped. All existing live bindings, secrets names, queue/DLQ and observability settings are accounted for. No unexplained settings diff remains.
+- The repository workflow is available for manual dispatch with exact SHA input. It also runs a dry-run-only check on feature-branch changes to Worker/config/workflow paths. Actual deployment is possible only via manual dispatch with `dry_run=false` and `confirm_deploy=YES`; no such dispatch occurred in this prompt.
+
+**Deployment outcome:** dry run only. Worker deployment, Pages production changes, D1 writes/migrations, and payment/CRUD actions: **NOT PERFORMED**.
