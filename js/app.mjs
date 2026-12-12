@@ -208,7 +208,7 @@ function renderProjectSelect() {
 }
 function renderStudioTabs() {
   const tab = TAB_BY_STUDIO[currentStudio()];
-  $(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
+  $$(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${tab}`));
   $("#step1")?.classList.add("active");
   $("#step2")?.classList.toggle("active", false); $("#step3")?.classList.toggle("active", false);
@@ -566,7 +566,7 @@ function bindStudioForms() {
     void renderer.loadProjectAssets().catch((error) => appError("बायोडाटा फोटो अपडेट करता आला नाही.", error));
     toast("बायोडाटा माहिती रिकामी केली.");
   });
-  $(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
+  $$(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
   $$("[data-goto]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
 }
 function bindStudioDiscovery() {
