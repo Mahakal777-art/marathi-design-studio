@@ -440,6 +440,9 @@ test("service worker bootstrap runs independently of app module initialization",
   assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js")'));
   assert.ok(bootstrap.includes('sw-bootstrap-loaded'));
   assert.ok(bootstrap.includes('sw-register-complete'));
+  assert.ok(bootstrap.includes('controllerchange'));
+  assert.ok(bootstrap.includes('registration.update()'));
+  assert.ok(bootstrap.includes('mds-sw-reload-v16'));
   assert.ok(sw.includes('"/js/register-sw.js"'));
   assert.ok(!app.includes("registerServiceWorker();"));
 });
