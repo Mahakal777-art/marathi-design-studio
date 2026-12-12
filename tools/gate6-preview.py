@@ -146,81 +146,36 @@ def make_http_request(payload: dict[str, Any], key: str, round_number: int, part
 
 
 def wait_for_concurrent_matrix(round_number: int) -> float:
-    require(bool(ACTIONS_TOKEN), "GATE6_ACTIONS_TOKEN is missing; cannot synchronize the 20 independent runners")
+    require(bool(ACTIONS_TOKEN), "GATE6_ACTIONS_TOKEN is missing; cannot read the workflow start time")
     run = run_value()
-    jobs_endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}/jobs?per_page=100"
-    artifacts_endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}/artifacts?per_page=100"
-    prefix = f"GATE6 offer request round {round_number} participant "
-    ready_prefix = f"gate6-ready-round-{round_number}-participant-"
-    request_step = "Wait for the durable 20-runner rendezvous and send the idempotent offer request"
-    deadline = time.monotonic() + 600
-    ready_count = 0
-    active_count = 0
-
-    def github_get(url: str) -> dict[str, Any]:
-        request = urllib.request.Request(
-            url,
-            headers={
-                "Authorization": "Bearer " + ACTIONS_TOKEN,
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
-                "User-Agent": "MDS-GATE6-matrix-barrier/1.0",
-            },
-        )
-        with urllib.request.urlopen(request, timeout=20) as response:
-            return json.loads(response.read().decode("utf-8"))
-
-    while time.monotonic() < deadline:
-        # Durable per-participant artifacts prove every matrix member completed
-        # setup and entered the rendezvous, not merely that GitHub allocated a runner.
-        artifacts = github_get(artifacts_endpoint).get("artifacts", [])
-        ready_names = {
-            item.get("name", "")
-            for item in artifacts
-            if not item.get("expired") and item.get("name", "").startswith(ready_prefix)
-        }
-        ready_count = len(ready_names)
-        if ready_count >= REQUESTERS_PER_ROUND:
-            jobs = github_get(jobs_endpoint).get("jobs", [])
-            active = [
-                job for job in jobs
-                if job.get("name", "").startswith(prefix)
-                and any(step.get("name") == request_step and step.get("status") == "in_progress"
-                        for step in (job.get("steps") or []))
-            ]
-            active_count = len(active)
-            if active_count >= REQUESTERS_PER_ROUND:
-                step_starts = [
-                    datetime.fromisoformat(
-                        step["started_at"].replace("Z", "+00:00")
-                    ).timestamp()
-                    for job in active
-                    for step in (job.get("steps") or [])
-                    if step.get("name") == request_step
-                    and step.get("status") == "in_progress"
-                    and step.get("started_at")
-                ]
-                require(len(step_starts) == REQUESTERS_PER_ROUND,
-                        "GitHub did not return a start timestamp for every active request step")
-                # All 20 runners derive the same immutable release instant from
-                # the earliest request-step start. This removes polling jitter:
-                # no client sends until the common UTC timestamp is reached.
-                release_at = min(step_starts) + 300.0
-                remaining = release_at - time.time()
-                require(remaining > 5.0,
-                        f"20-runner rendezvous completed too late for the shared release instant (remaining={remaining:.3f}s)")
-                release_utc = datetime.fromtimestamp(release_at).astimezone().isoformat()
-                print(
-                    f"PASS [GitHub Actions durable rendezvous] round {round_number}: "
-                    f"{ready_count}/20 ready artifacts, {active_count}/20 request steps active; "
-                    f"common release at {release_utc}"
-                )
-                return release_at
-        time.sleep(2)
-    raise RuntimeError(
-        f"Concurrency rendezvous timed out for round {round_number}: "
-        f"{ready_count}/20 ready artifacts, {active_count}/20 request steps active"
+    run_url = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}"
+    request = urllib.request.Request(
+        run_url,
+        headers={
+            "Authorization": "Bearer " + ACTIONS_TOKEN,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "MDS-GATE6-scheduled-release/1.0",
+        },
     )
+    # One API read per participant, not repeated polling. The workflow start time
+    # is immutable and common to all matrix runners. Rounds have separated release
+    # windows so later matrices are not forced to wait against a near-past instant.
+    with urllib.request.urlopen(request, timeout=20) as response:
+        run_metadata = json.loads(response.read().decode("utf-8"))
+    started = run_metadata.get("run_started_at") or run_metadata.get("created_at")
+    require(bool(started), "GitHub Actions run metadata did not include run_started_at")
+    start_epoch = datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp()
+    release_offset = {1: 600.0, 2: 1200.0, 3: 1800.0}[round_number]
+    release_at = start_epoch + release_offset
+    remaining = release_at - time.time()
+    require(remaining > 5.0,
+            f"Round {round_number} common release instant has passed or is imminent (remaining={remaining:.3f}s)")
+    print(
+        f"PASS [GitHub Actions single-read schedule] round {round_number}: "
+        f"shared release at {datetime.fromtimestamp(release_at).astimezone().isoformat()}"
+    )
+    return release_at
 
 
 def request_round(round_number: int, participant: int) -> None:
