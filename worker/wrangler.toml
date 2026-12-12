@@ -1,0 +1,45 @@
+name = "marathi-design-studio-platform"
+main = "src/index.mjs"
+compatibility_date = "2026-12-12"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+not_found_handling = "404-page"
+include = [
+  "index.html",
+  "css/**",
+  "js/**",
+  "manifest.webmanifest",
+  "sw.js",
+  "assets/**"
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mds-model3-preview"
+database_id = "ad838324-4b62-46b8-af81-d500471cd72a"
+migrations_dir = "migrations"
+
+[[queues.producers]]
+binding = "ANALYTICS_QUEUE"
+queue = "mds-analytics"
+
+[[queues.consumers]]
+queue = "mds-analytics"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 5
+max_concurrency = 10
+dead_letter_queue = "mds-analytics-dlq"
+
+[observability]
+enabled = true
+head_sampling_rate = 1.0
+
+[observability.logs]
+enabled = true
+invocation_logs = true
