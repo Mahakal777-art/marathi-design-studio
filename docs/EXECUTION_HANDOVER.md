@@ -1128,3 +1128,9 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 
 - The first CI run for the canonical-redirect refinement exposed two old test assertions that still expected literal 308 for deleted-offer and API route trailing-slash rows. Updated those tests to assert the source contract's accepted 307|308 status set; exact redirect destinations remain covered by the new same-origin helper tests.
 - Next: rerun CI/Security on the new exact SHA. No live Worker changes or D1 migrations are performed by these test-only edits.
+
+## Security workflow queue unblocking — 2026-12-13 Asia/Kolkata
+
+- The Security Audit run for SHA 3de9e4c was still active while the next exact-head Security run for 8147cc6 was pending; workflow concurrency was configured not to cancel older runs.
+- Changed the Security Audit concurrency group to cancel stale runs on newer pushes, matching CI behavior. The latest commit will rerun CI and Security on the same exact SHA; no application/Worker data-plane code changed.
+- Next: wait for both latest exact-SHA runs to complete green before creating the preview tag.
