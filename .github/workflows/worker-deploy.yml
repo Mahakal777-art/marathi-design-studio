@@ -1,9 +1,11 @@
 name: Marathi Design Studio Worker Deploy
 
 on:
-  # Keep one unfiltered push event because GitHub forbids combining branches and tags.
-  # Branch path filters apply to branch pushes; tag pushes are gated by the job ref condition.
   push:
+    branches:
+      - feature/model-3-local-business-offers
+    tags:
+      - 'worker-preview-*'
     paths:
       - 'worker/**'
       - 'tools/model3-tests.mjs'
