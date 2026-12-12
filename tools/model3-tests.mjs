@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
-import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr } from "../worker/src/index.mjs";
+import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg } from "../worker/src/index.mjs";
 
 test("six business template packs preserve business identity fields",()=>{
  assert.equal(BUSINESS_TEMPLATE_PACKS.length,6);
@@ -37,6 +37,7 @@ test("UTR validation normalizes and rejects invalid references",()=>{
 import { readFileSync } from "node:fs";
 const workerSource=readFileSync(new URL("../worker/src/index.mjs",import.meta.url),"utf8");
 const editorSource=readFileSync(new URL("../js/app.mjs",import.meta.url),"utf8");
+const offerPageSource=readFileSync(new URL("../js/offer-page.mjs",import.meta.url),"utf8");
 const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
@@ -101,4 +102,23 @@ test("static asset dispatch maps root to index and assigns strict MIME types",as
  const rootResponse=await worker.fetch(new Request("https://studio.test/"),env);
  assert.equal(requestedPath,"/index.html");
  assert.equal(rootResponse.headers.get("content-type"),"text/html; charset=utf-8");
+});
+
+
+test("offer and payment QR generator emits a standards-compliant SVG matrix",()=>{
+ const svg=createOfferQrSvg("upi://pay?pa=merchant%40example&am=99.00&cu=INR&tr=MDS-0123456789ABCDEF01234567");
+ assert.match(svg,/^<svg[\\s>]/);
+ assert.match(svg,/xmlns="http:\\/\\/www\\.w3\\.org\\/2000\\/svg"/);
+ assert.match(svg,/<path[\\s>]/);
+ assert.match(svg,/Scan to open this offer/);
+ assert.throws(()=>createOfferQrSvg(""),/QR payload/);
+});
+
+test("offer and UPI checkout expose QR links and record QR-origin visits",()=>{
+ assert.match(workerSource,/poster\\.svg\\|qr\\.svg/);
+ assert.match(workerSource,/createOfferQrSvg\\(url\\.origin\\+"\\/o\\/"+m\\[1\\]\\+"\\?src=qr"\\)/);
+ assert.match(workerSource,/paymentQr\\(env,m\\[1\\]\\)/);
+ assert.match(htmlSource,/id="paymentQrImage"/);
+ assert.match(editorSource,/paymentQrImage/);
+ assert.match(offerPageSource,/track\\("qr_scan"\\)/);
 });
