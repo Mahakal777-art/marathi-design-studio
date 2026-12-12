@@ -365,3 +365,13 @@ test("manual owner verification activates entitlement only after pending UTR and
  assert.ok(sqlBatches[1][2].includes("payment_events"));
  assert.ok(sqlBatches[1][3].includes("payment.reversed"));
 });
+
+
+test("an ASSETS object without fetch fails closed and is reported unhealthy",async()=>{
+ const env={ASSETS:{},DB:{},ANALYTICS_QUEUE:{}};
+ const health=await worker.fetch(new Request("https://studio.test/api/health"),env);
+ assert.equal((await health.json()).assets,false);
+ const root=await worker.fetch(new Request("https://studio.test/"),env);
+ assert.equal(root.status,503);
+ assert.match((await root.json()).error,/Static assets binding is unavailable/);
+});
