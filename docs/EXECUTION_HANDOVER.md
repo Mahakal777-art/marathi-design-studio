@@ -240,3 +240,21 @@ The current follow-up commit corrects customer privacy/terms copy, removes the l
 - CI #129: **SUCCESS**.
 - Security Audit #5: **SUCCESS** (workflow conclusion verified; artifact detail inspection still pending).
 - Overall product release: **NO-GO / NOT CERTIFIED** until the remaining acceptance, data, payment, security-artifact and commercial blockers are closed.
+
+
+### Security Audit #5 artifact inspection — completed 2026-12-12
+
+Artifact `marathi-design-studio-security-audit-48944940270` (ID `16604293113`, SHA-256 `dc87b1eb2dc5e3c8e233a6fa43551640d70af820346a65a339074f6e596365d`) was downloaded and inspected.
+
+- Artifact execution record pins branch `feature/model-3-local-business-offers` and commit `4be850ad02f70acaff6200a52d72d69391e3632f`.
+- Scanner exit codes: npm ci 0; npm audit 0; Gitleaks working tree 0; Gitleaks full history 0; Semgrep 0; OSV-Scanner 0; Pages preview verification 0.
+- npm audit: 0 vulnerabilities (info/low/moderate/high/critical all zero).
+- Gitleaks working-tree JSON: empty findings array.
+- Gitleaks full-history JSON: empty findings array.
+- Semgrep 1.189.0: 0 findings, 0 errors; scanned files list is present.
+- OSV-Scanner 2.7.1: empty results, 0 vulnerabilities reported.
+- Pages preview verification is pinned to commit `4be850ad...`; 25 runtime paths checked, all 25 HTTP 200. CSP, HSTS, X-Content-Type-Options, Referrer-Policy and Permissions-Policy headers are present.
+- Static-pattern inventory: **56 matches** across patterns including `fetch(`, `.innerHTML`, and other patterns. These are inventory candidates, not automatically vulnerabilities. In this artifact, the 56 findings have `manual_validation: PENDING`.
+- The bundled `pattern-review-dispositions.json` contains 13 items but its `audit_run_id` is `48824595838`, not current run `48944940270`; it is therefore historical and cannot be used as disposition evidence for the current 56-match inventory. Current-run static-pattern manual review remains open.
+- Therefore: scanner workflow PASS is verified, but the full static-pattern inventory is **NOT CLEARED**. Keep the security qualification explicit; do not call this a security certification.
+
