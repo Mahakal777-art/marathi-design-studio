@@ -340,7 +340,7 @@ test("all source-relative module imports and HTML production references resolve"
   }
 });
 
-test("the new modular HTML retains every legacy element ID", async () => {
+test("the new modular HTML retains supported legacy IDs and excludes the preview host", async () => {
   const [legacy, current] = await Promise.all([
     readFile(join(root, "legacy/index.legacy.html"), "utf8"),
     readFile(join(root, "index.html"), "utf8")
@@ -348,9 +348,9 @@ test("the new modular HTML retains every legacy element ID", async () => {
   const ids = (source) => new Set([...source.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
   const currentIds = ids(current);
   const legacyStaticIds = ids(legacy);
-  // Static IDs must remain available; dynamically-created legacy IDs are checked
-  // by their modular equivalent (the festival CTA is created as festivalQuote).
-  const dynamicLegacyIds = new Set(["festGo"]);
+  // The festival CTA is generated as festivalQuote. The preview-host footer ID
+  // is intentionally removed so deployment infrastructure is never shown to customers.
+  const dynamicLegacyIds = new Set(["festGo", "siteHost"]);
   for (const id of legacyStaticIds) {
     if (!dynamicLegacyIds.has(id)) assert.ok(currentIds.has(id), `missing legacy HTML ID ${id}`);
   }
