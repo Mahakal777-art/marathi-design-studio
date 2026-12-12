@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Owner Console | Marathi Design Studio</title>
+<link rel="stylesheet" href="/css/owner.css">
+</head>
+<body>
+<header class="topbar">
+ <div><p class="eyebrow">MARATHI DESIGN STUDIO</p><h1>Owner Console</h1><p>Manual payment review and entitlement control</p></div>
+ <a class="back-link" href="/">← Editor</a>
+</header>
+<main class="shell">
+ <section id="loginPanel" class="panel login-panel">
+  <h2>Owner authentication</h2>
+  <p>Enter the private admin verification token configured for this Worker. The token stays in this browser tab only.</p>
+  <label for="adminToken">Admin verification token</label>
+  <input id="adminToken" type="password" autocomplete="current-password" spellcheck="false" placeholder="64-character token">
+  <button id="loginBtn" type="button">Unlock owner console</button>
+  <p id="loginStatus" class="status" role="status" aria-live="polite"></p>
+ </section>
+ <section id="dashboard" hidden>
+  <div class="panel dashboard-head">
+   <div><p class="eyebrow">FINANCIAL CONTROL</p><h2>Payment review</h2><p>UPI payments are never confirmed automatically. Verify only after independently confirming the bank credit.</p></div>
+   <div class="head-actions"><button id="refreshBtn" class="secondary" type="button">Refresh</button><button id="logoutBtn" class="secondary" type="button">Log out</button></div>
+  </div>
+  <nav id="filters" class="filters" aria-label="Payment status filters">
+   <button type="button" data-status="pending" aria-pressed="true">Pending</button>
+   <button type="button" data-status="verified" aria-pressed="false">Verified</button>
+   <button type="button" data-status="rejected" aria-pressed="false">Rejected</button>
+   <button type="button" data-status="reversed" aria-pressed="false">Reversed</button>
+   <button type="button" data-status="all" aria-pressed="false">All</button>
+  </nav>
+  <p id="dashboardStatus" class="status" role="status" aria-live="polite"></p>
+  <div id="paymentList" class="payment-list"></div>
+ </section>
+</main>
+<script type="module" src="/js/owner.mjs"></script>
+</body>
+</html>
