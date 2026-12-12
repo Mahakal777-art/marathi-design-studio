@@ -122,3 +122,9 @@ test("offer and UPI checkout expose QR links and record QR-origin visits",()=>{
  assert.match(editorSource,/paymentQrImage/);
  assert.ok(offerPageSource.includes('track("qr_scan")'));
 });
+
+
+test("public offer QR panel uses a defined escaped QR asset URL",()=>{
+ assert.ok(workerSource.includes("safeQr=escapeHtml(qr)"));
+ assert.ok(workerSource.includes("src=\"'+safeQr+'\""));
+});
