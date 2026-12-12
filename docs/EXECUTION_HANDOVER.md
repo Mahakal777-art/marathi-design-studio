@@ -828,3 +828,53 @@ Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wran
 - GATE-6 concurrency/idempotency and session-case verification remain a separate next step. Do not infer that those tests were covered by the Step 5 smoke.
 
 **Release boundary:** existing preview Worker only. Production remains a separate, uncreated environment and is not authorized by this release.
+
+## GATE-6 — preview idempotency and owner-session test progress — 2026-12-12
+
+### Scope and environment boundaries
+
+- Only the already deployed preview Worker `marathi-design-studio-platform` and preview D1 `mds-model3-preview` are in scope.
+- The Worker under test remains the GATE-5 release: SHA `e2fe256630616e0e00c079f38db9859afd42fbaf`, version 33 ID `e7c6c1e9-6eee-4cce-b560-454ae8416268`. No Worker deployment, production resource, tag, Pages change or D1 migration is part of GATE-6.
+- The GitHub Actions Cloudflare token can deploy the Worker but has no D1 query permission (Cloudflare HTTP 403 / error `7403`). Therefore GitHub-hosted runners only perform HTTP tests and upload evidence; authoritative preview D1 inspection and exact-ID cleanup use the separately authorized Cloudflare connection. No permission broadening or token rotation was performed.
+- The live owner verification secret was not read, requested, changed or rotated. Authenticated owner-session cases run only on an isolated Wrangler-local Worker with an ephemeral synthetic `ADMIN_VERIFICATION_TOKEN` and fresh local D1. Live login/expiry/logout remain owner-manual checks.
+
+### Attempts and evidence
+
+- Run `49006444401`: failed during the initial preflight because the GitHub Actions Cloudflare token lacks D1 query permission. No offer request was sent and no D1 row was created.
+- Run `49006836105`: invalid as a 20-request concurrency proof. The first two rounds sent 19 requests each from independent GitHub-hosted runner egress addresses; each round returned one HTTP 201 and eighteen HTTP 200 responses and created one business/offer. Participant counts were 19/20, so these do **not** satisfy the required concurrency gate. The run was cancelled before round 3.
+- For run `49006836105`, Cloudflare D1 inspection found exactly two test offers, two synthetic businesses, two poster assets, two publish-audit rows and two idempotency reservations. Exact IDs were checked against the unique run-scoped keys, synthetic business name and phone before deletion. Only these rows were removed. A read-after-cleanup query verified zero matching idempotency keys, businesses and offers. No unrelated records or remote migrations were touched.
+- Run `49008556511`: all 20 round-1 readiness artifacts were uploaded, but the request-step label did not match the script's barrier polling name. The run was cancelled before any request was sent. D1 read-only inspection verified no matching idempotency rows, businesses or offers.
+- The local-session job on run `49008556511` applied all migrations to disposable local D1 successfully, but Wrangler `4.135.0` could not start the local Worker because its bundled workerd only supports compatibility date `2026-09-25`, earlier than the configured Worker date `2026-12-12`. This is a local runtime compatibility issue, not an owner-session assertion failure.
+
+### Corrective changes prepared
+
+- `tools/gate6-preview.py` now waits for 20 distinct durable per-participant readiness artifacts and for all 20 request steps to be active before releasing the round. The request-step name exactly matches `.github/workflows/gate6-preview.yml`. Each request runner remains active for 60 seconds after its HTTP request so slower peers can still observe the overlap.
+- The request runner retries HTTP 409 responses using the same immutable payload and idempotency key; persistent 409, 429, validation or server errors still fail response verification.
+- `tools/gate6-local-sessions.py` continues to apply migrations using the existing pinned Wrangler version, but starts local `wrangler dev` using `wrangler@4.173.1` so its workerd supports the Worker compatibility date. It uses only temporary local persistence and synthetic credentials; its readiness retries include transient connection resets and sanitized logs.
+- Current corrected GATE-6 workflow run at this checkpoint: `49008968680`, commit `6a1da753855902230779d15d9ca27af3f717be9f`. GitHub has accepted the run, but it remains pending runner allocation; no request evidence exists yet for this run.
+- Latest corrected branch HEAD at this handover update is recorded by the commit that appends this section. Re-check current branch HEAD and the corresponding workflow run before treating any future result as authoritative.
+
+### Owner session test environment matrix
+
+| Case | Environment | Required behavior |
+|---|---|---|
+| No session / unauthorized | Local Worker + isolated local D1 | Owner payments endpoint returns 403 |
+| Invalid owner verification credential | Local Worker + synthetic admin credential | Login returns 403 |
+| Malformed/invalid session token | Local Worker + isolated local D1 | Protected owner endpoint returns 403 |
+| Valid login and active session | Local Worker + synthetic admin credential | Login returns 201 and protected owner endpoint returns 200 |
+| Tampered session | Local Worker + isolated local D1 | Protected owner endpoint returns 403 |
+| Expired session | Local Worker + isolated local D1 | Protected owner endpoint returns 403 after session expiry is forced in local D1 |
+| Logged-out session | Local Worker + isolated local D1 | Logout returns logged-out and subsequent protected request returns 403 |
+| Live owner login / expiry / logout | Preview Worker, owner-operated | Manual checklist below; requires owner to enter the existing admin secret privately in the browser |
+
+### OWNER ACTIONS — live owner-session checklist
+
+1. Open the preview `/owner` page and enter the existing `ADMIN_VERIFICATION_TOKEN` directly in the browser. Do not send it to ChatGPT, issue it in logs or put it in source control.
+2. Confirm login succeeds and the owner payment list loads. Use only a read-only view; do not verify, reject or otherwise mutate payment orders during this check.
+3. Log out using the page's Logout control. Confirm the UI returns to the login form. A subsequent protected owner API request must return HTTP 403.
+4. For expiry, sign in again, note the returned expiry timestamp shown/handled by the page/session, wait beyond the 15-minute session TTL, then request the protected payment list. It must return HTTP 403 and require login again.
+5. Do not alter or rotate the owner secret as part of this test. The authenticated negative/positive/tampered/expired/logout automated cases are isolated local tests; the real preview owner credential is intentionally outside automated CI.
+
+### Current GATE-6 status
+
+**GATE-6: BLOCKED / IN PROGRESS.** No round has yet demonstrated 20 concurrent identical requests. Two earlier partial 19-request rounds were cleaned by exact ID and are not accepted as proof. The owner-session CI harness has not yet passed; its first failure is traced to Wrangler's older local workerd compatibility-date ceiling, and a newer local-only Wrangler runtime is now pinned for the next run. No GATE-6 PASS claim is made at this checkpoint.
