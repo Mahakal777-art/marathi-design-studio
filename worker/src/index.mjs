@@ -196,8 +196,14 @@ function staticContentType(path){
 }
 async function serveStaticAsset(req,env){
  const assetUrl=new URL(req.url);
- if(assetUrl.pathname==="/")assetUrl.pathname="/index.html";
- const response=await env.ASSETS.fetch(new Request(assetUrl,req));
+ let assetRequest=req;
+ if(assetUrl.pathname==="/"){
+  assetUrl.pathname="/index.html";
+  const headers=new Headers();
+  for(const name of ["accept","accept-language","if-none-match","if-modified-since","range"]){const value=req.headers.get(name);if(value)headers.set(name,value);}
+  assetRequest=new Request(assetUrl.toString(),{method:req.method,headers});
+ }
+ const response=await env.ASSETS.fetch(assetRequest);
  const headers=new Headers(response.headers);
  if(!headers.get("content-type"))headers.set("content-type",staticContentType(assetUrl.pathname));
  if(!headers.has("x-content-type-options"))headers.set("x-content-type-options","nosniff");
