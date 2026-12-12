@@ -831,8 +831,13 @@ async function boot() {
   const lastId = await storage.getMeta("last-active-project");
   const initial = projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
   await setActiveProject(initial);
-  bootStage = "binding studio controls";
-  bindStudioForms(); bindStudioDiscovery(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindOfferControls(); bindKeyboard();
+  bootStage = "binding studio forms"; bindStudioForms();
+  bootStage = "binding discovery controls"; bindStudioDiscovery();
+  bootStage = "binding shared design controls"; bindSharedDesignControls();
+  bootStage = "binding editor controls"; bindEditorControls();
+  bootStage = "binding actions"; bindActions();
+  bootStage = "binding offer controls"; bindOfferControls();
+  bootStage = "binding keyboard controls"; bindKeyboard();
   renderProjectSelect();
   if (storage.warning) toast("या ब्राउझरमध्ये डिझाईन्स कायमस्वरूपी जतन करता येत नाहीत. कृपया दुसऱ्या ब्राउझरमध्ये प्रयत्न करा.", 5000);
   bootStage = "saving restored project";
@@ -844,6 +849,8 @@ async function boot() {
 
 boot().catch((error) => {
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  document.documentElement.dataset.appBootStage = bootStage;
+  document.documentElement.dataset.appBootError = error instanceof Error ? error.name : "Error";
   console.error(`Marathi Design Studio initialization failed at ${bootStage}: ${detail}`, error?.stack || "");
   setSaveStatus("अ‍ॅप सुरू झाले नाही", "error");
   toast("अ‍ॅप सुरू करताना त्रुटी आली. पेज रीलोड करा.", 6000);
