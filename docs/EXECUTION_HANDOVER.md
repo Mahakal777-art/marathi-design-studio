@@ -192,3 +192,51 @@ The current follow-up commit corrects customer privacy/terms copy, removes the l
 7. Inspect every security scanner artifact and disposition findings.
 8. Continue evidence-backed closure of the 48 blocked acceptance requirements.
 9. Do not enable paid customer onboarding until refund, retention, legal contact and pricing decisions are approved.
+
+
+## Checkpoint — 2026-12-12 15:28 IST — Worker CSS production repair and current-branch CI/security verification
+
+### GitHub state (independently checked)
+- Feature branch HEAD: `4be850ad02f70acaff6200a52d72d69391e3632f`.
+- Commit message: `docs: update acceptance register and commercial policy review`.
+- Parent: `c30eaa798902f62238920ddbc24d1ed28607da5f`.
+- CI run #129, ID `48944940253`, on exact HEAD `4be850ad...`: **SUCCESS**.
+- Security Audit run #5, ID `48944940270`, on exact HEAD `4be850ad...`: **SUCCESS**.
+- This supersedes the prior checkpoint's "CI #129 pending" and "Security audit #5 pending" statements. The user-provided report's Security workflow #4 results remain historical; run #5 is now independently confirmed successful.
+- The user-reported scanner results for run #4 are retained as supplied evidence, not reinterpreted as results for run #5. Run #5 workflow conclusion is verified; its detailed artifact contents have not yet been downloaded/inspected in this checkpoint.
+
+### Worker deployment and live verification
+- Worker: `marathi-design-studio-platform`.
+- New Wrangler deployment is independently confirmed as the latest 100%-traffic deployment:
+  - Deployment ID: `32827113-e1bf-4d96-a8e9-a811c9db3e34`.
+  - Version ID: `87eb8629-2908-4130-82ba-ab64a605a0b6`.
+  - Source: `wrangler`.
+  - Created: `2026-12-12T06:44:10.942683Z`.
+- The deployment command reported existing bindings `ASSETS`, D1 `mds-model3-preview`, and `ANALYTICS_QUEUE`. Wrangler reported no updated static asset files to upload; the Worker script was uploaded and triggers deployed.
+- Local Worker test: `GET /css/owner.css` returned HTTP 200, `text/css; charset=utf-8`, 3,173 bytes.
+- Live production PowerShell verification after deployment returned HTTP 200 for all five:
+  - `/`: `text/html`, 42,812 bytes.
+  - `/css/owner.css`: `text/css`, 3,173 bytes.
+  - `/js/owner.mjs`: JavaScript MIME, 6,632 bytes.
+  - `/owner`: HTML MIME, 9,513 bytes.
+  - `/manifest.webmanifest`: manifest MIME, 672 bytes.
+- This closes the previously observed production `/css/owner.css` HTTP 404. Do not describe the entire application as certified from this five-path smoke.
+- Cloudflare deployment metadata does not itself encode the Git commit SHA. Although the user ran the deployment after pulling the feature branch, an immutable commit-to-Worker-version association has not been established in Cloudflare metadata. Add explicit commit annotation/provenance in the deployment workflow before claiming cryptographic/source-level traceability.
+- Prior dashboard version 30 (`87a4618e-34d2-423c-a661-fc751c54207b`) is no longer the active deployment; it remains in deployment history.
+
+### Remaining release blockers (unchanged unless separately evidenced)
+- Acceptance register remains 127 unique criteria: 79 PASS / 48 BLOCKED / 0 FAIL / 0 NOT RUN, per the supplied report. No additional criteria were promoted based solely on the five-path smoke.
+- D1 migration 0003 application and schema verification remain unverified.
+- Live owner session expiry/logout and admin verify/reject/reverse flows remain unverified.
+- Live concurrency against Cloudflare D1 remains unverified.
+- Full synthetic payment lifecycle and guaranteed cleanup remain unverified; do not use real money.
+- Physical-device QA and remaining 48 blocked criteria remain open.
+- Commercial policy decisions (refund terms, retention periods, support/legal contact, pricing/tax treatment) remain owner decisions.
+- CommonJS warning in `worker/src/qrcode.mjs` remains unresolved; it did not prevent the deployment or the CSS smoke, but requires separate review.
+
+### Current disposition
+- Worker CSS 404: **FIXED AND LIVE-VERIFIED**.
+- Five selected production routes/assets: **5/5 HTTP 200**.
+- CI #129: **SUCCESS**.
+- Security Audit #5: **SUCCESS** (workflow conclusion verified; artifact detail inspection still pending).
+- Overall product release: **NO-GO / NOT CERTIFIED** until the remaining acceptance, data, payment, security-artifact and commercial blockers are closed.
