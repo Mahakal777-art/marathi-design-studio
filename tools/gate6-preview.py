@@ -226,13 +226,16 @@ def request_round(round_number: int, participant: int) -> None:
         record["body_sha256"] = body_sha
         last_status = None
         last_body = None
-        for attempt in range(1, 7):
+        for attempt in range(1, 11):
             status, parsed, _ = make_http_request(payload, item["key"], round_number, str(participant))
             record["attempts"].append({"status": status, "body": parsed})
             last_status, last_body = status, parsed
-            if status != 409 or "already in progress" not in str(parsed.get("error", "")).lower():
+            # 409 is a valid transient idempotency contention response. Retry only
+            # with the exact same body and key; final verification still rejects a
+            # persistent 409 and any rate-limit/validation/server error.
+            if status != 409:
                 break
-            time.sleep(0.25 * attempt)
+            time.sleep(min(2.0, 0.25 * attempt))
         record["final_status"] = last_status
         record["final_body"] = last_body
     except Exception as error:  # The finalizer still runs and removes any partial D1 records.
