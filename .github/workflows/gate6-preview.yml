@@ -51,7 +51,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12.8'
-      - name: Wait for all 20 participants and send the same idempotent offer request
+      - name: Publish round 1 readiness marker
+        run: |
+          mkdir -p artifacts/gate6-ready
+          printf '%s\n' 'ready' > artifacts/gate6-ready/round-1-participant-${{ matrix.participant }}.txt
+      - name: Upload round 1 readiness marker
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-ready-round-1-participant-${{ matrix.participant }}
+          path: artifacts/gate6-ready/round-1-participant-${{ matrix.participant }}.txt
+          retention-days: 7
+      - name: Wait for the durable 20-runner rendezvous and send the idempotent offer request
         env:
           GATE6_ACTIONS_TOKEN: ${{ github.token }}
         run: python tools/gate6-preview.py request --round 1 --participant ${{ matrix.participant }}
@@ -81,7 +91,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12.8'
-      - name: Wait for all 20 participants and send the same idempotent offer request
+      - name: Publish round 2 readiness marker
+        run: |
+          mkdir -p artifacts/gate6-ready
+          printf '%s\n' 'ready' > artifacts/gate6-ready/round-2-participant-${{ matrix.participant }}.txt
+      - name: Upload round 2 readiness marker
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-ready-round-2-participant-${{ matrix.participant }}
+          path: artifacts/gate6-ready/round-2-participant-${{ matrix.participant }}.txt
+          retention-days: 7
+      - name: Wait for the durable 20-runner rendezvous and send the idempotent offer request
         env:
           GATE6_ACTIONS_TOKEN: ${{ github.token }}
         run: python tools/gate6-preview.py request --round 2 --participant ${{ matrix.participant }}
@@ -111,7 +131,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12.8'
-      - name: Wait for all 20 participants and send the same idempotent offer request
+      - name: Publish round 3 readiness marker
+        run: |
+          mkdir -p artifacts/gate6-ready
+          printf '%s\n' 'ready' > artifacts/gate6-ready/round-3-participant-${{ matrix.participant }}.txt
+      - name: Upload round 3 readiness marker
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-ready-round-3-participant-${{ matrix.participant }}
+          path: artifacts/gate6-ready/round-3-participant-${{ matrix.participant }}.txt
+          retention-days: 7
+      - name: Wait for the durable 20-runner rendezvous and send the idempotent offer request
         env:
           GATE6_ACTIONS_TOKEN: ${{ github.token }}
         run: python tools/gate6-preview.py request --round 3 --participant ${{ matrix.participant }}
