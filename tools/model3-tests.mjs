@@ -82,3 +82,9 @@ test("service worker excludes API and offer pages from every cache strategy",()=
 test("payment schema enforces globally unique normalized UTR values",()=>{
  assert.match(migration,/utr_normalized TEXT UNIQUE/);
 });
+
+
+test("Worker maps the canonical site root to the uploaded index asset through ASSETS",()=>{
+ assert.match(workerSource,/if\(url\.pathname===\"\/\"\)\{\s*const assetUrl=new URL\(req\.url\);assetUrl\.pathname=\"\/index\.html\";\s*return env\.ASSETS\.fetch\(new Request\(assetUrl,req\)\);/);
+ assert.match(workerSource,/return env\.ASSETS\.fetch\(req\);/);
+});
