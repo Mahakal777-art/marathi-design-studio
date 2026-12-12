@@ -554,3 +554,17 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 
 - None for the 58 static-pattern classifications; this review is execution-agent responsibility.
 - Repository owner may need to grant/enable authenticated access for Dependabot, Code Scanning and Secret Scanning alert review. No alert setting was changed.
+
+
+## Prompt 3 — GATE-2 validator correction checkpoint
+
+- Exact-SHA CI run `48997799173` on `5b93dd7b10da4414e951b2ce29cc631d4752d4d0`: completed `success`; live CRUD/UPI step was skipped and remains **NOT TESTED**.
+- Exact-SHA Security Audit run `48997799213` on the same SHA: completed `failure`. All scanner exits were zero; validator failed because a Markdown reason contained a literal pipe (`disable|delete`), causing the naive table splitter to mis-parse the row `js/app.mjs:688`.
+- Downloaded artifact `16626618593` (`marathi-design-studio-security-audit-48997799213`), SHA-256 `bd83ef454e9325d3d6f54ef37c9aca21b4faa24ebac29f819f67099ca8991579`: `static-pattern-review.json` reports **58 findings**; all remain PENDING because validation aborted. Scanner status: npm audit, Gitleaks worktree/history, Semgrep and OSV-Scanner all exit 0.
+- Root cause fix: new `tools/validate-static-pattern-dispositions.py` parses the Markdown row using anchored fields and a reason field that safely accepts embedded pipe characters. It validates exact file/line/pattern keys, current source text, duplicate/stale rows and complete coverage. It also creates a temporary handover copy with one real disposition removed and requires validation to reject it; the copy is deleted with the temporary directory and is never committed.
+- Security workflow now calls this validator. Fresh CI and Security runs on the resulting HEAD are required before GATE-2 can pass.
+- **GATE-2 remains BLOCKED** until the new same-SHA CI and Security runs complete successfully and the uploaded artifact reports 58 reviewed / 0 undispositioned, including the negative regression test.
+
+### OWNER ACTIONS
+
+- None for the validator or static-pattern dispositions. Dependabot, Code Scanning and Secret Scanning alert APIs remain inaccessible (401) through the current GitHub integration; enable/grant authenticated alert-read access if those alert inventories must be independently verified.
