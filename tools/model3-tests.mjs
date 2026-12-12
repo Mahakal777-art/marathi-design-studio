@@ -107,18 +107,18 @@ test("static asset dispatch maps root to index and assigns strict MIME types",as
 
 test("offer and payment QR generator emits a standards-compliant SVG matrix",()=>{
  const svg=createOfferQrSvg("upi://pay?pa=merchant%40example&am=99.00&cu=INR&tr=MDS-0123456789ABCDEF01234567");
- assert.match(svg,/^<svg[\\s>]/);
- assert.match(svg,/xmlns="http:\\/\\/www\\.w3\\.org\\/2000\\/svg"/);
- assert.match(svg,/<path[\\s>]/);
- assert.match(svg,/Scan to open this offer/);
+ assert.ok(svg.startsWith("<svg"));
+ assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
+ assert.ok(svg.includes("<path"));
+ assert.ok(svg.includes("Scan to open this offer"));
  assert.throws(()=>createOfferQrSvg(""),/QR payload/);
 });
 
 test("offer and UPI checkout expose QR links and record QR-origin visits",()=>{
- assert.match(workerSource,/poster\\.svg\\|qr\\.svg/);
- assert.match(workerSource,/createOfferQrSvg\\(url\\.origin\\+"\\/o\\/"+m\\[1\\]\\+"\\?src=qr"\\)/);
- assert.match(workerSource,/paymentQr\\(env,m\\[1\\]\\)/);
+ assert.ok(workerSource.includes("poster\\.svg|qr\\.svg"));
+ assert.ok(workerSource.includes('createOfferQrSvg(url.origin+"/o/"+m[1]+"?src=qr")'));
+ assert.ok(workerSource.includes("paymentQr(env,m[1])"));
  assert.match(htmlSource,/id="paymentQrImage"/);
  assert.match(editorSource,/paymentQrImage/);
- assert.match(offerPageSource,/track\\("qr_scan"\\)/);
+ assert.ok(offerPageSource.includes('track("qr_scan")'));
 });
