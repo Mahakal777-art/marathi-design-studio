@@ -173,7 +173,7 @@ async function checkStudioDiscovery() {
     throw new Error(`Expected 4 studio discovery cards, found ${cardCount}.`);
   }
 
-  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();") || !app.includes('const cards = $(".studio-discovery-card");')) {
+  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();") || !app.includes('const cards = $(".studio-discovery-card");') || !app.includes("$('[data-goto]').forEach(")) {
     throw new Error("Studio discovery search and filters must be bound during application startup.");
   }
 
