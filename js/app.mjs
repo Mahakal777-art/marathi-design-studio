@@ -812,8 +812,6 @@ function registerServiceWorker() {
 async function boot() {
   if (booted) return; booted = true; bootStage = "DOM setup";
   $("#year").textContent = String(new Date().getFullYear());
-  const host = location.hostname && !["localhost", "127.0.0.1"].includes(location.hostname) ? location.hostname : "marathi-studio.pages.dev";
-  $("#siteHost").textContent = host;
   setupFestivalBanner(); setupInstallPrompt();
   bootStage = "storage initialization";
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);

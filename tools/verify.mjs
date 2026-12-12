@@ -193,12 +193,13 @@ async function checkCustomerFacingCopy() {
   const html = await readFile(join(root, "index.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   const studio = await readFile(join(root, "js/core/studio-content.mjs"), "utf8");
-  const customerSources = [html, app, studio].join("\\n");
+  const renderer = await readFile(join(root, "js/core/canvas-renderer.mjs"), "utf8");
+  const customerSources = [html, app, studio, renderer].join("\\n");
   const forbidden = [
     "Cloudflare Worker", "IndexedDB उपलब्ध नाही", "या MVP मध्ये", "R2 सक्रिय",
     "Original Starter", "Modular Marathi Design Editor", "Layer Editor",
     "Create Offer Link", "No layer selected", "Selected: ", "Status: PENDING",
-    "ब्राउझर IndexedDB बंद आहे"
+    "ब्राउझर IndexedDB बंद आहे", "marathi-design-studio-preview.pages.dev", "siteHost"
   ];
   for (const phrase of forbidden) if (customerSources.includes(phrase)) throw new Error(`Developer-facing wording remains in customer source: ${phrase}`);
   for (const marker of [
@@ -212,6 +213,8 @@ async function checkCustomerFacingCopy() {
     !app.includes('const cards = $$(".studio-discovery-card");') ||
     app.includes('$$$("')
   ) throw new Error("Studio controls must use valid multi-element selectors.");
+  if (html.includes('id="siteHost"')) throw new Error("Preview deployment host must not appear in the customer footer.");
+  if (!renderer.includes('ctx.fillText("मराठी डिझाईन स्टुडिओ"')) throw new Error("Watermark must use the product brand, not the deployment host.");
   console.log("✓ Customer-facing Marathi copy and technical-content separation checks passed");
 }
 

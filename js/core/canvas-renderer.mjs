@@ -115,9 +115,9 @@ export class CanvasRenderer {
   }
   drawWatermark(ctx, theme, size) {
     if (!this.project.design?.watermark) return;
-    const { width, height } = size, host = location.hostname && !["localhost","127.0.0.1"].includes(location.hostname) ? location.hostname : "marathi-studio.pages.dev";
+    const { width, height } = size;
     ctx.save(); ctx.font = '500 22px "Noto Sans Devanagari", sans-serif'; ctx.textAlign = "center";
-    ctx.fillStyle = theme.text || "#fff"; ctx.globalAlpha = .5; ctx.fillText(host, width/2, height-20); ctx.restore();
+    ctx.fillStyle = theme.text || "#fff"; ctx.globalAlpha = .5; ctx.fillText("मराठी डिझाईन स्टुडिओ", width/2, height-20); ctx.restore();
   }
   drawLayer(ctx, layer) {
     ctx.save(); ctx.globalAlpha = Number.isFinite(layer.opacity) ? layer.opacity : 1;
