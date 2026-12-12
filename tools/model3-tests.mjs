@@ -44,6 +44,7 @@ const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
 const ownerSource=readFileSync(new URL("../js/owner.mjs",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
 const adminSessionMigration=readFileSync(new URL("../worker/migrations/0003_admin_sessions.sql",import.meta.url),"utf8");
+const idempotencyMigration=readFileSync(new URL("../worker/migrations/0004_idempotency_request_fingerprint.sql",import.meta.url),"utf8");
 
 test("offer INSERT placeholder count matches its 15 bound values",()=>{
  const sql=workerSource.match(/INSERT INTO offers[^"]+VALUES\(([^"]+)\)/)?.[1];
@@ -86,6 +87,12 @@ test("service worker excludes API and offer pages from every cache strategy",()=
 test("payment schema enforces globally unique normalized UTR values",()=>{
  assert.match(migration,/utr_normalized TEXT UNIQUE/);
 });
+test("offer-create idempotency migration adds nullable request fingerprint without rewriting existing rows",()=>{
+ assert.match(idempotencyMigration,/ALTER TABLE idempotency_keys ADD COLUMN request_fingerprint_hash TEXT/);
+ assert.match(idempotencyMigration,/VALUES\(4,'offer-create-request-fingerprint'/);
+ assert.match(workerSource,/request_fingerprint_hash/);
+});
+
 
 
 test("Worker maps the canonical site root to the uploaded index asset through ASSETS",()=>{
@@ -281,14 +288,14 @@ test("health endpoint reports the actual ASSETS, D1 and queue bindings",async()=
 
 test("concurrent offer retries reserve one D1 idempotency key and create one offer",async()=>{
  const ownerToken="c".repeat(64),idem="12345678-1234-1234-1234-123456789abc";
- let storedResponse=null,row=null,createBatches=0,updateBatches=0;
+ let storedResponse=null,storedFingerprint=null,row=null,createBatches=0,updateBatches=0;
  const db={
   prepare(sql){return{sql,bind(...values){return{sql,values,
    first:async()=>{
     if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
     if(sql.includes("SELECT COUNT(*) AS count FROM offers"))return{count:0};
     if(sql.includes("SELECT 1 AS pro"))return null;
-    if(sql.includes("SELECT response_json FROM idempotency_keys"))return storedResponse?{response_json:storedResponse}:null;
+    if(sql.includes("SELECT response_json,request_fingerprint_hash FROM idempotency_keys"))return storedResponse?{response_json:storedResponse,request_fingerprint_hash:storedFingerprint}:null;
     if(sql.includes("SELECT o.*,b.name AS business_name"))return row;
     return null;
    },
@@ -299,7 +306,7 @@ test("concurrent offer retries reserve one D1 idempotency key and create one off
    const claim=statements[0].sql.includes("INSERT INTO idempotency_keys");
    const winner=claim&&!storedResponse;
    if(winner){
-    storedResponse='{"state":"reserved"}';createBatches++;
+    storedResponse='{"state":"reserved"}';storedFingerprint=statements[0].values[2];createBatches++;
     const v=statements[2].values;
     row={id:v[0],business_id:v[1],slug:v[2],state:"published",headline:v[3],description:v[4],price_text:v[5],discount_text:v[6],validity_text:v[7],template_id:v[8],content_json:v[10],edit_token_hash:v[11],expires_at:v[12],published_at:v[13],updated_at:v[14],version:1,business_name:"QA Merchant",owner_name:"QA Owner",phone_e164:"+919876543210",address:"",operating_hours:""};
     storedResponse=statements[5].values[0];
@@ -317,6 +324,15 @@ test("concurrent offer retries reserve one D1 idempotency key and create one off
  assert.equal(new Set(bodies.map(x=>x.slug)).size,1);
  assert.equal(createBatches,1);
  const first=bodies[0];assert.match(first.slug,/^[a-f0-9]{32}$/);assert.equal(row.state,"published");
+ const replay=await worker.fetch(makeRequest("/api/offers","POST",payload,{"Idempotency-Key":idem}),env);
+ assert.equal(replay.status,200);assert.deepEqual(await replay.json(),first);
+ const changedPayload={...payload,offer:{...payload.offer,headline:"Different headline for same key"}};
+ const beforeMismatch={createBatches,updateBatches,storedResponse,storedFingerprint,rowId:row.id,slug:row.slug};
+ const mismatch=await worker.fetch(makeRequest("/api/offers","POST",changedPayload,{"Idempotency-Key":idem}),env);
+ assert.equal(mismatch.status,409);assert.match((await mismatch.json()).error,/different or legacy request/);
+ assert.equal(createBatches,beforeMismatch.createBatches);assert.equal(updateBatches,beforeMismatch.updateBatches);
+ assert.equal(storedResponse,beforeMismatch.storedResponse);assert.equal(storedFingerprint,beforeMismatch.storedFingerprint);
+ assert.equal(row.id,beforeMismatch.rowId);assert.equal(row.slug,beforeMismatch.slug);
  const updated=await worker.fetch(makeRequest("/api/offers/"+first.slug,"PUT",{...payload,offer:{...payload.offer,headline:"Updated QA offer"}},{"X-Offer-Edit-Token":ownerToken}),env);
  assert.equal(updated.status,200);assert.equal((await updated.json()).state,"published");assert.equal(updateBatches,1);
  const disabled=await worker.fetch(makeRequest("/api/offers/"+first.slug+"/disable","POST",{},{"X-Offer-Edit-Token":ownerToken}),env);

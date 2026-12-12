@@ -63,26 +63,38 @@ function offerHtml(row,url){
 }
 async function createOffer(req,env,url){
  await limit(req,env,"offer-create",8,3600000);
- const input=await readBody(req),token=String(input.owner_token||"").toLowerCase();if(!/^[a-f0-9]{64}$/.test(token))throw new Error("A random 32-byte owner token is required.");
- const valid=validateOfferInput(input),now=Date.now();
+ const input=await readBody(req),token=String(input.owner_token||"").toLowerCase();
+ if(!/^[a-f0-9]{64}$/.test(token))throw new Error("A random 32-byte owner token is required.");
+ const valid=validateOfferInput(input),now=Date.now(),idem=req.headers.get("Idempotency-Key");
+ if(idem&&!/^[a-f0-9-]{16,80}$/i.test(idem))throw new Error("Invalid Idempotency-Key.");
+ const digest=await sha256Hex(token);
+ // Fingerprint canonical validated fields, not raw JSON key order or whitespace.
+ // An omitted expiry stays null so retries of the default 30-day offer remain stable.
+ const fingerprintOffer={...valid.offer,expires_at:input.offer?.expires_at?valid.offer.expires_at:null};
+ const fingerprint=await sha256Hex(JSON.stringify({
+  schema_version:1,owner_token_hash:digest,business:valid.business,offer:fingerprintOffer
+ }));
+ if(idem){
+  const old=await env.DB.prepare("SELECT response_json,request_fingerprint_hash FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND expires_at>?").bind(idem,now).first();
+  if(old){
+   if(!old.request_fingerprint_hash||!equal(old.request_fingerprint_hash,fingerprint))return fail("This idempotency key is already bound to a different or legacy request. Use a new key.",409);
+   const cached=JSON.parse(old.response_json);
+   if(cached?.state==="reserved")return fail("Offer creation is already in progress. Retry with the same idempotency key.",409);
+   return json(cached);
+  }
+ }
  const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM offers o JOIN businesses b ON b.id=o.business_id WHERE b.phone_e164=? AND o.state='published' AND o.expires_at>?").bind(valid.business.phone_e164,now).first();
  const pro=await env.DB.prepare("SELECT 1 AS pro FROM payment_entitlements e JOIN payment_orders p ON p.id=e.payment_order_id WHERE p.business_id IN (SELECT id FROM businesses WHERE phone_e164=?) AND e.status='active' AND e.expires_at>? LIMIT 1").bind(valid.business.phone_e164,now).first();
  if(Number(count?.count||0)>=(pro?20:3))throw new Error("This business has reached its active offer limit.");
- const id=randomHex(),businessId=randomHex(),slug=randomHex(16),digest=await sha256Hex(token);
+ const id=randomHex(),businessId=randomHex(),slug=randomHex(16);
  const content={schema_version:1,template_id:valid.offer.template_id,template_version:1,business:valid.business,offer:valid.offer,poster:{schema_version:1,kind:"generated_svg",uploaded_image:false}};
  const result={slug,url:url.origin+"/o/"+slug,poster_url:url.origin+"/o/"+slug+"/poster.svg",expires_at:valid.offer.expires_at,storage:"generated-svg"};
- const idem=req.headers.get("Idempotency-Key");
- if(idem){
-  if(!/^[a-f0-9-]{16,80}$/i.test(idem))throw new Error("Invalid Idempotency-Key.");
-  const old=await env.DB.prepare("SELECT response_json FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND expires_at>?").bind(idem,now).first();
-  if(old){const cached=JSON.parse(old.response_json);if(cached?.state==="reserved")return fail("Offer creation is already in progress. Retry with the same idempotency key.",409);return json(cached);}
- }
  const statements=[];
- if(idem)statements.push(env.DB.prepare("INSERT INTO idempotency_keys(scope,idempotency_key,resource_id,response_json,created_at,expires_at) VALUES('offer.create',?,?, '{\"state\":\"reserved\"}',?,?) ON CONFLICT(scope,idempotency_key) DO UPDATE SET resource_id=excluded.resource_id,response_json=excluded.response_json,created_at=excluded.created_at,expires_at=excluded.expires_at WHERE idempotency_keys.expires_at<=excluded.created_at").bind(idem,id,now,now+86400000));
+ if(idem)statements.push(env.DB.prepare("INSERT INTO idempotency_keys(scope,idempotency_key,resource_id,request_fingerprint_hash,response_json,created_at,expires_at) VALUES('offer.create',?,?,?,'{\"state\":\"reserved\"}',?,?) ON CONFLICT(scope,idempotency_key) DO UPDATE SET resource_id=excluded.resource_id,request_fingerprint_hash=excluded.request_fingerprint_hash,response_json=excluded.response_json,created_at=excluded.created_at,expires_at=excluded.expires_at WHERE idempotency_keys.expires_at<=excluded.created_at").bind(idem,id,fingerprint,now,now+86400000));
  statements.push(env.DB.prepare(idem
-  ?"INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND resource_id=? AND response_json='{\"state\":\"reserved\"}')"
+  ?"INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND resource_id=? AND request_fingerprint_hash=? AND response_json='{\"state\":\"reserved\"}')"
   :"INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)"
- ).bind(...[businessId,valid.business.name,valid.business.owner,valid.business.phone_e164,valid.business.address,valid.business.hours,now,now,...(idem?[idem,id]:[])]));
+ ).bind(...[businessId,valid.business.name,valid.business.owner,valid.business.phone_e164,valid.business.address,valid.business.hours,now,now,...(idem?[idem,id,fingerprint]:[])]));
  statements.push(env.DB.prepare(idem
   ?"INSERT INTO offers(id,business_id,slug,state,headline,description,price_text,discount_text,validity_text,template_id,template_version,schema_version,content_json,edit_token_hash,expires_at,published_at,updated_at,version) SELECT ?,?,?,'published',?,?,?,?,?,?,?,1,?,?,?,?,?,1 WHERE EXISTS(SELECT 1 FROM businesses WHERE id=?)"
   :"INSERT INTO offers(id,business_id,slug,state,headline,description,price_text,discount_text,validity_text,template_id,template_version,schema_version,content_json,edit_token_hash,expires_at,published_at,updated_at,version) VALUES(?,?,?,'published',?,?,?,?,?,?,?,1,?,?,?,?,?,1)"
@@ -95,11 +107,16 @@ async function createOffer(req,env,url){
   ?"INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM offers WHERE id=?)"
   :"INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)"
  ).bind(randomHex(),"merchant","offer.published","offer",id,JSON.stringify({slug}),now,...(idem?[id]:[])));
- if(idem)statements.push(env.DB.prepare("UPDATE idempotency_keys SET response_json=?,expires_at=? WHERE scope='offer.create' AND idempotency_key=? AND resource_id=? AND response_json='{\"state\":\"reserved\"}'").bind(JSON.stringify(result),now+86400000,idem,id));
+ if(idem)statements.push(env.DB.prepare("UPDATE idempotency_keys SET response_json=?,expires_at=? WHERE scope='offer.create' AND idempotency_key=? AND resource_id=? AND request_fingerprint_hash=? AND response_json='{\"state\":\"reserved\"}'").bind(JSON.stringify(result),now+86400000,idem,id,fingerprint));
  const written=await env.DB.batch(statements);
  if(idem&&Number(written[1]?.meta?.changes||0)!==1){
-  const existing=await env.DB.prepare("SELECT response_json FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND expires_at>?").bind(idem,now).first();
-  if(existing){const cached=JSON.parse(existing.response_json);if(cached?.state!=="reserved")return json(cached);}
+  const existing=await env.DB.prepare("SELECT response_json,request_fingerprint_hash FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND expires_at>?").bind(idem,now).first();
+  if(existing){
+   if(!existing.request_fingerprint_hash||!equal(existing.request_fingerprint_hash,fingerprint))return fail("This idempotency key is already bound to a different or legacy request. Use a new key.",409);
+   const cached=JSON.parse(existing.response_json);
+   if(cached?.state!=="reserved")return json(cached);
+   return fail("Offer creation is already in progress. Retry with the same idempotency key.",409);
+  }
   return fail("Offer creation could not claim its idempotency key. Retry with the same key.",409);
  }
  return json(result,201);
