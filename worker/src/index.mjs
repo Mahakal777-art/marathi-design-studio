@@ -202,7 +202,15 @@ export default{
     return page(offerHtml(row,url),"text/html; charset=utf-8",{"cache-control":"no-store","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'","x-frame-options":"DENY"});
    }
    if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/o/"))return fail("Method not allowed.",405);
-   if(env.ASSETS)return env.ASSETS.fetch(req);
+   if(env.ASSETS){
+    // Workers Static Assets does not resolve the site-root request when HTML handling is disabled.
+    // Map only the canonical root to the actual uploaded entrypoint and keep serving through ASSETS.
+    if(url.pathname==="/"){
+     const assetUrl=new URL(req.url);assetUrl.pathname="/index.html";
+     return env.ASSETS.fetch(new Request(assetUrl,req));
+    }
+    return env.ASSETS.fetch(req);
+   }
    return fail("Static assets binding is unavailable.",503);
   }catch(error){const status=/Owner token|Owner authorization/.test(error.message)?403:/Too many requests/.test(error.message)?429:/not found/i.test(error.message)?404:400;return fail(error.message||"Unexpected server error.",status);}
  },
