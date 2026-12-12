@@ -1,6 +1,6 @@
 # P1 — Offer-create idempotency key is not bound to request payload
 
-**Status:** Open — discovered by live GATE-6 on the deployed preview Worker  
+**Status:** SOURCE FIX COMMITTED — LIVE PREVIEW VERIFICATION PENDING. The defect remains present in currently deployed Worker version 33 until the preview-only tag deploy and live 409/no-write probe pass.  
 **Severity:** P1  
 **Found in:** Worker release `e2fe256630616e0e00c079f38db9859afd42fbaf`, version 33  
 **Evidence run:** GitHub Actions `49011285965`, artifact `gate6-http-finalization` (ID `16634865111`)
@@ -27,7 +27,7 @@ This is **not correct behaviour**. A completed key must not silently accept a di
 
 The current `idempotency_keys` table stores scope, key, resource ID and cached response but no request fingerprint. The offer-create path replays `response_json` when it finds an existing completed key, without comparing the current payload against the payload that originally claimed that key.
 
-## Step-8 fix and acceptance tests
+## Source fix and remaining live acceptance
 
 1. Add an additive migration for a canonical request fingerprint/hash on idempotency reservations. Backfill/compatibility handling for existing rows must be explicit.
 2. Compute the fingerprint from the validated canonical request (including the merchant edit-token identity, without storing the raw token).
@@ -36,4 +36,17 @@ The current `idempotency_keys` table stores scope, key, resource ID and cached r
 5. Add regression tests for completed-key mismatch, in-progress mismatch, same-payload replay, 20-way identical concurrency, failed-validation retry, expired key and concurrent competing payloads.
 6. Verify mismatch requests leave businesses, offers, assets, audit events and idempotency rows unchanged.
 
-**Release boundary:** no Worker source or deployment was changed during GATE-6. This issue is deferred to Step 8 as requested.
+## Source fix committed
+
+- Worker source now computes a SHA-256 fingerprint over canonical validated business/offer fields and the hashed owner-token identity. A same-key/different-fingerprint request returns HTTP 409 before creating/changing businesses, offers, assets, audit rows or the original key reservation. Same-payload retries still replay the cached success.
+- Additive migration 4 adds nullable request_fingerprint_hash. Legacy rows remain NULL and fail closed rather than replaying a request whose original body was never stored.
+- Unit regression in tools/model3-tests.mjs asserts same-payload replay and a changed-headline retry returning 409 with no additional writes.
+- Deployment workflow applies migration 4 to mds-model3-preview before deploying the Worker, and only for a worker-preview-* tag or a separately confirmed non-dry-run dispatch.
+
+## Remaining live acceptance
+
+- Current deployed Worker is still version 33, annotation SHA e2fe256630616e0e00c079f38db9859afd42fbaf.
+- Current live D1 has only migrations 1–3; request_fingerprint_hash is absent.
+- Therefore the live runtime still has the reproduced mismatch behaviour. The source fix is not a live fix until the tag-only preview deploy and one-off mismatch probe return 409/no writes and exact-ID cleanup is verified.
+
+Release boundary: source fix committed; no Worker deploy, remote D1 migration, tag or production change has been made.

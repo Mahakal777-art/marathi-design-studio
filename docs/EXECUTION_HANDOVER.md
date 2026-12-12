@@ -449,16 +449,16 @@ Evidence:
 4. Add explicit commit-SHA provenance to the Worker deployment procedure before any future Worker deployment; do not infer the current version's source SHA.
 5. Keep Pages production and `main` unchanged. Continue only after earlier required gates are PASS.
 
-**Checkpoint disposition:** Remote GitHub, Actions, Worker, Pages and D1 state is recorded with live evidence and all known handover mismatches are listed. GATE-1 remains **BLOCKED** only because the local workstation working tree is not accessible in this session. Overall release remains **NO-GO / NOT CERTIFIED**.
+**Checkpoint disposition:** Remote GitHub, Actions, Worker, Pages and D1 state is recorded with live evidence and all known handover mismatches are listed. STATE CHECK 1 remains **BLOCKED** only because the local workstation working tree is not accessible in this session. Overall release remains **NO-GO / NOT CERTIFIED**.
 
 
 ## Prompt 2 — current HEAD CI/security review and static-pattern disposition
 
 **Remote source of truth:** branch `feature/model-3-local-business-offers`, HEAD `3487b22c6f9370f47422feadc8981057f8a5bf01`.
 
-### GATE-1
+### STATE CHECK 1
 
-**GATE-1: PASS** — remote branch API returned the branch and exact HEAD SHA. A local checkout is not required. Evidence: GitHub branch API response, HTTP 200, commit `3487b22c6f9370f47422feadc8981057f8a5bf01`.
+**STATE CHECK 1: PASS** — remote branch API returned the branch and exact HEAD SHA. A local checkout is not required. Evidence: GitHub branch API response, HTTP 200, commit `3487b22c6f9370f47422feadc8981057f8a5bf01`.
 
 ### Current workflow evidence
 
@@ -469,7 +469,7 @@ Evidence:
 - Security artifact downloaded and inspected: npm audit 0 vulnerabilities; Gitleaks working tree and full history reports empty; Semgrep 106 rules / 97 files / 0 findings / 0 errors; OSV-Scanner report empty; preview verification exit code 0.
 - CI's one-time live Model 3 CRUD and UPI pending smoke step is **NOT TESTED** (the workflow step conclusion is `skipped`). No live CRUD, UPI payment, or live owner verification is claimed.
 - Security artifact `static-pattern-review.json` records 58 findings, all `manual_validation: PENDING`. The bundled disposition file references old run `48824595838`; it was not reused.
-- **GATE-2: BLOCKED** — although both workflows are green on the same SHA and all 58 source matches are reviewed below, the current Security Audit artifact still records each match as `PENDING`. The audit workflow does not yet consume this current review table as machine-verifiable dispositions. Do not claim zero undispositioned matches or GATE-2 PASS until a new audit artifact records and validates these dispositions.
+- **STATE CHECK 2: BLOCKED** — although both workflows are green on the same SHA and all 58 source matches are reviewed below, the current Security Audit artifact still records each match as `PENDING`. The audit workflow does not yet consume this current review table as machine-verifiable dispositions. Do not claim zero undispositioned matches or STATE CHECK 2 PASS until a new audit artifact records and validates these dispositions.
 
 ### Static-pattern review — all 58 current findings
 
@@ -562,14 +562,14 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 - Repository owner may need to grant/enable authenticated access for Dependabot, Code Scanning and Secret Scanning alert review. No alert setting was changed.
 
 
-## Prompt 3 — GATE-2 validator correction checkpoint
+## Prompt 3 — STATE CHECK 2 validator correction checkpoint
 
 - Exact-SHA CI run `48997799173` on `5b93dd7b10da4414e951b2ce29cc631d4752d4d0`: completed `success`; live CRUD/UPI step was skipped and remains **NOT TESTED**.
 - Exact-SHA Security Audit run `48997799213` on the same SHA: completed `failure`. All scanner exits were zero; validator failed because a Markdown reason contained a literal pipe (`disable|delete`), causing the naive table splitter to mis-parse the row `js/app.mjs:688`.
 - Downloaded artifact `16626618593` (`marathi-design-studio-security-audit-48997799213`), SHA-256 `bd83ef454e9325d3d6f54ef37c9aca21b4faa24ebac29f819f67099ca8991579`: `static-pattern-review.json` reports **58 findings**; all remain PENDING because validation aborted. Scanner status: npm audit, Gitleaks worktree/history, Semgrep and OSV-Scanner all exit 0.
 - Root cause fix: new `tools/validate-static-pattern-dispositions.py` parses the Markdown row using anchored fields and a reason field that safely accepts embedded pipe characters. It validates exact file/line/pattern keys, current source text, duplicate/stale rows and complete coverage. It also creates a temporary handover copy with one real disposition removed and requires validation to reject it; the copy is deleted with the temporary directory and is never committed.
-- Security workflow now calls this validator. Fresh CI and Security runs on the resulting HEAD are required before GATE-2 can pass.
-- **GATE-2 remains BLOCKED** until the new same-SHA CI and Security runs complete successfully and the uploaded artifact reports 58 reviewed / 0 undispositioned, including the negative regression test.
+- Security workflow now calls this validator. Fresh CI and Security runs on the resulting HEAD are required before STATE CHECK 2 can pass.
+- **STATE CHECK 2 remains BLOCKED** until the new same-SHA CI and Security runs complete successfully and the uploaded artifact reports 58 reviewed / 0 undispositioned, including the negative regression test.
 
 ### OWNER ACTIONS
 
@@ -578,9 +578,9 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 
 ## Prompt 3 — Worker deployment authority and configuration reconciliation
 
-### GATE-2 closure
+### STATE CHECK 2 closure
 
-**GATE-2: PASS** on exact HEAD `b6045e55c2cdf98318bdac59fb306cec3e6d8f18`.
+**STATE CHECK 2: PASS** on exact HEAD `b6045e55c2cdf98318bdac59fb306cec3e6d8f18`.
 - CI run `48998513747`: completed `success`; live CRUD/UPI smoke skipped and remains NOT TESTED.
 - Security run `48998513797`: completed `success` on the same SHA.
 - Security artifact `16627013832`, SHA-256 `227cd62e4f252d7cf7ff337c3f3db4d338f5efe35ac506cb355b3bb13acddd32`: 58 findings, 58 REVIEWED, 0 undispositioned; 50 SAFE, 8 ACCEPTED RISK. Negative test passed by removing one disposition in a temporary copy and verifying rejection.
@@ -614,9 +614,9 @@ Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-des
 - None for GitHub deploy credentials: both required repository secret names exist.
 - Production Worker promotion remains intentionally unavailable until a distinct production D1 and queue set, plus an explicit routing/environment policy, are created and reviewed. No resource creation or deployment is authorized by this prompt.
 
-### GATE-3 status
+### STATE CHECK 3 status
 
-**GATE-3: PASS** on Worker build SHA `65697796cecf3282ee91568547dff6a23772c0f1`.
+**STATE CHECK 3: PASS** on Worker build SHA `65697796cecf3282ee91568547dff6a23772c0f1`.
 
 - Worker Deploy run `48999726132`: completed `success`, exact checked-out SHA `65697796cecf3282ee91568547dff6a23772c0f1`. Job `150713266579`: tests, Wrangler configuration contract, and Wrangler `4.135.0` dry run all passed.
 - Dry-run log explicitly listed `env.ASSETS`, `env.DB (mds-model3-preview)`, `env.ANALYTICS_QUEUE (mds-analytics)`, and `env.BUILD_SHA`; bundle file existed. The Python config contract passed all 20 assertions, including queue consumer, DLQ, retries/concurrency, compatibility, observability, and no unconfigured routes/custom domains.
@@ -630,11 +630,11 @@ Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-des
 **Deployment outcome:** dry run only. Worker deployment, Pages production changes, D1 writes/migrations, and payment/CRUD actions: **NOT PERFORMED**.
 
 
-## Prompt 4 — GATE-4 D1 verification, preview environment decision and tag path preparation
+## Prompt 4 — STATE CHECK 4 D1 verification, preview environment decision and tag path preparation
 
 ### Prerequisites and owner environment decision
 
-- **GATE-3 remains PASS.** The earlier pinned Wrangler dry run and configuration reconciliation passed, and Worker Deploy run `49001737068` repeated the exact-SHA Wrangler dry run on current source SHA `637f1d0f4d8ae3ff09a61a77d56f3e7013426aec`.
+- **STATE CHECK 3 remains PASS.** The earlier pinned Wrangler dry run and configuration reconciliation passed, and Worker Deploy run `49001737068` repeated the exact-SHA Wrangler dry run on current source SHA `637f1d0f4d8ae3ff09a61a77d56f3e7013426aec`.
 - **Owner decision recorded:** existing Worker `marathi-design-studio-platform` with D1 `mds-model3-preview` is the **PREVIEW environment**. It has no real customers. Deploying tested code to this existing Worker/DB preview environment is authorized in later prompts.
 - A separate production Worker, D1 database and queue set is a **P0 launch blocker only**. It is not a blocker to a preview deployment. Do not create production resources during this task. Production remains unavailable until its own resources and routing/environment boundary are designed and approved.
 
@@ -701,9 +701,9 @@ Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-des
 - This was prepared only. **No tag was created, no tag event was dispatched, no Worker deployment was performed, and `main` was not touched.** The tag branch has not been exercised yet; it must be tested in Step 5 when the owner authorizes creating a `worker-preview-*` tag.
 - No separate production Worker/D1/queue was created.
 
-### GATE-4 status
+### STATE CHECK 4 status
 
-**GATE-4: PASS** — remote schema verified by read-only queries, migration history confirmed at version 3, fresh local migration replay passed, local and remote application schema hashes match, and current remote restore bookmark is recorded above. Current live Worker smoke passed.
+**STATE CHECK 4: PASS** — remote schema verified by read-only queries, migration history confirmed at version 3, fresh local migration replay passed, local and remote application schema hashes match, and current remote restore bookmark is recorded above. Current live Worker smoke passed.
 
 Evidence IDs:
 - Fresh local D1 replay + Worker dry run: `49001737068`.
@@ -720,13 +720,13 @@ Evidence IDs:
 - Separate production Worker, D1 and queue resources remain a P0 pre-launch requirement. Do not create them until a production environment design is approved.
 
 
-### GATE-4 follow-up — tag filter syntax correction
+### STATE CHECK 4 follow-up — tag filter syntax correction
 
 - Corrected `.github/workflows/worker-deploy.yml` in commit `a2623046ac7633b131e82f048ade66f2064b45b5`: the `push` event now explicitly declares both the feature branch and `worker-preview-*` tags, with the same relevant-path filter. GitHub documents that branch and tag filters may both be configured; tag pushes ignore path filters. A job-level ref guard remains as defence in depth.
 - Tag workflow behavior is prepared but deliberately **not exercised**: no tag was created. Exact-SHA validation, ancestor check, local migration replay, unit tests, pre-deploy smoke, concurrency group, deployment and post-deploy SHA smoke are unchanged.
 
 
-### GATE-4 post-smoke restore-point refresh — 2026-12-12 17:16:35Z
+### STATE CHECK 4 post-smoke restore-point refresh — 2026-12-12 17:16:35Z
 
 This read-only refresh supersedes the earlier bookmark at 17:10:40Z; use this latest bookmark for the currently observed database state.
 
@@ -744,7 +744,7 @@ This read-only refresh supersedes the earlier bookmark at 17:10:40Z; use this la
 - Worker Deploy run `49002375862`: completed `success` on workflow revision `a2623046ac7633b131e82f048ade66f2064b45b5`; it reran the fresh local migration test and Wrangler dry run. The live preflight smoke, deploy and post-deploy SHA smoke steps were skipped on the feature-branch push event.
 - The workflow path correction explicitly filters feature branch and `worker-preview-*` tags and retains concurrency, exact SHA validation, local migrations/tests, pre-deploy smoke and post-deploy health/smoke protections. This branch's tag path is prepared only; no tag exists and no tag-triggered deployment was tested.
 
-**GATE-4 remains PASS.** Remote schema, migration history, local replay, live Worker smoke, current row counts and the latest restore bookmark are all verified. No remote D1 writes/migrations, Worker deployment, Pages production changes, tag creation or `main` changes were performed.
+**STATE CHECK 4 remains PASS.** Remote schema, migration history, local replay, live Worker smoke, current row counts and the latest restore bookmark are all verified. No remote D1 writes/migrations, Worker deployment, Pages production changes, tag creation or `main` changes were performed.
 
 
 ### Final restore bookmark refresh — 2026-12-12 17:21:46Z
@@ -821,9 +821,9 @@ Supersedes bookmark `00000028-00000000-0000513f-78e39707a55fe9a5b15671c5d08129e0
 - **No rollback was triggered.** Version 32 `87eb8629-2908-4130-82ba-ab64a605a0b6` remains the recorded rollback target if a later critical failure requires recovery.
 - No production deployment, Pages production change, main-branch modification, D1 migration, new tag or manual deployment was performed.
 
-### GATE-5 status
+### STATE CHECK 5 status
 
-**GATE-5: PASS — the active Worker SHA equals the tag SHA and the post-deployment live smoke checks passed.**
+**STATE CHECK 5: PASS — the active Worker SHA equals the tag SHA and the post-deployment live smoke checks passed.**
 
 Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wrangler returned authentication error `10000` on the post-upload Worker-subdomain read. The Worker upload and traffic deployment nevertheless succeeded, as independently confirmed by Cloudflare version/deployment metadata, the deployed version's exact BUILD_SHA and the live `/api/health` response. GitHub skipped its post-deploy workflow step after the CLI exit code; the corresponding runtime checks were performed independently against the active Worker and returned the outcomes above.
 
@@ -831,16 +831,16 @@ Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wran
 
 - Correct the GitHub Actions Cloudflare API token permissions so Wrangler's post-upload read of `GET /accounts/{account_id}/workers/subdomain` succeeds. The Cloudflare API schema lists read-compatible token groups including `Workers Scripts Read` and `Workers Metadata Read-Only`; grant the narrowest scope that covers this endpoint. Do not print or commit token values. No token rotation was performed as part of this release.
 - Do not rerun the same tag or create another tag. The tag is immutable and points to the deployed SHA.
-- GATE-6 concurrency/idempotency and session-case verification remain a separate next step. Do not infer that those tests were covered by the Step 5 smoke.
+- STATE CHECK 6 concurrency/idempotency and session-case verification remain a separate next step. Do not infer that those tests were covered by the Step 5 smoke.
 
 **Release boundary:** existing preview Worker only. Production remains a separate, uncreated environment and is not authorized by this release.
 
-## GATE-6 — preview idempotency and owner-session test progress — 2026-12-12
+## STATE CHECK 6 — preview idempotency and owner-session test progress — 2026-12-12
 
 ### Scope and environment boundaries
 
 - Only the already deployed preview Worker `marathi-design-studio-platform` and preview D1 `mds-model3-preview` are in scope.
-- The Worker under test remains the GATE-5 release: SHA `e2fe256630616e0e00c079f38db9859afd42fbaf`, version 33 ID `e7c6c1e9-6eee-4cce-b560-454ae8416268`. No Worker deployment, production resource, tag, Pages change or D1 migration is part of GATE-6.
+- The Worker under test remains the STATE CHECK 5 release: SHA `e2fe256630616e0e00c079f38db9859afd42fbaf`, version 33 ID `e7c6c1e9-6eee-4cce-b560-454ae8416268`. No Worker deployment, production resource, tag, Pages change or D1 migration is part of STATE CHECK 6.
 - The GitHub Actions Cloudflare token can deploy the Worker but has no D1 query permission (Cloudflare HTTP 403 / error `7403`). Therefore GitHub-hosted runners only perform HTTP tests and upload evidence; authoritative preview D1 inspection and exact-ID cleanup use the separately authorized Cloudflare connection. No permission broadening or token rotation was performed.
 - The live owner verification secret was not read, requested, changed or rotated. Authenticated owner-session cases run only on an isolated Wrangler-local Worker with an ephemeral synthetic `ADMIN_VERIFICATION_TOKEN` and fresh local D1. Live login/expiry/logout remain owner-manual checks.
 
@@ -857,7 +857,7 @@ Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wran
 - `tools/gate6-preview.py` now waits for 20 distinct durable per-participant readiness artifacts and for all 20 request steps to be active before releasing the round. The request-step name exactly matches `.github/workflows/gate6-preview.yml`. Each request runner remains active for 60 seconds after its HTTP request so slower peers can still observe the overlap.
 - The request runner retries HTTP 409 responses using the same immutable payload and idempotency key; persistent 409, 429, validation or server errors still fail response verification.
 - `tools/gate6-local-sessions.py` continues to apply migrations using the existing pinned Wrangler version, but starts local `wrangler dev` using `wrangler@4.173.1` so its workerd supports the Worker compatibility date. It uses only temporary local persistence and synthetic credentials; its readiness retries include transient connection resets and sanitized logs.
-- Current corrected GATE-6 workflow run at this checkpoint: `49008968680`, commit `6a1da753855902230779d15d9ca27af3f717be9f`. GitHub has accepted the run, but it remains pending runner allocation; no request evidence exists yet for this run.
+- Current corrected STATE CHECK 6 workflow run at this checkpoint: `49008968680`, commit `6a1da753855902230779d15d9ca27af3f717be9f`. GitHub has accepted the run, but it remains pending runner allocation; no request evidence exists yet for this run.
 - Latest corrected branch HEAD at this handover update is recorded by the commit that appends this section. Re-check current branch HEAD and the corresponding workflow run before treating any future result as authoritative.
 
 ### Owner session test environment matrix
@@ -881,13 +881,13 @@ Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wran
 4. For expiry, sign in again, note the returned expiry timestamp shown/handled by the page/session, wait beyond the 15-minute session TTL, then request the protected payment list. It must return HTTP 403 and require login again.
 5. Do not alter or rotate the owner secret as part of this test. The authenticated negative/positive/tampered/expired/logout automated cases are isolated local tests; the real preview owner credential is intentionally outside automated CI.
 
-### Current GATE-6 status
+### Current STATE CHECK 6 status
 
-**GATE-6: BLOCKED / IN PROGRESS.** No round has yet demonstrated 20 concurrent identical requests. Two earlier partial 19-request rounds were cleaned by exact ID and are not accepted as proof. The owner-session CI harness has not yet passed; its first failure is traced to Wrangler's older local workerd compatibility-date ceiling, and a newer local-only Wrangler runtime is now pinned for the next run. No GATE-6 PASS claim is made at this checkpoint.
+**STATE CHECK 6: BLOCKED / IN PROGRESS.** No round has yet demonstrated 20 concurrent identical requests. Two earlier partial 19-request rounds were cleaned by exact ID and are not accepted as proof. The owner-session CI harness has not yet passed; its first failure is traced to Wrangler's older local workerd compatibility-date ceiling, and a newer local-only Wrangler runtime is now pinned for the next run. No STATE CHECK 6 PASS claim is made at this checkpoint.
 
-## GATE-6 durable progress checkpoint — 2026-12-12 18:53:10Z
+## STATE CHECK 6 durable progress checkpoint — 2026-12-12 18:53:10Z
 
-This section supersedes the earlier statement above that no 20-concurrent round has yet succeeded. The coordinator-based workflow now produces strict live concurrency evidence for round 1. GATE-6 remains **IN PROGRESS**, not yet PASS, because rounds 2/3, final edge cases and exact cleanup are still pending.
+This section supersedes the earlier statement above that no 20-concurrent round has yet succeeded. The coordinator-based workflow now produces strict live concurrency evidence for round 1. STATE CHECK 6 remains **IN PROGRESS**, not yet PASS, because rounds 2/3, final edge cases and exact cleanup are still pending.
 
 ### Round 1 — run 49011285965 — PASS
 
@@ -918,7 +918,7 @@ Run `49011285965`, job `150751624440`, completed successfully using Wrangler `4.
 - logout -> 200 logged_out; protected request after logout -> 403
 - Test log explicitly states that the live owner secret was not read or changed.
 
-Live owner login/expiry/logout remains owner-operated only; see the manual checklist in the preceding GATE-6 section. The real owner credential is not requested, rotated, or exposed.
+Live owner login/expiry/logout remains owner-operated only; see the manual checklist in the preceding STATE CHECK 6 section. The real owner credential is not requested, rotated, or exposed.
 
 ### Round 2 and round 3 status
 
@@ -935,18 +935,18 @@ Live owner login/expiry/logout remains owner-operated only; see the manual check
 
 ### Current gate status
 
-**GATE-6: IN PROGRESS — round 1 PASS, local sessions PASS, rounds 2/3 pending.** Do not mark GATE-6 PASS until R2/R3 are proven and the different-payload replay, failed-request retry, exact-ID cleanup and post-cleanup checks all succeed.
+**STATE CHECK 6: IN PROGRESS — round 1 PASS, local sessions PASS, rounds 2/3 pending.** Do not mark STATE CHECK 6 PASS until R2/R3 are proven and the different-payload replay, failed-request retry, exact-ID cleanup and post-cleanup checks all succeed.
 
-## Final closure — GATE-6 PASS and Step 7 Free-plan gate — 2026-12-13
+## Final closure — STATE CHECK 6 PASS and Step 7 Free-plan gate — 2026-12-13
 
-This section supersedes the older GATE-6 progress checkpoint above.
+This section supersedes the older STATE CHECK 6 progress checkpoint above.
 
-### GATE-2 prerequisite
+### STATE CHECK 2 prerequisite
 
-- **GATE-2: PASS** on exact HEAD `b6045e55c2cdf98318bdac59fb306cec3e6d8f18`, as recorded in the earlier “GATE-2 closure” section.
-- GATE-3, GATE-4 and GATE-5 remain PASS as recorded above. The Step 7 assessment did not modify the deployed Worker.
+- **STATE CHECK 2: PASS** on exact HEAD `b6045e55c2cdf98318bdac59fb306cec3e6d8f18`, as recorded in the earlier “STATE CHECK 2 closure” section.
+- STATE CHECK 3, STATE CHECK 4 and STATE CHECK 5 remain PASS as recorded above. The Step 7 assessment did not modify the deployed Worker.
 
-### GATE-6 — PASS
+### STATE CHECK 6 — PASS
 
 - Completed GitHub Actions run: `49011285965`, workflow `GATE6 Preview Idempotency and Session Verification`, conclusion `success`, tested Worker code SHA `a418d0198e89ad75390b60d2419eb35be85fffca`.
 - The run used the existing preview Worker version 33 and preview D1 only. No deployment or migration was made.
@@ -964,10 +964,10 @@ This section supersedes the older GATE-6 progress checkpoint above.
 - Edge cases from finalization artifact ID `16634865111`:
   - Invalid offer payload returned HTTP 400. Corrected payload with the same retry key returned HTTP 201 and created one offer.
   - Same R3 key with a changed headline returned **HTTP 200** and replayed the original cached response (`response_matches_original=true`). This is **not correct behaviour**. No additional business or offer was created.
-- **P1 defect recorded for Step 8:** idempotency key is not bound to the canonical request payload. The deployed handler returns the old cached response for a changed payload; expected HTTP 409 or 422 with no mutations. See `docs/P1_IDEMPOTENCY_PAYLOAD_MISMATCH.md`. No Worker code or deployment was altered during GATE-6. The current Gate is PASS with this P1 fix explicitly carried forward to Step 8.
+- **P1 defect recorded for Step 8:** idempotency key is not bound to the canonical request payload. The deployed handler returns the old cached response for a changed payload; expected HTTP 409 or 422 with no mutations. See `docs/P1_IDEMPOTENCY_PAYLOAD_MISMATCH.md`. No Worker code or deployment was altered during STATE CHECK 6. The current Gate is PASS with this P1 fix explicitly carried forward to Step 8.
 - Automated owner-session cases passed in **LOCAL Worker + isolated local D1 only**, with an ephemeral synthetic admin credential: unauthorised, invalid owner credential, malformed session, valid login/active session, tampered token, expired session and logged-out session. Live owner secret was never accessed or rotated. Live owner login/expiry/logout remains the owner-operated checklist above.
 
-### GATE-6 exact cleanup — PASS
+### STATE CHECK 6 exact cleanup — PASS
 
 - R2, R3 and RETRY test-owned poster asset, offer, business and idempotency rows were deleted individually with predicates containing their exact IDs and parent IDs/names/phones/slug/key. Each delete reported exactly one changed row.
 - R1's business, offer, asset and idempotency row had already been removed during earlier work. Its original audit row had also been removed before the explicit “keep audit rows” instruction; I restored it by its original ID and original actor/action/entity/details/timestamp.
@@ -975,11 +975,11 @@ This section supersedes the older GATE-6 progress checkpoint above.
 - Final read-only D1 verification returned zero rows for all four test idempotency keys, all four synthetic business names, all four offer IDs, all four poster asset IDs, related offer_events and daily_offer_metrics. It returned exactly the four preserved audit rows. Verification queries had `rows_written=0`.
 - No unrelated business, offer, payment, schema, migration or queue record was changed.
 
-**GATE-6: PASS — all three 20-in-flight rounds, response equality, per-round D1 cardinality, failed-request retry, P1 mismatch classification, exact cleanup and audit preservation are evidenced.**
+**STATE CHECK 6: PASS — all three 20-in-flight rounds, response equality, per-round D1 cardinality, failed-request retry, P1 mismatch classification, exact cleanup and audit preservation are evidenced.**
 
 ### Step 7 — payment lifecycle E2E — BLOCKED before provisioning
 
-- GATE-2 prerequisite is PASS.
+- STATE CHECK 2 prerequisite is PASS.
 - Read-only Cloudflare account inventory showed one existing Worker (`marathi-design-studio-platform`), two D1 databases (`mds-model3-preview`, `shivganga-tenders`) and the existing queues (`mds-analytics`, `mds-analytics-dlq`). No `-e2e` Worker/D1/queue existed.
 - The existing Worker reports `usage_model=standard`. Cloudflare's current official pricing documentation (last updated Dec 8, 2026) states that the Standard usage model is available to Workers Paid plans; Workers Paid has a $5/month minimum, while Free uses the 100,000 requests/day and 10ms CPU model. Cloudflare Billing Read endpoints returned 403 because the connected API token lacks `billing:read`. See https://developers.cloudflare.com/workers/platform/pricing/ and https://developers.cloudflare.com/d1/platform/pricing/ and https://developers.cloudflare.com/queues/platform/pricing/.
 - Because the owner authorised **Free plan only**, I did **not** create an E2E Worker, D1 database, queue, secret or billing subscription. I did not point anything at `mds-model3-preview` or the existing analytics queues. No payment records or QR intents were created on the preview environment.
@@ -1000,15 +1000,15 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - queue consumer processing, DLQ routing/state
 - repeatable automation with failure-safe cleanup and zero-residual verification
 
-**GATE-7: BLOCKED — environment not provisioned due to the Free-plan-only cost constraint.** This is deliberately not represented as a payment lifecycle pass. Any later Step 7 evidence must be produced in a separate `-e2e` Worker, D1 and queue set on a confirmed Free-plan account, with fake UPI only; it must not use the existing preview D1 or queues.
+**STATE CHECK 7: BLOCKED — environment not provisioned due to the Free-plan-only cost constraint.** This is deliberately not represented as a payment lifecycle pass. Any later Step 7 evidence must be produced in a separate `-e2e` Worker, D1 and queue set on a confirmed Free-plan account, with fake UPI only; it must not use the existing preview D1 or queues.
 
 ### OWNER ACTIONS
 
 - Provide a confirmed Cloudflare Workers Free account for E2E, or change/downgrade this account to Workers Free and reconnect the Cloudflare connection with Billing Read so the Free plan can be verified before creating any `-e2e` resources. No subscription/plan change has been made by this work.
-- Step 8 must fix P1 idempotency payload binding before production release. Keep the existing GATE-6 regression test, but it must expect 409/422 for changed payloads, not HTTP 200 cached replay.
+- Step 8 must fix P1 idempotency payload binding before production release. Keep the existing STATE CHECK 6 regression test, but it must expect 409/422 for changed payloads, not HTTP 200 cached replay.
 - Live owner-session login/expiry/logout remains a manual owner-only verification; do not share the real owner token.
 
-**Release boundary:** GATE-5 preview Worker remains version 33 at 100% traffic. No new Worker deployment, production resource, Pages change, tag, main-branch change or paid Cloudflare resource was created for this work.
+**Release boundary:** STATE CHECK 5 preview Worker remains version 33 at 100% traffic. No new Worker deployment, production resource, Pages change, tag, main-branch change or paid Cloudflare resource was created for this work.
 
 
 ## Acceptance reassessment checkpoint — block A051–A075 — 2026-12-13 Asia/Kolkata
@@ -1047,11 +1047,38 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - Added docs/GATE10-OWNER-DECISIONS.md with source-backed application behavior, an owner decision register for refunds, retention, support and pricing, the gate table, release blockers and NO-GO conclusion.
 - No owner policy decisions were made. The customer-facing Privacy/Terms/Contact text was not silently rewritten.
 - Verified preview state at this checkpoint: Worker remains version 33 / 100% traffic / SHA e2fe256630616e0e00c079f38db9859afd42fbaf; preview D1 migrations 1–3 are applied and v4 is pending; Pages preview deployment is the current branch commit; usage model is standard.
-- GATE-6 source fix is committed, but live changed-payload behavior and exact cleanup remain unverified until the tag-only preview deployment.
-- GATE-7 remains blocked because no isolated Free-plan E2E resource set exists. The preview D1 and queues are not to be reused as E2E resources.
+- STATE CHECK 6 source fix is committed, but live changed-payload behavior and exact cleanup remain unverified until the tag-only preview deployment.
+- STATE CHECK 7 remains blocked because no isolated Free-plan E2E resource set exists. The preview D1 and queues are not to be reused as E2E resources.
 - GATE-8 now writes a pre-deploy route/asset diagnostic artifact in branch CI, and a strict post-deploy matrix is part of the tag workflow. A route artifact for this SHA is still pending.
 - GATE-9 is complete: 127 exact source requirements reconciled; 78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL. Physical-device items remain separate.
 
 GATE-10 decision: NO-GO for production. The separate production environment is not configured; this is a P0. Owner decisions for refunds, retention, support contact, pricing, public-data consent and external fonts remain pending in the decision sheet.
 
-- Next exact action: obtain green CI and Security results for one exact current branch SHA; inspect the pre-deploy GATE-8 route artifact; then, and only then, create a worker-preview-* tag for that exact SHA. After deployment, verify v4, Worker version/SHA, route matrix, run the single GATE-6 payload probe, verify and clean up its exact D1 records, then complete owner-approved E2E and production-isolation work.
+- Next exact action: obtain green CI and Security results for one exact current branch SHA; inspect the pre-deploy GATE-8 route artifact; then, and only then, create a worker-preview-* tag for that exact SHA. After deployment, verify v4, Worker version/SHA, route matrix, run the single STATE CHECK 6 payload probe, verify and clean up its exact D1 records, then complete owner-approved E2E and production-isolation work.
+
+## Current prompt — Phase D GATE-10 live review — 2026-12-13 Asia/Kolkata
+
+Audited source HEAD: a6e7947e284f3958baceab246eda83ab153bbfe8
+Pages preview deployment: 58182f0a-1c19-47e5-adcb-b2b366461ac8, Cloudflare deployment stage success, source SHA matches audited HEAD.
+Worker runtime: version 33, SHA annotation e2fe256630616e0e00c079f38db9859afd42fbaf.
+Preview D1: migrations 1–3; migration 4 and request_fingerprint_hash are absent.
+
+| Current prompt gate | Status | Evidence |
+|---|---|---|
+| GATE-6 | BLOCKED | Previous concurrency/cleanup evidence and new source regression exist, but fixed Worker SHA/migration 4 are not deployed and the live changed-payload 409/no-write probe is pending. |
+| GATE-7 | BLOCKED | No isolated Free-plan E2E Worker/D1/queue resources; payment lifecycle was not run. |
+| GATE-8 | BLOCKED | Pages preview API deploy succeeded; known hosted browser request received HTTP 403. Worker remains old; full live route matrix incomplete. |
+| GATE-9 | PASS — 127 rows reconciled | 78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL; 127 source and report rows; zero ID or wording mismatches. |
+| GATE-10 | NO-GO | P0 production environment missing; owner commercial/policy decisions outstanding. |
+
+### Open priorities
+- P0: no separate production Worker, D1, queue/DLQ, secrets, Pages Production Worker binding or route.
+- P1: deployed Worker stale; migration 4 not live; GATE-6 live mismatch probe pending; GATE-7 lifecycle E2E blocked; GATE-8 live Pages/Worker route and browser checks incomplete; exact-HEAD CI not green; refund/retention/support/pricing decisions and dynamic design-data no-egress proof incomplete.
+- P2: 25 P2 NOT TESTED rows plus physical-device and visual/date/cache/browser edge cases.
+
+OWNER ACTIONS: Complete docs/OWNER-DECISION-SHEET.md; provision a genuinely separate production environment; provide an authorized Free-plan E2E environment or explicit billing approval; resolve Pages preview access. Do not share the live owner token.
+
+GO/NO-GO: NO-GO. The open P0 production-environment gap alone prevents GO. See docs/GATE-10-LIVE-REVIEW.md.
+
+### Next exact action
+Run CI and Security on the current remote HEAD and require both green on the same exact SHA. Only after both pass and Pages route audit can be executed should a worker-preview-* tag be created. The tag workflow must apply migration 4 to mds-model3-preview before deploying the exact Worker SHA; then run and clean the changed-payload live probe and complete GATE-8. Production remains untouched.
