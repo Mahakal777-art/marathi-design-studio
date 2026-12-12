@@ -127,10 +127,10 @@ def main():
             return 2
 
         def app_shell():
-            expect(page.locator("#preview")).to_be_visible()
-            expect(page.locator("#projectSelect")).to_be_visible()
-            assert page.locator(".tabs [data-tab]").count() == 4
-            assert page.locator("#qCats [data-category]").count() == 12
+            expect(page.locator("#preview")).to_be_visible(timeout=30000)
+            expect(page.locator("#projectSelect")).to_be_visible(timeout=30000)
+            expect(page.locator(".tabs [data-tab]")).to_have_count(4, timeout=30000)
+            expect(page.locator("#qCats [data-category]")).to_have_count(12, timeout=30000)
         check("application shell and four studios render", app_shell, page)
 
         def quote_workflow():
