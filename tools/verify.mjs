@@ -203,7 +203,7 @@ async function checkCustomerFacingCopy() {
   for (const phrase of forbidden) if (customerSources.includes(phrase)) throw new Error(`Developer-facing wording remains in customer source: ${phrase}`);
   for (const marker of [
     "डिझाईनमधील घटक बदला", "नमुना डिझाईन", "ऑफर लिंक तयार करा",
-    "तुमची अपूर्ण डिझाईन्स आणि निवडलेले फोटो तुमच्या डिव्हाइसवर जतन होतात",
+    "तुमची डिझाईन्स आणि निवडलेले फोटो या डिव्हाइसवरच जतन होतात.",
     "बँक व्यवहार क्रमांक नोंदवा"
   ]) if (!customerSources.includes(marker)) throw new Error(`Customer-friendly Marathi copy is missing: ${marker}`);
   if (
