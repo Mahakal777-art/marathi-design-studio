@@ -187,6 +187,23 @@ jobs:
           PY
           python tools/live-worker-smoke.py
 
+      - name: Run GATE6 changed-payload and failed-request retry probe
+        if: success() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
+        run: python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
+
+      - name: Upload exact GATE6 probe identities for authorized D1 cleanup
+        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: marathi-design-studio-gate6-probe-${{ github.sha }}
+          path: artifacts/gate6-payload-probe.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: D1 cleanup handoff
+        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
+        run: echo "Exact-ID D1 cleanup and audit-preservation verification use the separately authorized Cloudflare D1 connection after inspecting the probe artifact. The Worker deployment token is not used for D1 row writes."
+
       - name: Wait for Pages preview to publish the same source bundle
         if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
         shell: bash
@@ -218,22 +235,6 @@ jobs:
         run: |
           python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$EXPECTED_SHA" --output artifacts/route-audit.json
 
-      - name: Run GATE6 changed-payload and failed-request retry probe
-        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        run: python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
-
-      - name: Clean exact GATE6 probe records and verify zero residuals
-        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        run: python tools/cleanup-gate6-payload-probe.py --input artifacts/gate6-payload-probe.json --output artifacts/gate6-cleanup.json
-
-      - name: Upload GATE6 probe and cleanup evidence
-        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        uses: actions/upload-artifact@v4
-        with:
-          name: marathi-design-studio-gate6-${{ github.sha }}
-          path: artifacts/gate6-*.json
-          if-no-files-found: warn
-          retention-days: 30
 
       - name: Upload route audit evidence
         if: always()

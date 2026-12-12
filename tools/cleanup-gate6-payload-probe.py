@@ -56,6 +56,12 @@ def delete(account: str, token: str, sql: str, params: list[Any]) -> int:
     result = d1(account, token, sql, params)
     return int((result.get("meta") or {}).get("changes", 0))
 
+def delete_exact(account: str, token: str, sql: str, params: list[Any]) -> int:
+    changed = delete(account, token, sql, params)
+    if changed != 1:
+        raise CleanupError(f"Exact-ID deletion expected one changed row, got {changed}: {sql}")
+    return changed
+
 
 def validate(item: dict[str, Any]) -> tuple[str, str, str, str | None]:
     key = str(item.get("idempotency_key", ""))
@@ -101,7 +107,7 @@ def main() -> int:
 
     deleted = {
         "offer_assets": 0, "offer_events": 0, "daily_offer_metrics": 0,
-        "audit_events": 0, "offers": 0, "businesses": 0, "idempotency_keys": 0,
+        "offers": 0, "businesses": 0, "idempotency_keys": 0,
     }
     summary = []
 
@@ -127,6 +133,10 @@ def main() -> int:
             for row in select(account, token, "SELECT id FROM offers WHERE slug=?", [expected_slug]):
                 offer_ids.add(str(row["id"]))
 
+        if len(offer_ids) > 1:
+            raise CleanupError(f"Refusing cleanup: more than one offer is linked to exact marker {name}.")
+        preserved_audit_ids: list[str] = []
+
         for offer_id in sorted(offer_ids):
             linked = select(
                 account, token,
@@ -143,24 +153,37 @@ def main() -> int:
             if not re.fullmatch(r"[a-f0-9]{32}", offer_id):
                 raise CleanupError("Refusing cleanup: invalid offer identifier.")
 
+            audit_before = select(
+                account, token,
+                "SELECT id,actor,action,entity_type,entity_id,details_json,created_at FROM audit_events WHERE entity_type='offer' AND entity_id=? ORDER BY id",
+                [offer_id],
+            )
+            preserved_audit_ids.extend(str(row["id"]) for row in audit_before)
+
             for row in select(account, token, "SELECT id FROM offer_assets WHERE offer_id=?", [offer_id]):
-                deleted["offer_assets"] += delete(account, token, "DELETE FROM offer_assets WHERE id=? AND offer_id=?", [str(row["id"]), offer_id])
+                deleted["offer_assets"] += delete_exact(account, token, "DELETE FROM offer_assets WHERE id=? AND offer_id=?", [str(row["id"]), offer_id])
             for row in select(account, token, "SELECT event_id FROM offer_events WHERE offer_id=?", [offer_id]):
-                deleted["offer_events"] += delete(account, token, "DELETE FROM offer_events WHERE event_id=? AND offer_id=?", [str(row["event_id"]), offer_id])
+                deleted["offer_events"] += delete_exact(account, token, "DELETE FROM offer_events WHERE event_id=? AND offer_id=?", [str(row["event_id"]), offer_id])
             for row in select(account, token, "SELECT event_day FROM daily_offer_metrics WHERE offer_id=?", [offer_id]):
-                deleted["daily_offer_metrics"] += delete(account, token, "DELETE FROM daily_offer_metrics WHERE offer_id=? AND event_day=?", [offer_id, str(row["event_day"])])
-            for row in select(account, token, "SELECT id FROM audit_events WHERE entity_type='offer' AND entity_id=?", [offer_id]):
-                deleted["audit_events"] += delete(account, token, "DELETE FROM audit_events WHERE id=? AND entity_type='offer' AND entity_id=?", [str(row["id"]), offer_id])
-            deleted["offers"] += delete(account, token, "DELETE FROM offers WHERE id=? AND business_id=?", [offer_id, str(offer["business_id"])])
+                deleted["daily_offer_metrics"] += delete_exact(account, token, "DELETE FROM daily_offer_metrics WHERE offer_id=? AND event_day=?", [offer_id, str(row["event_day"])])
+            # Audit history is intentionally immutable: preserve and verify it after cleanup.
+            deleted["offers"] += delete_exact(account, token, "DELETE FROM offers WHERE id=? AND business_id=?", [offer_id, str(offer["business_id"])])
+            audit_after = select(
+                account, token,
+                "SELECT id,actor,action,entity_type,entity_id,details_json,created_at FROM audit_events WHERE entity_type='offer' AND entity_id=? ORDER BY id",
+                [offer_id],
+            )
+            if audit_after != audit_before:
+                raise CleanupError(f"Audit history changed during cleanup for offer {offer_id}.")
 
         for business_id in business_ids:
-            deleted["businesses"] += delete(
+            deleted["businesses"] += delete_exact(
                 account, token,
                 "DELETE FROM businesses WHERE id=? AND name=? AND phone_e164=?",
                 [business_id, name, phone],
             )
         for row in idem_rows:
-            deleted["idempotency_keys"] += delete(
+            deleted["idempotency_keys"] += delete_exact(
                 account, token,
                 "DELETE FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND resource_id=?",
                 [key, str(row["resource_id"])],
@@ -169,7 +192,11 @@ def main() -> int:
         residual = {
             "idempotency_keys": len(select(account, token, "SELECT idempotency_key FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=?", [key])),
             "businesses": len(select(account, token, "SELECT id FROM businesses WHERE name=? AND phone_e164=?", [name, phone])),
+            "offers_by_id": sum(len(select(account, token, "SELECT id FROM offers WHERE id=?", [offer_id])) for offer_id in offer_ids),
             "offers_by_slug": len(select(account, token, "SELECT id FROM offers WHERE slug=?", [expected_slug])) if expected_slug else 0,
+            "offer_assets": sum(len(select(account, token, "SELECT id FROM offer_assets WHERE offer_id=?", [offer_id])) for offer_id in offer_ids),
+            "offer_events": sum(len(select(account, token, "SELECT event_id FROM offer_events WHERE offer_id=?", [offer_id])) for offer_id in offer_ids),
+            "daily_offer_metrics": sum(len(select(account, token, "SELECT offer_id FROM daily_offer_metrics WHERE offer_id=?", [offer_id])) for offer_id in offer_ids),
         }
         if any(residual.values()):
             raise CleanupError(f"Residual rows remain for {name}: {residual}")
@@ -177,6 +204,7 @@ def main() -> int:
             "business_name": name, "phone_e164": phone,
             "idempotency_key": key, "slug": expected_slug,
             "residuals": residual, "status": "CLEAN",
+            "preserved_audit_event_ids": preserved_audit_ids,
         })
 
     result = {
@@ -187,7 +215,8 @@ def main() -> int:
         "residual_businesses": 0,
         "residual_offers": 0,
         "residual_idempotency_keys": 0,
-        "note": "Only exact GATE6 marker businesses and their associated offers/assets/events/metrics/audit rows and exact idempotency keys were deleted.",
+        "preserved_audit_event_count": sum(len(item["preserved_audit_event_ids"]) for item in summary),
+        "note": "Only exact GATE6 marker businesses, offers, assets, offer events, daily metrics and idempotency keys were deleted. Audit events were preserved and checked unchanged.",
     }
     output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
