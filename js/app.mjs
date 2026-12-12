@@ -813,6 +813,10 @@ async function boot() {
   if (booted) return; booted = true; bootStage = "DOM setup";
   $("#year").textContent = String(new Date().getFullYear());
   setupFestivalBanner(); setupInstallPrompt();
+  // Register early so a failed app boot cannot prevent a newer service worker
+  // from replacing stale cached modules on the next navigation.
+  bootStage = "registering offline support";
+  registerServiceWorker();
   bootStage = "storage initialization";
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);
   if (storage.mode === "memory") setSaveStatus("या सत्रात बदल जतन होतील; ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत.", "warning");
@@ -840,8 +844,6 @@ async function boot() {
   if (storage.warning) toast("या ब्राउझरमध्ये डिझाईन्स कायमस्वरूपी जतन करता येत नाहीत. कृपया दुसऱ्या ब्राउझरमध्ये प्रयत्न करा.", 5000);
   bootStage = "saving restored project";
   if (activeProject.content?.template !== "starter") await saveActiveProject();
-  bootStage = "registering offline support";
-  registerServiceWorker();
   bootStage = "ready";
 }
 

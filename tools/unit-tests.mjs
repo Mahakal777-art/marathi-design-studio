@@ -427,3 +427,13 @@ test("Pages Functions routing invokes dynamic handlers only for API and public o
   const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
   assert.deepEqual(routes, { version: 1, include: ["/api/*", "/o/*"], exclude: [] });
 });
+
+
+test("service worker registration is scheduled before storage and editor initialization", async () => {
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  const boot = app.indexOf("async function boot()");
+  const registration = app.indexOf("registerServiceWorker();", boot);
+  const storage = app.indexOf("storage = await new StudioStorage().init();", boot);
+  assert.ok(boot >= 0 && registration > boot && registration < storage, "offline module refresh must not depend on successful project initialization");
+  assert.equal(app.slice(boot).split("registerServiceWorker();").length - 1, 1, "service worker registration must have one startup call");
+});
