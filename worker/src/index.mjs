@@ -237,7 +237,7 @@ function ownerConsolePage(){
  async function load(){
   if(!token||busy)return;busy=true;status("Loading payment records…");
   const result=await api("/api/admin/payments?status="+encodeURIComponent(filter));busy=false;
-  if(!result.response.ok){if(result.response.status===403){sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;}status(result.data.error||"Unable to load records.",true);return;}
+  if(!result.response.ok){if(result.response.status===403){sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;}status(result.data.error||"Unable to load records.",true,result.response.status===403?"loginStatus":"status");return;}
   const list=$("list");list.replaceChildren();const rows=Array.isArray(result.data.payments)?result.data.payments:[];
   if(!rows.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="या filter मध्ये नोंदी नाहीत.";list.append(empty);}
   for(const p of rows){
@@ -265,7 +265,7 @@ function ownerConsolePage(){
  }
  $("loginButton").addEventListener("click",login);
  $("token").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
- $("logout").addEventListener("click",()=>{sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;$("token").value="";status("Logged out.");});
+ $("logout").addEventListener("click",()=>{sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;$("token").value="";status("Logged out.",false,"loginStatus");});
  $("refresh").addEventListener("click",load);
  $("filters").addEventListener("click",e=>{const b=e.target.closest("button[data-filter]");if(!b)return;filter=b.dataset.filter;for(const x of $("filters").querySelectorAll("button"))x.setAttribute("aria-pressed",String(x===b));load();});
  if(token){$("token").value=token;login();}
