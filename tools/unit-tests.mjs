@@ -440,3 +440,11 @@ test("service worker bootstrap runs independently of app module initialization",
   assert.match(sw, /"\\/js\\/register-sw\\.js"/);
   assert.doesNotMatch(await readFile(join(root, "js/app.mjs"), "utf8"), /registerServiceWorker\\(\\);/);
 });
+
+
+test("boot diagnostic is hidden and records only non-sensitive failure stage", async () => {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  assert.match(html, /id="appBootDiagnostic" hidden aria-hidden="true"/);
+  assert.match(app, /diagnostic\\.textContent = `boot:\\$\\{bootStage\\}:\\$\\{error instanceof Error \? error\\.name : "Error"\\}`/);
+});
