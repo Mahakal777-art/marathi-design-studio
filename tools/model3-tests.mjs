@@ -387,3 +387,10 @@ test("disabled offer renders a noindex unavailable page without publishing offer
  assert.equal(response.status,200);assert.equal(response.headers.get("x-robots-tag"),"noindex, nofollow");
  const html=await response.text();assert.match(html,/ऑफर उपलब्ध नाही/);assert.ok(!html.includes("Secret disabled offer"));
 });
+
+
+test("deleted offer public URL returns 404",async()=>{
+ const DB={prepare(){return{bind(){return{first:async()=>null}}}}};
+ const response=await worker.fetch(new Request("https://studio.test/o/cccccccccccccccccccccccccccccccc"),{DB});
+ assert.equal(response.status,404);assert.match(await response.text(),/Offer not found/);
+});
