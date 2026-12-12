@@ -203,6 +203,92 @@ jobs:
           print("static_pattern_matches=", len(findings))
           PY
 
+      - name: Validate current static-pattern dispositions against source lines
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          report_path = Path("evidence/security-audit/static-pattern-review.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          handover = Path("docs/EXECUTION_HANDOVER.md").read_text(encoding="utf-8")
+          row = re.compile(r'^\\| `(.+):(\\d+)` \\| `([^`]+)` \\| (SAFE|FIX|ACCEPTED RISK) \\| (.+) \\| (Critical|High|Medium|Low|Info) \\|
+        shell: bash
+        run: |
+          set +e
+          python tools/deployment-verification.py \
+            --base-url "$PREVIEW_BASE_URL" \
+            --commit "$GITHUB_SHA" \
+            --output "$EVIDENCE_DIR/deployment-verification.json"
+          code=$?
+          printf 'Cloudflare Pages preview HTTP verification\t%s\n' "$code" >> "$EVIDENCE_DIR/scanner-status.tsv"
+          echo "preview_verification_exit_code=$code" | tee -a "$EVIDENCE_DIR/execution.txt"
+          exit 0
+
+      - name: Evaluate scanner and verification exit codes
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import csv, json, sys
+          from pathlib import Path
+          path = Path("evidence/security-audit/scanner-status.tsv")
+          rows = list(csv.DictReader(path.open(), delimiter="\t"))
+          failures = [(row["scanner"], row["exit_code"]) for row in rows if row["exit_code"] != "0"]
+          review = json.loads(Path("evidence/security-audit/static-pattern-review.json").read_text(encoding="utf-8"))
+          if review.get("undispositioned_count") != 0 or any(item.get("manual_validation") != "REVIEWED" for item in review.get("findings", [])):
+              failures.append(("static-pattern disposition review", "undispositioned"))
+          print("Static-pattern dispositions:", review.get("reviewed_count"), "reviewed;", review.get("undispositioned_count"), "undispositioned")
+          print("Recorded checks:", len(rows))
+          for name, code in failures:
+              print(f"NONZERO: {name}: exit {code}")
+          if failures:
+              print("Audit is not clear. Inspect every report and disposition each finding.")
+              sys.exit(1)
+          print("All recorded checks exited 0; manual review of scanner findings is still required.")
+          PY
+
+      - name: Upload machine-readable audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marathi-design-studio-security-audit-${{ github.run_id }}
+          path: evidence/security-audit/
+          if-no-files-found: warn
+          retention-days: 90
+)
+          dispositions = {}
+          for line in handover.splitlines():
+              match = row.match(line)
+              if not match:
+                  continue
+              file, number, pattern, classification, reason, priority = match.groups()
+              key = (file, int(number), pattern)
+              if key in dispositions or not reason.strip():
+                  raise SystemExit(f"Duplicate or empty disposition: {key}")
+              dispositions[key] = {"classification": classification, "disposition": reason, "priority": priority}
+          findings = report.get("findings", [])
+          matched = set()
+          for finding in findings:
+              key = (finding["file"], int(finding["line"]), finding["pattern"])
+              disposition = dispositions.get(key)
+              if not disposition:
+                  raise SystemExit(f"Undispositioned static pattern: {key}")
+              source = Path(finding["file"]).read_text(encoding="utf-8").splitlines()
+              if finding["line"] > len(source) or finding["pattern"] not in source[finding["line"] - 1]:
+                  raise SystemExit(f"Source changed since disposition: {key}")
+              finding.update(disposition)
+              finding["manual_validation"] = "REVIEWED"
+              matched.add(key)
+          extras = sorted(set(dispositions) - matched)
+          if extras:
+              raise SystemExit(f"Stale dispositions not present in current scan: {extras}")
+          report["reviewed_count"] = len(matched)
+          report["undispositioned_count"] = len(findings) - len(matched)
+          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(f"Reviewed {len(matched)} current source matches; undispositioned={len(findings) - len(matched)}")
+          PY
+
       - name: Verify deployed preview and security headers
         shell: bash
         run: |
