@@ -1,7 +1,7 @@
 import qrcode from "./qrcode.mjs";
 const PLANS=Object.freeze({pro_monthly:{amount:9900,days:30,label:"Pro monthly"},pro_yearly:{amount:49900,days:365,label:"Pro yearly"}});
 const EVENTS=new Set(["page_view","whatsapp_click","share","qr_scan"]);
-const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin"};
+const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","strict-transport-security":"max-age=31536000; includeSubDomains; preload"};
 export function randomHex(bytes=16,api=globalThis.crypto){const a=new Uint8Array(bytes);api.getRandomValues(a);return [...a].map(v=>v.toString(16).padStart(2,"0")).join("");}
 export async function sha256Hex(value,api=globalThis.crypto){const d=await api.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));return [...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,"0")).join("");}
 export function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -27,7 +27,7 @@ export function createUpiPaymentUri(vpa,amount,reference,description){
 }
 export function validateUtr(v){const n=String(v||"").trim().toUpperCase().replace(/\s+/g,"");if(!/^[A-Z0-9]{6,40}$/.test(n))throw new Error("Enter a valid UTR/reference number (6–40 letters or digits).");return n;}
 function json(d,s=200,h={}){return new Response(JSON.stringify(d),{status:s,headers:{...HEADERS,...h}});}
-function page(body,type="text/html; charset=utf-8",extra={}){return new Response(body,{status:200,headers:{"content-type":type,"cache-control":"public, max-age=30, s-maxage=30","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin",...extra}});}
+function page(body,type="text/html; charset=utf-8",extra={}){return new Response(body,{status:200,headers:{...HEADERS,"content-type":type,"cache-control":"public, max-age=30, s-maxage=30",...extra}});}
 function fail(m,s=400){return json({error:m},s);}
 function sameOrigin(req,url){const origin=req.headers.get("Origin");if(origin&&origin!==url.origin)throw new Error("Cross-origin requests are not allowed.");if(req.method!=="GET"&&!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json"))throw new Error("Content-Type must be application/json.");}
 async function readBody(req,max=16384){const size=Number(req.headers.get("Content-Length")||0);if(size>max)throw new Error("Request body is too large.");const raw=await req.text();if(raw.length>max)throw new Error("Request body is too large.");try{return JSON.parse(raw);}catch{throw new Error("Request body must be valid JSON.");}}
