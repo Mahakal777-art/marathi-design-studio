@@ -153,7 +153,7 @@ test("owner console uses expiring server-side sessions instead of persisting the
  assert.ok(ownerSource.includes("sessionStorage.setItem(STORAGE_KEY,token)"));
  assert.ok(ownerSource.includes("independently confirm the exact credit"));
  assert.ok(ownerSource.includes('"/api/admin/payments?status="'));
- assert.ok(!ownerSource.includes("mds_owner_admin_token"));
+ assert.ok(ownerSource.includes('sessionStorage.removeItem("mds_owner_admin_token")'));
 });
 
 test("owner payment transitions write events only after a conditional state change",()=>{
@@ -189,7 +189,7 @@ test("owner console is private, no-store and uses a per-response CSP nonce",asyn
  assert.ok(html.includes("Verify bank credit"));
  assert.ok(html.includes("sessionStorage"));
  assert.ok(html.includes("15-minute session"));
- assert.ok(!html.includes("mds_owner_admin_token"));
+ assert.ok(html.includes('sessionStorage.removeItem("mds_owner_admin_token")'));
  assert.ok(html.includes('id="loginStatus"'));
 });
 

@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - 'release/**'
+      - 'feature/model-3-local-business-offers'
   pull_request:
     branches:
       - 'release/**'
+      - 'feature/model-3-local-business-offers'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      PREVIEW_BASE_URL: https://release-127-acceptance-closu.marathi-design-studio-preview.pages.dev
+      PREVIEW_BASE_URL: ${{ github.ref == 'refs/heads/feature/model-3-local-business-offers' && 'https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev' || 'https://release-127-acceptance-closu.marathi-design-studio-preview.pages.dev' }}
       EVIDENCE_DIR: evidence/security-audit
     steps:
       - name: Checkout complete release history

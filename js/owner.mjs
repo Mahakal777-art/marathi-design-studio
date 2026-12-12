@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id);
+sessionStorage.removeItem("mds_owner_admin_token");
 const STORAGE_KEY="mds_owner_session_token";
 let token=sessionStorage.getItem(STORAGE_KEY)||"",activeStatus="pending",busy=false;
 function setStatus(id,message,kind=""){const el=$(id);el.textContent=message;el.className="status"+(kind?" "+kind:"");}

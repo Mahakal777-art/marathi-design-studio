@@ -272,6 +272,7 @@ function ownerConsolePage(){
  const nonce=randomHex(16);
  const script=`
  const $=id=>document.getElementById(id);
+ sessionStorage.removeItem("mds_owner_admin_token");
  const key="mds_owner_session_token";
  let token=sessionStorage.getItem(key)||"",filter="pending",busy=false;
  const status=(message,error,target="status")=>{const el=$(target);el.textContent=message;el.className=error?"error":"";};
