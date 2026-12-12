@@ -205,51 +205,7 @@ jobs:
 
       - name: Validate current static-pattern dispositions against source lines
         shell: bash
-        run: |
-          python - <<'PY'
-          import json, sys
-          from pathlib import Path
-          report_path = Path("evidence/security-audit/static-pattern-review.json")
-          report = json.loads(report_path.read_text(encoding="utf-8"))
-          handover = Path("docs/EXECUTION_HANDOVER.md").read_text(encoding="utf-8")
-          dispositions = {}
-          for line in handover.splitlines():
-              cells = [cell.strip() for cell in line.split("|")]
-              if len(cells) != 7 or not cells[1].startswith("`") or not cells[2].startswith("`"):
-                  continue
-              location = cells[1].strip("`")
-              if ":" not in location:
-                  continue
-              file, number = location.rsplit(":", 1)
-              pattern = cells[2].strip("`")
-              classification, reason, priority = cells[3], cells[4], cells[5]
-              if classification not in {"SAFE", "FIX", "ACCEPTED RISK"}:
-                  continue
-              key = (file, int(number), pattern)
-              if key in dispositions or not reason.strip():
-                  raise SystemExit(f"Duplicate or empty disposition: {key}")
-              dispositions[key] = {"classification": classification, "disposition": reason, "priority": priority}
-          findings = report.get("findings", [])
-          matched = set()
-          for finding in findings:
-              key = (finding["file"], int(finding["line"]), finding["pattern"])
-              disposition = dispositions.get(key)
-              if not disposition:
-                  raise SystemExit(f"Undispositioned static pattern: {key}")
-              source = Path(finding["file"]).read_text(encoding="utf-8").splitlines()
-              if finding["line"] > len(source) or finding["pattern"] not in source[finding["line"] - 1]:
-                  raise SystemExit(f"Source changed since disposition: {key}")
-              finding.update(disposition)
-              finding["manual_validation"] = "REVIEWED"
-              matched.add(key)
-          extras = sorted(set(dispositions) - matched)
-          if extras:
-              raise SystemExit(f"Stale dispositions not present in current scan: {extras}")
-          report["reviewed_count"] = len(matched)
-          report["undispositioned_count"] = len(findings) - len(matched)
-          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          print(f"Reviewed {len(matched)} current source matches; undispositioned={len(findings) - len(matched)}")
-          PY
+        run: python tools/validate-static-pattern-dispositions.py
 
       - name: Verify deployed preview and security headers
         shell: bash
