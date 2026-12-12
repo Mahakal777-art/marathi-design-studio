@@ -359,7 +359,7 @@ test("UPI order creation and UTR submission never activate an entitlement",async
 
 
 test("manual owner verification activates entitlement only after pending UTR and reversal revokes it",async()=>{
- const token="f".repeat(64),sqlBatches=[];
+ const token="f".repeat(64),session="e".repeat(64),sqlBatches=[];
  const order={id:"33333333333333333333333333333333",payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",utr:null,amount_paise:9900,validity_days:30};
  const env={ADMIN_VERIFICATION_TOKEN:token,DB:{
   prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>order,run:async()=>({meta:{changes:1}})};}};},
