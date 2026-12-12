@@ -17,6 +17,8 @@ import { CanvasRenderer } from "../js/core/canvas-renderer.mjs";
 import { migrateLegacyLocalStorage, LEGACY_MIGRATION_KEY } from "../js/core/legacy-migration.mjs";
 import { createImageLayer } from "../js/core/project-model.mjs";
 import { QUOTES, INV, BIZ, BD_IDS, INV_IDS, BIZ_IDS, TEXT_COLORS, FONT_OPTIONS, THEME_IDS, CAT_THEME, BD_SAMPLE } from "../js/data/legacy-data.mjs";
+import { onRequest as proxyApiRequest } from "../functions/api/[[path]].js";
+import { onRequest as proxyOfferRequest } from "../functions/o/[[path]].js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -376,4 +378,52 @@ test("the preserved legacy implementation matches the immutable uploaded baselin
   const expectedSha256 = "8f31206e40f09f9975a4b2759793114ca3b3c4a59593dc50654ea65b5528b374";
   const current = await readFile(join(root, "legacy/index.legacy.html"));
   assert.equal(createHash("sha256").update(current).digest("hex"), expectedSha256);
+});
+
+
+test("Pages API proxy forwards same-origin requests through the MDS_PLATFORM service binding", async () => {
+  const request = new Request("https://preview.example/api/health", { headers: { Origin: "https://preview.example" } });
+  let forwarded;
+  const response = await proxyApiRequest({
+    request,
+    env: { MDS_PLATFORM: { fetch: async (incoming) => { forwarded = incoming; return new Response('{"status":"ok"}', { status: 200 }); } } }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.url, request.url);
+  assert.equal(forwarded.headers.get("origin"), "https://preview.example");
+  assert.equal(await response.text(), '{"status":"ok"}');
+});
+
+test("Pages public-offer proxy preserves offer and poster paths", async () => {
+  const url = "https://preview.example/o/0123456789abcdef0123456789abcdef/poster.svg";
+  let forwarded;
+  const response = await proxyOfferRequest({
+    request: new Request(url),
+    env: { MDS_PLATFORM: { fetch: async (incoming) => { forwarded = incoming; return new Response("<svg/>", { status: 200 }); } } }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.url, url);
+  assert.equal(await response.text(), "<svg/>");
+});
+
+test("Pages proxy fails closed when its Worker service binding is absent", async () => {
+  for (const handler of [proxyApiRequest, proxyOfferRequest]) {
+    const response = await handler({ request: new Request("https://preview.example/api/health"), env: {} });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "Preview API service is not configured." });
+  }
+});
+
+test("Pages proxy returns a controlled 502 when the Worker service binding fails", async () => {
+  const response = await proxyApiRequest({
+    request: new Request("https://preview.example/api/health"),
+    env: { MDS_PLATFORM: { fetch: async () => { throw new Error("upstream failure"); } } }
+  });
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { error: "The platform service is temporarily unavailable." });
+});
+
+test("Pages Functions routing invokes dynamic handlers only for API and public offer paths", async () => {
+  const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
+  assert.deepEqual(routes, { version: 1, include: ["/api/*", "/o/*"], exclude: [] });
 });

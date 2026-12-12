@@ -52,6 +52,7 @@ let saveChain = Promise.resolve();
 let deferredInstallPrompt = null;
 let toastTimer = null;
 let booted = false;
+let bootStage = "module startup";
 let overflowIds = [];
 
 function toast(message, duration = 2400) {
@@ -809,13 +810,15 @@ function registerServiceWorker() {
 }
 
 async function boot() {
-  if (booted) return; booted = true;
+  if (booted) return; booted = true; bootStage = "DOM setup";
   $("#year").textContent = String(new Date().getFullYear());
   const host = location.hostname && !["localhost", "127.0.0.1"].includes(location.hostname) ? location.hostname : "marathi-studio.pages.dev";
   $("#siteHost").textContent = host;
   setupFestivalBanner(); setupInstallPrompt();
+  bootStage = "storage initialization";
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);
   if (storage.mode === "memory") setSaveStatus("या सत्रात बदल जतन होतील; ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत.", "warning");
+  bootStage = "loading saved projects";
   projects = await storage.listProjects();
   if (!projects.length) {
     const migrated = await migrateLegacyLocalStorage({ storage });
@@ -824,14 +827,24 @@ async function boot() {
   if (!projects.length) {
     const fresh = createStudioProject("quote"); projects.push(fresh); await storage.saveProject(fresh);
   }
+  bootStage = "restoring active project";
   const lastId = await storage.getMeta("last-active-project");
   const initial = projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
   await setActiveProject(initial);
+  bootStage = "binding studio controls";
   bindStudioForms(); bindStudioDiscovery(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindOfferControls(); bindKeyboard();
   renderProjectSelect();
   if (storage.warning) toast("या ब्राउझरमध्ये डिझाईन्स कायमस्वरूपी जतन करता येत नाहीत. कृपया दुसऱ्या ब्राउझरमध्ये प्रयत्न करा.", 5000);
+  bootStage = "saving restored project";
   if (activeProject.content?.template !== "starter") await saveActiveProject();
+  bootStage = "registering offline support";
   registerServiceWorker();
+  bootStage = "ready";
 }
 
-boot().catch((error) => { console.error("Marathi Design Studio initialization failed", error); setSaveStatus("अ‍ॅप सुरू झाले नाही", "error"); toast("अ‍ॅप सुरू करताना त्रुटी आली. पेज रीलोड करा.", 6000); });
+boot().catch((error) => {
+  const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  console.error(`Marathi Design Studio initialization failed at ${bootStage}: ${detail}`, error?.stack || "");
+  setSaveStatus("अ‍ॅप सुरू झाले नाही", "error");
+  toast("अ‍ॅप सुरू करताना त्रुटी आली. पेज रीलोड करा.", 6000);
+});
