@@ -174,7 +174,14 @@ async function checkStudioDiscovery() {
     throw new Error(`Expected 4 studio discovery cards, found ${cardCount}.`);
   }
 
-  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();") || !app.includes('$$(".tabs [data-tab]").forEach') || !app.includes('const cards = $$(".studio-discovery-card");') || !app.includes("$$("[data-goto]").forEach(")) {
+  const bindings = {
+    tabs: /\\$\\$\\(\\s*["']\\.tabs \\[data-tab\\]["']\\s*\\)\\.forEach/.test(app),
+    routes: /\\$\\$\\(\\s*["']\\[data-goto\\]["']\\s*\\)\\.forEach/.test(app),
+    cards: /const cards = \\$\\$\\(\\s*["']\\.studio-discovery-card["']\\s*\\);/.test(app)
+  };
+  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();") || !bindings.tabs || !bindings.routes || !bindings.cards || app.includes("$$(")) {
+    throw new Error("Studio navigation and discovery controls must bind all matching elements.");
+  }
     throw new Error("Studio discovery search and filters must be bound during application startup.");
   }
 
@@ -200,7 +207,11 @@ async function checkCustomerFacingCopy() {
     "बँक व्यवहार क्रमांक नोंदवा"
   ]) if (!customerSources.includes(marker)) throw new Error(`Customer-friendly Marathi copy is missing: ${marker}`);
   if (html.includes('id="appStatus"')) throw new Error("Internal editor status must not be rendered in the customer interface.");
-  if (!app.includes('$(".tabs [data-tab]").forEach') || !app.includes('$("[data-goto]").forEach') || !app.includes('const cards = $(".studio-discovery-card");')) throw new Error("Studio navigation and discovery controls must bind all matching elements.");
+  if (
+    !/\\$\\$\\(\\s*["']\\.tabs \\[data-tab\\]["']\\s*\\)\\.forEach/.test(app) ||
+    !/\\$\\$\\(\\s*["']\\[data-goto\\]["']\\s*\\)\\.forEach/.test(app) ||
+    !/const cards = \\$\\$\\(\\s*["']\\.studio-discovery-card["']\\s*\\);/.test(app)
+  ) throw new Error("Studio navigation and discovery controls must bind all matching elements.");
   if (app.includes('$$("')) throw new Error("Unexpected triple-dollar selector breaks application startup.");
   console.log("✓ Customer-facing Marathi copy and technical-content separation checks passed");
 }
