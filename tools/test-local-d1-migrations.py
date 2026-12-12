@@ -52,6 +52,7 @@ def main() -> None:
             "0001_model3.sql",
             "0002_payment_event_idempotency.sql",
             "0003_admin_sessions.sql",
+            "0004_idempotency_request_fingerprint.sql",
         ):
             expect(apply_output, migration, f"{migration} applied to fresh local D1")
 
@@ -71,6 +72,7 @@ def main() -> None:
             "1:model3-offers-payments-analytics",
             "2:payment-event-idempotency",
             "3:short-lived-admin-sessions",
+            "4:offer-create-request-fingerprint",
         ):
             expect(history, expected, "complete ordered migration history")
 
@@ -83,6 +85,15 @@ def main() -> None:
             "'payment_entitlements','audit_events','admin_sessions')"
         )
         expect(table_count, "13", "all 13 application tables present")
+
+        idempotency_columns = query(
+            "SELECT name FROM pragma_table_info('idempotency_keys') ORDER BY cid"
+        )
+        expect(
+            idempotency_columns,
+            "request_fingerprint_hash",
+            "migration 0004 idempotency request fingerprint column",
+        )
 
         admin_columns = query(
             "SELECT name FROM pragma_table_info('admin_sessions') ORDER BY cid"

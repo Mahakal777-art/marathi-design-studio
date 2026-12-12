@@ -117,6 +117,16 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
         run: python tools/live-worker-smoke.py
 
+      - name: Apply additive migrations to the preview D1
+        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+        working-directory: worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This worker configuration is pinned to mds-model3-preview; never target production.
+          npx --yes wrangler@4.135.0 d1 migrations apply mds-model3-preview --remote
+          echo "PASS: additive migrations applied to the preview D1 before Worker code deployment."
+
       - name: Deploy exact SHA to the configured Worker
         if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
         working-directory: worker
