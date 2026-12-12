@@ -111,7 +111,13 @@ def main():
         browser_errors = []
         page.on("pageerror", lambda error: browser_errors.append(f"pageerror: {error}"))
         page.on("console", lambda message: browser_errors.append(f"console: {message.text}") if message.type == "error" else None)
-        page.on("requestfailed", lambda request: browser_errors.append(f"requestfailed: {request.url} — {request.failure}"))
+        def record_request_failure(request):
+            failure = request.failure or ""
+            path = request.url.split("?", 1)[0]
+            if path.endswith("/assets/icons/icon.svg") and "ERR_ABORTED" in failure:
+                return  # Browser may cancel the decorative favicon request during navigation.
+            browser_errors.append(f"requestfailed: {request.url} — {failure}")
+        page.on("requestfailed", record_request_failure)
         try:
             page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
             page.locator("#preview").wait_for(state="visible", timeout=10000)
