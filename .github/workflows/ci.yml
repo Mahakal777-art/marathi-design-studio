@@ -129,6 +129,7 @@ jobs:
 
       - name: One-time live Model 3 CRUD and UPI pending smoke
         if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && contains(github.event.head_commit.message, 'one-time-live-crud-smoke')
+        timeout-minutes: 3
         env:
           LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
           LIVE_SKIP_PAYMENT: "1"
