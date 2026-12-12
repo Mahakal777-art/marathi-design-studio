@@ -10,7 +10,6 @@ on:
       - '.github/workflows/gate6-preview.yml'
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
@@ -34,11 +33,31 @@ jobs:
       - name: Verify preview D1 access and collision-free synthetic keys
         run: python tools/gate6-preview.py preflight
 
-  request_round_1:
-    name: GATE6 offer request round 1 participant ${{ matrix.participant }}
+  release_round_1:
+    name: GATE6 schedule round 1
     needs: preflight
     runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release_at: ${{ steps.release.outputs.release_at }}
+    steps:
+      - name: Publish shared release timestamp
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          release_at="$((now + 600))"
+          echo "release_at=$release_at" >> "$GITHUB_OUTPUT"
+          echo "Round 1 common release epoch: $release_at"
+
+  request_round_1:
+    name: GATE6 offer request round 1 participant ${{ matrix.participant }}
+    needs: [preflight, release_round_1]
+    runs-on: ubuntu-24.04
     timeout-minutes: 22
+    env:
+      GATE6_RELEASE_AT: ${{ needs.release_round_1.outputs.release_at }}
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -51,19 +70,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12.8'
-      - name: Publish round 1 readiness marker
-        run: |
-          mkdir -p artifacts/gate6-ready
-          printf '%s\n' 'ready' > artifacts/gate6-ready/round-1-participant-${{ matrix.participant }}.txt
-      - name: Upload round 1 readiness marker
-        uses: actions/upload-artifact@v4
-        with:
-          name: gate6-ready-round-1-participant-${{ matrix.participant }}
-          path: artifacts/gate6-ready/round-1-participant-${{ matrix.participant }}.txt
-          retention-days: 7
-      - name: Wait for the durable 20-runner rendezvous and send the idempotent offer request
-        env:
-          GATE6_ACTIONS_TOKEN: ${{ github.token }}
+      - name: Wait for the shared scheduled release and send the idempotent offer request
         run: python tools/gate6-preview.py request --round 1 --participant ${{ matrix.participant }}
       - name: Upload participant response evidence
         if: always()
@@ -74,11 +81,31 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  request_round_2:
-    name: GATE6 offer request round 2 participant ${{ matrix.participant }}
+  release_round_2:
+    name: GATE6 schedule round 2
     needs: request_round_1
     runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release_at: ${{ steps.release.outputs.release_at }}
+    steps:
+      - name: Publish shared release timestamp
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          release_at="$((now + 600))"
+          echo "release_at=$release_at" >> "$GITHUB_OUTPUT"
+          echo "Round 2 common release epoch: $release_at"
+
+  request_round_2:
+    name: GATE6 offer request round 2 participant ${{ matrix.participant }}
+    needs: [request_round_1, release_round_2]
+    runs-on: ubuntu-24.04
     timeout-minutes: 22
+    env:
+      GATE6_RELEASE_AT: ${{ needs.release_round_2.outputs.release_at }}
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -91,19 +118,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12.8'
-      - name: Publish round 2 readiness marker
-        run: |
-          mkdir -p artifacts/gate6-ready
-          printf '%s\n' 'ready' > artifacts/gate6-ready/round-2-participant-${{ matrix.participant }}.txt
-      - name: Upload round 2 readiness marker
-        uses: actions/upload-artifact@v4
-        with:
-          name: gate6-ready-round-2-participant-${{ matrix.participant }}
-          path: artifacts/gate6-ready/round-2-participant-${{ matrix.participant }}.txt
-          retention-days: 7
-      - name: Wait for the durable 20-runner rendezvous and send the idempotent offer request
-        env:
-          GATE6_ACTIONS_TOKEN: ${{ github.token }}
+      - name: Wait for the shared scheduled release and send the idempotent offer request
         run: python tools/gate6-preview.py request --round 2 --participant ${{ matrix.participant }}
       - name: Upload participant response evidence
         if: always()
@@ -114,11 +129,31 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  request_round_3:
-    name: GATE6 offer request round 3 participant ${{ matrix.participant }}
+  release_round_3:
+    name: GATE6 schedule round 3
     needs: request_round_2
     runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release_at: ${{ steps.release.outputs.release_at }}
+    steps:
+      - name: Publish shared release timestamp
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          release_at="$((now + 600))"
+          echo "release_at=$release_at" >> "$GITHUB_OUTPUT"
+          echo "Round 3 common release epoch: $release_at"
+
+  request_round_3:
+    name: GATE6 offer request round 3 participant ${{ matrix.participant }}
+    needs: [request_round_2, release_round_3]
+    runs-on: ubuntu-24.04
     timeout-minutes: 22
+    env:
+      GATE6_RELEASE_AT: ${{ needs.release_round_3.outputs.release_at }}
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -131,19 +166,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12.8'
-      - name: Publish round 3 readiness marker
-        run: |
-          mkdir -p artifacts/gate6-ready
-          printf '%s\n' 'ready' > artifacts/gate6-ready/round-3-participant-${{ matrix.participant }}.txt
-      - name: Upload round 3 readiness marker
-        uses: actions/upload-artifact@v4
-        with:
-          name: gate6-ready-round-3-participant-${{ matrix.participant }}
-          path: artifacts/gate6-ready/round-3-participant-${{ matrix.participant }}.txt
-          retention-days: 7
-      - name: Wait for the durable 20-runner rendezvous and send the idempotent offer request
-        env:
-          GATE6_ACTIONS_TOKEN: ${{ github.token }}
+      - name: Wait for the shared scheduled release and send the idempotent offer request
         run: python tools/gate6-preview.py request --round 3 --participant ${{ matrix.participant }}
       - name: Upload participant response evidence
         if: always()
