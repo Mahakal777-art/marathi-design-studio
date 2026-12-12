@@ -500,6 +500,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `sw.js:38` | `fetch(` | SAFE | Navigation fetch occurs only after GET and same-origin checks; `/api/` and `/o/` bypass all caching. | Low |
 | `sw.js:55` | `fetch(` | SAFE | Cache-miss fetch is restricted by the same GET/same-origin guards; only successful non-opaque response is cached. | Low |
 | `tools/model3-tests.mjs:94` | `fetch(` | SAFE | String assertion against Worker source; no network request. | Info |
+| `tools/model3-tests.mjs:101` | `fetch(` | SAFE | Static source assertion checks that the Worker calls the configured ASSETS binding; it does not execute a network request. | Info |
 | `tools/model3-tests.mjs:102` | `fetch(` | SAFE | Unit test invokes Worker with synthetic `Request` and mocked bindings. | Info |
 | `tools/model3-tests.mjs:110` | `fetch(` | SAFE | Unit test invokes Worker root route with synthetic request and mock ASSETS binding. | Info |
 | `tools/model3-tests.mjs:173` | `fetch(` | SAFE | Unit test asserts unauthenticated admin request is denied; synthetic request. | Info |
