@@ -22,7 +22,7 @@ export function createUpiPaymentUri(vpa,amount,reference,description){
  if(!/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$/.test(String(vpa||"")))throw new Error("Payment UPI VPA is not configured correctly.");
  if(!Number.isSafeInteger(amount)||amount<=0)throw new Error("Invalid INR amount.");
  if(!/^MDS-[A-F0-9]{24}$/.test(String(reference||"")))throw new Error("Invalid payment reference.");
- return "upi://pay?"+new URLSearchParams({pa:vpa,am:(amount/100).toFixed(2),cu:"INR",tr:reference,tn:String(description||"Marathi Design Studio").slice(0,80)}).toString();
+ return "upi://pay?"+new URLSearchParams({pa:vpa,am:(amount/100).toFixed(2),cu:"INR",tr:reference,tn:String(description||"Marathi Design Studio").slice(0,80)}).toString().replace(/\+/g,"%20");
 }
 export function validateUtr(v){const n=String(v||"").trim().toUpperCase().replace(/\s+/g,"");if(!/^[A-Z0-9]{6,40}$/.test(n))throw new Error("Enter a valid UTR/reference number (6–40 letters or digits).");return n;}
 function json(d,s=200,h={}){return new Response(JSON.stringify(d),{status:s,headers:{...HEADERS,...h}});}
