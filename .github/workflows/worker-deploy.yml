@@ -48,7 +48,7 @@ jobs:
       - name: Checkout the requested immutable commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.commit_sha }}
+          ref: ${{ inputs.commit_sha || github.sha }}
           fetch-depth: 0
 
       - name: Validate exact SHA and approved branch ancestry
