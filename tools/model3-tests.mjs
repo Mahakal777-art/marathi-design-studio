@@ -240,3 +240,10 @@ test("UTR submission remains pending and writes audit rows only for its winning 
  assert.ok(source.includes("Payment remains pending until the account owner verifies"));
  assert.ok(!source.includes("payment_entitlements"));
 });
+
+
+test("health endpoint reports the actual ASSETS, D1 and queue bindings",async()=>{
+ const response=await worker.fetch(new Request("https://studio.test/api/health"),{ASSETS:{fetch:async()=>new Response("ok")},DB:{},ANALYTICS_QUEUE:{send:async()=>{}}});
+ assert.equal(response.status,200);
+ const health=await response.json();assert.equal(health.assets,true);assert.equal(health.db,true);assert.equal(health.analytics,true);
+});
