@@ -479,6 +479,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 |---|---|---|---|---|
 | `functions/api/[[path]].js:11` | `fetch(` | SAFE | Calls only the configured Pages service binding with the original incoming request; missing binding and thrown errors fail closed with 503/502. | Low |
 | `functions/o/[[path]].js:11` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for public offer routes; no caller-controlled destination URL. | Low |
+| `functions/owner.js:8` | `fetch(` | SAFE | Calls only the configured MDS_PLATFORM Pages service binding with the original incoming request; no caller-controlled destination URL. | Low |
+| `functions/owner/[[path]].js:8` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for nested owner routes; no caller-controlled destination URL. | Low |
 | `js/app.mjs:675` | `fetch(` | SAFE | Fixed relative `/api/offers` POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
 | `js/app.mjs:682` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
 | `js/app.mjs:688` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to `disable|delete`; owner token required. | Medium |
