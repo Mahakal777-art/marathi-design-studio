@@ -23,8 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GATE6_EXPECTED_SHA: e2fe256630616e0e00c079f38db9859afd42fbaf
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -153,9 +152,6 @@ jobs:
       - request_round_3
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - name: Checkout
         if: always()
@@ -173,6 +169,14 @@ jobs:
           pattern: gate6-round-*
           path: artifacts/gate6
           merge-multiple: true
-      - name: Verify all rounds, payload mismatch and failed-request retry; always clean test data by exact ID
+      - name: Verify all rounds and HTTP idempotency edge cases
         if: always()
         run: python tools/gate6-preview.py finalize --artifact-dir artifacts/gate6
+      - name: Upload final GATE6 HTTP evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-http-finalization
+          path: artifacts/gate6/gate6-http-finalization.json
+          if-no-files-found: warn
+          retention-days: 7
