@@ -1,6 +1,6 @@
 const slug=location.pathname.split("/")[2];
 const track=(eventType)=>{if(!slug)return;void fetch("/api/offers/"+encodeURIComponent(slug)+"/events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event_type:eventType}),keepalive:true}).catch(()=>{});};
-track("page_view");
+track("page_view");if(new URLSearchParams(location.search).get("src")==="qr")track("qr_scan");
 document.addEventListener("click",async(event)=>{
  const copy=event.target.closest("[data-copy]"),share=event.target.closest("[data-share]"),whatsapp=event.target.closest('[data-event="whatsapp_click"]');
  if(whatsapp)track("whatsapp_click");
