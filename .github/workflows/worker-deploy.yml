@@ -1,6 +1,13 @@
 name: Marathi Design Studio Worker Deploy
 
 on:
+  push:
+    branches:
+      - feature/model-3-local-business-offers
+    paths:
+      - 'worker/**'
+      - 'tools/model3-tests.mjs'
+      - '.github/workflows/worker-deploy.yml'
   workflow_dispatch:
     inputs:
       commit_sha:
@@ -47,7 +54,7 @@ jobs:
       - name: Validate exact SHA and approved branch ancestry
         shell: bash
         env:
-          REQUESTED_SHA: ${{ inputs.commit_sha }}
+          REQUESTED_SHA: ${{ inputs.commit_sha || github.sha }}
         run: |
           set -euo pipefail
           [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -87,13 +94,13 @@ jobs:
           echo "Dry-run bundle exists for $BUILD_SHA; no Worker deployment was performed."
 
       - name: Require explicit live-deploy confirmation
-        if: ${{ !inputs.dry_run && inputs.confirm_deploy != 'YES' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy != 'YES' }}
         run: |
           echo "Refusing live deployment: confirm_deploy must be YES."
           exit 1
 
       - name: Deploy exact SHA to the configured Worker
-        if: ${{ !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
         working-directory: worker
         run: |
           npx --yes wrangler@4.135.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
