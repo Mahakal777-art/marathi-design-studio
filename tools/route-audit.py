@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Source-derived Worker and Pages preview route/asset conformance audit (stdlib only)."""
+from __future__ import annotations
+import argparse, json, re, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKER_SOURCE = (ROOT / "worker/src/index.mjs").read_text(encoding="utf-8")
+ASSET_RULES = (ROOT / ".assetsignore").read_text(encoding="utf-8").splitlines()
+METHOD_ROWS = re.findall(r'\["(/api/[^"]+)",\s*"([A-Z|]+)"\]', WORKER_SOURCE)
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+OPENER = build_opener(NoRedirect)
+
+def static_assets():
+    files = {"index.html", "owner.html", "manifest.webmanifest", "sw.js"}
+    dirs = set()
+    for line in ASSET_RULES:
+        line = line.strip()
+        if line.startswith("!") and line.endswith("/**"):
+            dirs.add(line[1:-3].rstrip("/"))
+    return sorted(files | {
+        str(p.relative_to(ROOT)).replace("\\", "/")
+        for dirname in dirs for p in (ROOT / dirname).rglob("*") if p.is_file()
+    })
+
+def route_rows():
+    rows = [
+        ("/", "GET", 200, "homepage"),
+        ("/owner", "GET", 200, "owner console"),
+        ("/owner/", "GET", 308, "canonical owner path"),
+        ("/owner", "POST", 405, "owner wrong method"),
+        ("/owner/unknown", "GET", 404, "unknown owner path"),
+        ("/api/health", "GET", 200, "health and deployed Worker SHA"),
+        ("/api/health/", "GET", 308, "canonical health path"),
+        ("/api/health", "POST", 405, "health wrong method"),
+        ("/api/templates", "GET", 200, "business templates"),
+        ("/api/templates", "POST", 405, "templates wrong method"),
+        ("/api/admin/payments", "GET", 403, "unauthenticated owner API"),
+        ("/api/unknown-route", "GET", 404, "unknown API path"),
+        ("/api/unknown-route", "POST", 404, "unknown API path wrong method"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "GET", 404, "deleted/missing offer"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/", "GET", 308, "offer trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "POST", 405, "public offer wrong method"),
+        ("/o/not-a-valid-slug", "GET", 404, "unknown offer path"),
+        ("/__route_audit_unknown__", "GET", 404, "unknown static path"),
+        ("/__route_audit_unknown__", "POST", "404|405", "unknown static path wrong method"),
+    ]
+    for route, methods in METHOD_ROWS:
+        bad_method = "POST" if methods == "GET" else "GET"
+        sample = route.replace("{slug}", "a" * 32)
+        sample = sample.replace("{payment_ref}", "MDS-" + "A" * 24)
+        sample = sample.replace("{action}", "verify").replace("{offer_action}", "disable")
+        rows.append((sample, bad_method, 405, "source-declared method mismatch"))
+    for asset in static_assets():
+        rows.append(("/" + asset, "GET", 200, "allow-listed static asset"))
+    return rows
+
+def fetch(base, path, method):
+    url = base.rstrip("/") + path
+    headers = {"User-Agent": "MDS-Route-Audit/1.0"}
+    body = None
+    if method not in ("GET", "HEAD"):
+        headers.update({"Content-Type": "application/json", "Origin": base})
+        body = b"{}"
+    request = Request(url, data=body, headers=headers, method=method)
+    try:
+        with OPENER.open(request, timeout=20) as response:
+            raw = response.read(2048)
+            return response.status, response.headers.get("Content-Type", ""), response.headers.get("Cache-Control", ""), raw
+    except HTTPError as error:
+        raw = error.read(2048)
+        return error.code, error.headers.get("Content-Type", ""), error.headers.get("Cache-Control", ""), raw
+    except (URLError, TimeoutError, OSError) as error:
+        return 0, "", "", str(error).encode()[:2048]
+
+def run(environment, base_url, expected_sha):
+    records, failures, health_sha = [], [], None
+    for path, method, expected, purpose in route_rows():
+        status, content_type, cache_control, body = fetch(base_url, path, method)
+        if path == "/api/health" and method == "GET" and status == 200:
+            try: health_sha = json.loads(body).get("commit_sha")
+            except Exception: health_sha = None
+        accepted = [int(x) for x in expected.split("|")] if isinstance(expected, str) else [expected]
+        result = "PASS" if status in accepted else "FAIL"
+        root_cause = "none; source-declared route/asset behavior matched" if result == "PASS" else (
+            "unresolved; actual status differs from source contract; response=" + body.decode("utf-8", "replace")[:180]
+        )
+        records.append({
+            "environment": environment, "url": base_url.rstrip("/") + path,
+            "method": method, "expected": expected, "actual": status,
+            "content_type": content_type, "cache_control": cache_control,
+            "result": result, "root_cause": root_cause, "purpose": purpose,
+        })
+        if result == "FAIL": failures.append(f"{environment} {method} {path}: expected {expected}, got {status}")
+    if health_sha is None:
+        failures.append(f"{environment}: /api/health did not return a parseable Worker SHA")
+    elif health_sha != expected_sha:
+        failures.append(f"{environment}: Worker/API SHA mismatch: expected {expected_sha}, got {health_sha}")
+    return {"base_url": base_url, "health_sha": health_sha, "records": records, "failures": failures}
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--worker-url", required=True)
+    parser.add_argument("--pages-url", required=True)
+    parser.add_argument("--expected-sha", required=True)
+    parser.add_argument("--output", default="artifacts/route-audit.json")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[0-9a-f]{40}", args.expected_sha):
+        raise SystemExit("expected-sha must be a 40-character lowercase Git SHA")
+    worker = run("worker", args.worker_url, args.expected_sha)
+    pages = run("pages-preview", args.pages_url, args.expected_sha)
+    failures = worker["failures"] + pages["failures"]
+    report = {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "source_commit": args.expected_sha,
+        "source_method_route_count": len(METHOD_ROWS),
+        "source_static_asset_count": len(static_assets()),
+        "worker": worker, "pages_preview": pages,
+        "failure_count": len(failures), "failures": failures,
+        "status": "PASS" if not failures else "FAIL",
+    }
+    output = Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    markdown = [
+        "# Worker and Pages Preview Route Audit", "",
+        "Source SHA: " + args.expected_sha, "",
+        "| Environment | URL | Method | Expected | Actual | Content-Type | Cache-Control | Result | Root cause |",
+        "|---|---|---|---:|---:|---|---|---|---|",
+    ]
+    for environment in ("worker", "pages_preview"):
+        for item in report[environment]["records"]:
+            values = [item[key] for key in ("environment","url","method","expected","actual","content_type","cache_control","result","root_cause")]
+            markdown.append("| " + " | ".join(str(value).replace("|","\\|").replace("\n"," ") for value in values) + " |")
+    output.with_suffix(".md").write_text("\n".join(markdown) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "status": report["status"], "failure_count": len(failures),
+        "worker_sha": worker["health_sha"], "pages_worker_sha": pages["health_sha"],
+        "assets": report["source_static_asset_count"], "method_routes": len(METHOD_ROWS),
+        "failures": failures,
+    }, ensure_ascii=False, indent=2))
+    return 1 if failures else 0
+
+if __name__ == "__main__":
+    sys.exit(main())

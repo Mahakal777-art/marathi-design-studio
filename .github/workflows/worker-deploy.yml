@@ -152,3 +152,43 @@ jobs:
           print("PASS: deployed Worker health reports exact SHA and all bindings are healthy")
           PY
           python tools/live-worker-smoke.py
+
+      - name: Wait for Pages preview to publish the same source bundle
+        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import time
+          import urllib.request
+          url = "https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/sw.js"
+          expected = b"v22-versioned-app-module"
+          for attempt in range(60):
+              try:
+                  with urllib.request.urlopen(url, timeout=15) as response:
+                      if response.status == 200 and expected in response.read():
+                          print("PASS: Pages preview serves the expected service-worker version.")
+                          break
+              except Exception as error:
+                  print(f"Pages preview not ready ({attempt + 1}/60): {error}")
+              time.sleep(5)
+          else:
+              raise SystemExit("Pages preview did not publish the current service-worker version.")
+          PY
+
+      - name: Audit Worker and Pages preview routes, assets and API SHA
+        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+          PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
+        run: |
+          python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$EXPECTED_SHA" --output artifacts/route-audit.json
+
+      - name: Upload route audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marathi-design-studio-route-audit-${{ github.sha }}
+          path: artifacts/route-audit.*
+          if-no-files-found: warn
+          retention-days: 30

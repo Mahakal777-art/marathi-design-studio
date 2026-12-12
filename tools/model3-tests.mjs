@@ -40,6 +40,7 @@ const editorSource=readFileSync(new URL("../js/app.mjs",import.meta.url),"utf8")
 const offerPageSource=readFileSync(new URL("../js/offer-page.mjs",import.meta.url),"utf8");
 const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
+const registerSource=readFileSync(new URL("../js/register-sw.js",import.meta.url),"utf8");
 const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
 const ownerSource=readFileSync(new URL("../js/owner.mjs",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
@@ -424,4 +425,52 @@ test("deleted offer public URL returns 404",async()=>{
  const DB={prepare(){return{bind(){return{first:async()=>null}}}}};
  const response=await worker.fetch(new Request("https://studio.test/o/cccccccccccccccccccccccccccccccc"),{DB});
  assert.equal(response.status,404);assert.match(await response.text(),/Offer not found/);
+});
+
+test("Worker enforces source-declared route methods and fails closed for unknown paths",async()=>{
+ const env={ASSETS:{fetch:async()=>new Response("missing",{status:404,headers:{"content-type":"text/plain","cache-control":"no-store"}})}};
+ const call=(path,method="GET",body=undefined)=>worker.fetch(new Request("https://studio.test"+path,{method,...(body===undefined?{}:{headers:{"Content-Type":"application/json",Origin:"https://studio.test"},body:JSON.stringify(body)})}),env);
+ const healthWrong=await call("/api/health","POST",{});
+ assert.equal(healthWrong.status,405);assert.equal(healthWrong.headers.get("allow"),"GET");
+ const offerWrong=await call("/api/offers/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","GET");
+ assert.equal(offerWrong.status,405);assert.equal(offerWrong.headers.get("allow"),"PUT");
+ const sessionWrong=await call("/api/admin/session","GET");
+ assert.equal(sessionWrong.status,405);assert.equal(sessionWrong.headers.get("allow"),"POST, DELETE");
+ const ownerWrong=await call("/owner","POST",{});
+ assert.equal(ownerWrong.status,405);assert.equal(ownerWrong.headers.get("allow"),"GET");
+ const publicWrong=await call("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","POST",{});
+ assert.equal(publicWrong.status,405);assert.equal(publicWrong.headers.get("allow"),"GET");
+ assert.equal((await call("/api/not-a-route")).status,404);
+ assert.equal((await call("/api/not-a-route","POST",{})).status,404);
+ assert.equal((await call("/o/not-a-valid-slug")).status,404);
+ assert.equal((await call("/__route_audit_unknown__")).status,404);
+ assert.equal((await call("/__route_audit_unknown__","POST",{})).status,405);
+ const trailing=await call("/api/health/");
+ assert.equal(trailing.status,308);assert.equal(trailing.headers.get("location"),"https://studio.test/api/health");
+ const ownerTrailing=await call("/owner/");
+ assert.equal(ownerTrailing.status,308);assert.equal(ownerTrailing.headers.get("location"),"https://studio.test/owner");
+});
+
+test("disabled offer route and poster/QR assets never expose disabled merchant content",async()=>{
+ const slug="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+ const row={id:"44444444444444444444444444444444",business_id:"55555555555555555555555555555555",slug,state:"disabled",headline:"Secret disabled offer",expires_at:Date.now()+86400000,business_name:"QA Merchant"};
+ const DB={prepare(){return{bind(){return{first:async()=>row,run:async()=>({meta:{changes:1}})}}}}};
+ for(const path of ["/o/"+slug,"/o/"+slug+"/poster.svg","/o/"+slug+"/qr.svg"]){
+  const response=await worker.fetch(new Request("https://studio.test"+path),{DB});
+  assert.equal(response.status,200);assert.equal(response.headers.get("x-robots-tag"),"noindex, nofollow");
+  const html=await response.text();assert.match(html,/ऑफर उपलब्ध नाही/);assert.ok(!html.includes("Secret disabled offer"));
+ }
+});
+
+test("API method inventory is declared once in Worker source",()=>{
+ assert.match(workerSource,/const API_ROUTE_METHODS=Object\\.freeze\\(\\[/);
+ assert.equal((workerSource.match(/\\["\\/api\\//g)||[]).length,12);
+});
+
+test("service worker update and offline fallback are route-safe",()=>{
+ assert.match(serviceWorker,/v22-versioned-app-module/);
+ assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
+ assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
+ assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
+ assert.match(registerSource,/mds-sw-reload-v22/);
 });

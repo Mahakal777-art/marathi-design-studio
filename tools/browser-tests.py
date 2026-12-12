@@ -944,6 +944,16 @@ def main():
                 offline_context.set_offline(True)
                 offline_page.reload(wait_until="domcontentloaded", timeout=15000)
                 offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
+                assert offline_page.evaluate("!!navigator.serviceWorker.controller"), "service worker must control the offline page"
+                unknown_offline = BASE_URL.rstrip("/") + "/__offline_unknown_route__"
+                try:
+                    offline_page.goto(unknown_offline, wait_until="domcontentloaded", timeout=10000)
+                except Exception as error:
+                    assert "ERR_" in str(error), f"unexpected offline navigation error: {error}"
+                else:
+                    assert offline_page.url.rstrip("/").endswith("__offline_unknown_route__"), offline_page.url
+                    expect(offline_page.locator("#preview")).to_have_count(0)
+                    raise AssertionError("unknown offline navigation incorrectly rendered the cached homepage")
             finally:
                 offline_context.close()
         check("A109 A110 service worker registers and cached application shell opens offline", pwa_offline_shell, page)

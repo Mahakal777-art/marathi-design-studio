@@ -28,7 +28,7 @@ export function createUpiPaymentUri(vpa,amount,reference,description){
 export function validateUtr(v){const n=String(v||"").trim().toUpperCase().replace(/\s+/g,"");if(!/^[A-Z0-9]{6,40}$/.test(n))throw new Error("Enter a valid UTR/reference number (6–40 letters or digits).");return n;}
 function json(d,s=200,h={}){return new Response(JSON.stringify(d),{status:s,headers:{...HEADERS,...h}});}
 function page(body,type="text/html; charset=utf-8",extra={}){return new Response(body,{status:200,headers:{...HEADERS,"content-type":type,"cache-control":"public, max-age=30, s-maxage=30",...extra}});}
-function fail(m,s=400){return json({error:m},s);}
+function fail(m,s=400,h={}){return json({error:m},s,h);}
 function sameOrigin(req,url){const origin=req.headers.get("Origin");if(origin&&origin!==url.origin)throw new Error("Cross-origin requests are not allowed.");if(req.method!=="GET"&&!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json"))throw new Error("Content-Type must be application/json.");}
 async function readBody(req,max=16384){const size=Number(req.headers.get("Content-Length")||0);if(size>max)throw new Error("Request body is too large.");const raw=await req.text();if(raw.length>max)throw new Error("Request body is too large.");try{return JSON.parse(raw);}catch{throw new Error("Request body must be valid JSON.");}}
 function bearer(req){const h=req.headers.get("Authorization")||"";return h.startsWith("Bearer ")?h.slice(7).trim():"";}
@@ -366,8 +366,32 @@ function ownerConsolePage(){
  const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. A 15-minute session is stored in this browser tab; the admin token is not stored.</p><label for="token">Admin verification token</label><input id="token" type="password" autocomplete="current-password" spellcheck="false"><button id="loginButton" type="button">Unlock owner console</button><p id="loginStatus" role="status" aria-live="polite"></p></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement. Owner sessions expire after 15 minutes.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
  return page(html,"text/html; charset=utf-8",{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-frame-options":"DENY","content-security-policy":"default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
 }
+const API_ROUTE_METHODS=Object.freeze([
+ ["/api/health","GET"],
+ ["/api/admin/session","POST|DELETE"],
+ ["/api/admin/payments","GET"],
+ ["/api/templates","GET"],
+ ["/api/offers","POST"],
+ ["/api/offers/{slug}/events","POST"],
+ ["/api/offers/{slug}","PUT"],
+ ["/api/offers/{slug}/{offer_action}","POST"],
+ ["/api/offers/{slug}/payments","POST"],
+ ["/api/payments/{payment_ref}/qr.svg","GET"],
+ ["/api/payments/{payment_ref}/utr","POST"],
+ ["/api/admin/payments/{payment_ref}/{action}","POST"]
+]);
+function apiRouteMethods(path){
+ for(const [route,methods] of API_ROUTE_METHODS){
+  const pattern=route.replaceAll("{slug}","[a-f0-9]{32}").replaceAll("{payment_ref}","MDS-[A-F0-9]{24}").replaceAll("{action}","(?:verify|reject|reverse)").replaceAll("{offer_action}","(?:disable|delete)");
+  if(new RegExp("^"+pattern+"$").test(path))return methods.split("|");
+ }
+ return null;
+}
 async function routeApi(req,env,url){
- const p=url.pathname;
+ const p=url.pathname,allowed=apiRouteMethods(p);
+ if(!allowed)return fail("API route not found.",404);
+ if(!allowed.includes(req.method))return fail("Method not allowed.",405,{allow:allowed.join(", ")});
+ if(req.method!=="GET")sameOrigin(req,url);
  if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
  if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
  if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
@@ -392,11 +416,16 @@ async function routeApi(req,env,url){
 }
 export default{
  async fetch(req,env){
-  const url=new URL(req.url);
+  const url=new URL(req.url),path=url.pathname;
   try{
-   if(url.pathname==="/owner"&&req.method==="GET")return ownerConsolePage();
-   if(url.pathname.startsWith("/api/")){if(req.method!=="GET")sameOrigin(req,url);return await routeApi(req,env,url);}
-   const m=url.pathname.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg|qr\.svg))?$/);
+   if(path.length>1&&path.endsWith("/")&&(path.startsWith("/api/")||path.startsWith("/o/")||path==="/owner/")){
+    const target=new URL(req.url);target.pathname=path.replace(/\/+$/, "");
+    return new Response(null,{status:308,headers:{location:target.toString(),"cache-control":"no-store"}});
+   }
+   if(path==="/owner")return req.method==="GET"?ownerConsolePage():fail("Method not allowed.",405,{allow:"GET"});
+   if(path.startsWith("/api/"))return await routeApi(req,env,url);
+   const m=path.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg|qr\.svg))?$/);
+   if(m&&req.method!=="GET")return fail("Method not allowed.",405,{allow:"GET"});
    if(m&&req.method==="GET"){
     const row=await getOffer(env,m[1]);
     if(!row)return fail("Offer not found.",404);
@@ -405,7 +434,8 @@ export default{
     if(m[2]==="qr.svg")return page(createOfferQrSvg(url.origin+"/o/"+row.slug+"?src=qr"),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer-qr.svg"'});
     return page(offerHtml(row,url),"text/html; charset=utf-8",{"cache-control":"no-store","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'","x-frame-options":"DENY"});
    }
-   if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/o/"))return fail("Method not allowed.",405);
+   if(path.startsWith("/o/")||path.startsWith("/owner/"))return fail("Route not found.",404);
+   if(req.method!=="GET"&&req.method!=="HEAD")return fail("Method not allowed.",405,{allow:"GET, HEAD"});
    if(env.ASSETS&&typeof env.ASSETS.fetch==="function")return await serveStaticAsset(req,env);
    return fail("Static assets binding is unavailable.",503);
   }catch(error){const status=/Owner token|Owner authorization/.test(error.message)?403:/Too many requests/.test(error.message)?429:/not found/i.test(error.message)?404:400;return fail(error.message||"Unexpected server error.",status);}

@@ -142,6 +142,35 @@ jobs:
           PLAYWRIGHT_OUTPUT_DIR: artifacts/live-worker
         run: python tools/browser-tests.py
 
+      - name: Wait for Pages preview to serve the new service worker
+        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import time
+          import urllib.request
+          url = "https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/sw.js"
+          expected = b"v22-versioned-app-module"
+          for attempt in range(60):
+              try:
+                  with urllib.request.urlopen(url, timeout=15) as response:
+                      if response.status == 200 and expected in response.read():
+                          print("Pages preview serves the expected service-worker version.")
+                          break
+              except Exception as error:
+                  print(f"Pages preview not ready ({attempt + 1}/60): {error}")
+              time.sleep(5)
+          else:
+              raise SystemExit("Pages preview did not publish the current service-worker version.")
+          PY
+
+      - name: Run browser acceptance against the current Pages preview
+        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        env:
+          BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
+          PLAYWRIGHT_OUTPUT_DIR: artifacts/pages-preview
+        run: python tools/browser-tests.py
+
       - name: Upload CI logs and any generated browser evidence
         if: always()
         uses: actions/upload-artifact@v4

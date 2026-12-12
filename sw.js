@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v21-versioned-app-module`;
+const CACHE_VERSION = `${CACHE_PREFIX}v22-versioned-app-module`;
 const CORE_ASSETS = [
   "/", "/index.html", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/js/register-sw.js", "/js/app.mjs", "/js/data/legacy-data.mjs",
@@ -30,20 +30,20 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache API responses or public offer pages: those are network-only.
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/o/")) return;
+  // Dynamic owner, API and public offer routes must never enter the app-shell cache.
+  if (url.pathname === "/owner" || url.pathname.startsWith("/owner/") || url.pathname.startsWith("/api/") || url.pathname.startsWith("/o/")) return;
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (response.ok) {
+        if (response.ok && (url.pathname === "/" || url.pathname === "/index.html") && !/\bno-store\b/i.test(response.headers.get("cache-control") || "")) {
           const cache = await caches.open(CACHE_VERSION);
           await cache.put("/index.html", response.clone());
         }
         return response;
       } catch {
         const cache = await caches.open(CACHE_VERSION);
-        return (await cache.match(request)) || (await cache.match("/index.html")) || Response.error();
+        return (await cache.match(request)) || ((url.pathname === "/" || url.pathname === "/index.html") ? (await cache.match("/index.html")) : Response.error());
       }
     })());
     return;
