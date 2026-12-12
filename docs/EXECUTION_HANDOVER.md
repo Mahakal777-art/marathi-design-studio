@@ -307,3 +307,142 @@ Artifact `marathi-design-studio-security-audit-48944940270` (ID `16604293113`, S
 ### Deployment boundary
 
 The feature-branch Cloudflare Pages preview is available at the URL above. **No production deployment was performed.** The deployed Worker remains unchanged; its read-only smoke checks passed. Production release requires explicit authorization.
+
+
+## RUN RULES
+
+These rules are mandatory for every later execution prompt and checkpoint.
+
+1. A status may be **PASS** only when backed by a command result, GitHub run ID, live URL, or database/API query result. Without evidence, record **BLOCKED**, **FAIL**, or **NOT TESTED**; never infer success.
+2. Every execution step records a **GATE-n: PASS** or **GATE-n: BLOCKED**, including the concrete reason and evidence.
+3. When a required earlier gate is not PASS, first attempt to close it. If it cannot be closed, skip dependent actions and do only safe, independent work.
+4. Never fabricate results; expose or rotate secrets; delete unidentified data; change Pages production; or merge to `main`.
+5. Do not stop to ask questions. Record required decisions for Hemant under **OWNER ACTIONS**.
+6. After any code change: test, commit, wait for CI. If already deployed, redeploy only by the same verified procedure and rerun affected tests.
+7. **Pending is not a result.** Recheck pending workflows, deployments, and queries before finishing.
+8. End every reply with this exact field sequence: **GATE status | evidence | files changed | HEAD SHA | OWNER ACTIONS | next step**.
+
+## Live verification checkpoint — 2026-12-12
+
+This checkpoint supersedes older live-state claims where values differ. Historical checkpoints remain in place as history; do not treat them as current state.
+
+### GATE-1 — repository branch, HEAD and working tree
+
+**GATE-1: BLOCKED** — remote state is now recorded, but the local working tree on Hemant's workstation could not be inspected from this session. No repository checkout or `.git` directory is mounted here, so no local `git status --short --branch` command was run. Cloudflare Pages reports `commit_dirty: false` for its own checkout of the current commit; that is not evidence about Hemant's local working tree.
+
+Evidence:
+- Live GitHub branch API: `GET https://api.github.com/repos/Mahakal777-art/marathi-design-studio/branches/feature%2Fmodel-3-local-business-offers`.
+- Current feature-branch HEAD: `44fa7b3859870f06ce9ccb5568c5df0254f5f312`.
+- HEAD parent: `12245491f4048e39872689d178a300b3ad5137ee`.
+- HEAD message: `test(browser): ignore cancelled web-font downloads on navigation`; commit timestamp `2026-12-12T11:18:44Z`.
+- GitHub compare API: current HEAD `44fa7b3` is 3 commits ahead of recorded `835cb228ce3a2b108c1c7f798b73db82994a9b50` (the latter is behind); it is 54 commits ahead of `4be850ad02f70acaff6200a52d72d69391e3632f` (the latter is behind). Neither older SHA is the current HEAD.
+- Branch API reports `protected: false`, protection disabled, and no required status-check contexts. This is a merge-control gap; no branch-protection setting was changed.
+
+### GATE-2 — GitHub Actions CI
+
+**GATE-2: PASS** — the current HEAD has a completed successful CI run.
+
+Evidence:
+- CI workflow run #183, ID `48967891363`: [GitHub Actions run](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48967891363).
+- Run artifact metadata pins branch `feature/model-3-local-business-offers` and head SHA `44fa7b3859870f06ce9ccb5568c5df0254f5f312`.
+- Job `Unit and browser smoke tests (not A001-A127 certification)`: completed / success.
+- Browser smoke: **51 PASS / 0 FAIL / 0 BLOCKED**.
+- Deployed Worker Playwright smoke: **50 PASS / 0 FAIL / 0 BLOCKED**.
+- Dependency audit step completed successfully; job log reports zero npm vulnerabilities.
+- One-time live Model 3 CRUD and UPI-pending smoke: **SKIPPED**. This run does not prove live payment, live CRUD, or owner verification.
+- CI artifact ID: `16613992482`.
+
+This CI result is not A001–A127 certification and does not supersede the recorded 79 PASS / 48 BLOCKED criterion register.
+
+### GATE-3 — Security workflow
+
+**GATE-3: BLOCKED** — automated scanner checks passed, but current-run static-pattern manual review remains unresolved.
+
+Evidence:
+- Security Audit run #59, ID `48967891376`: [GitHub Actions run](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48967891376).
+- Artifact ID `16613882640`; SHA-256 `40f259de3d7866469f3deb59a8d64a452297e3252bfe8d0e7ec416cc0a130109`.
+- Artifact execution record pins the current branch and HEAD `44fa7b3859870f06ce9ccb5568c5df0254f5f312`.
+- Scanner status file records exit code 0 for npm ci, npm audit, Gitleaks current files, Gitleaks full history, Semgrep, OSV-Scanner, and Pages preview verification.
+- npm audit: 0 vulnerabilities. Gitleaks current-files and full-history JSON reports: 0 findings. Semgrep: 106 rules across 97 files, 0 findings, 0 errors. OSV-Scanner: 0 results. Preview verification: 25/25 paths HTTP 200 with CSP, HSTS, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy headers.
+- Current `static-pattern-review.json`: **58 matches** — 49 network-request patterns and 9 HTML-string-insertion patterns. All 58 have `manual_validation: PENDING`.
+- The artifact's `pattern-review-dispositions.json` points to old audit run `48824595838` and contains zero dispositions. It does not disposition the current run's 58 matches. Do not label the manual review complete.
+- Feature branch remains unprotected with no required checks (see GATE-1).
+
+### GATE-4 — Worker deployment, version and traffic
+
+**GATE-4: PASS** — live API metadata and the deployed health endpoint agree that the Worker is active and its critical bindings respond.
+
+Evidence:
+- Worker: `marathi-design-studio-platform`.
+- Latest deployment ID: `32827113-e1bf-4d96-a8e9-a811c9db3e34`; source `wrangler`; created `2026-12-12T06:44:10.942683Z`.
+- Active version: **32**, ID `87eb8629-2908-4130-82ba-ab64a605a0b6`; deployment routes **100% traffic** to this version.
+- Live health URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/api/health — HTTP 200, JSON `{"status":"ok","service":"marathi-design-studio-platform","assets":true,"db":true,"analytics":true}`.
+- Live Worker settings/version metadata lists bindings `ASSETS`, D1 binding `DB`, queue binding `ANALYTICS_QUEUE`, and secret binding names `ADMIN_VERIFICATION_TOKEN`, `PAYMENT_UPI_VPA`, `RATE_LIMIT_SALT`. Secret values were not read.
+- Version metadata has script ETag `c2529ec76156355fb4d5504eaa421eb598bb8bcc9d76cc46a5cb9267561e8085` and `source: wrangler`; deployment annotations do **not** contain a Git commit SHA. Do not claim that Worker version 32 is cryptographically tied to HEAD `44fa7b3`.
+- The older top-level note that version 30 was active is stale. The later version-32 checkpoint and this live API result agree.
+
+### GATE-5 — Cloudflare Pages deployments
+
+**GATE-5: PASS** — the current feature preview and protected production deployment were inspected read-only.
+
+Evidence:
+- Pages project: `marathi-design-studio-preview`; GitHub source `Mahakal777-art/marathi-design-studio`; production branch `main`; preview deployments enabled for all branches.
+- Latest preview deployment ID: `fcb1c624-64b7-4236-8ecc-36318cfdd3fb`; URL: https://fcb1c624.marathi-design-studio-preview.pages.dev.
+- Preview trigger: GitHub push to `feature/model-3-local-business-offers`; commit `44fa7b3859870f06ce9ccb5568c5df0254f5f312`; `commit_dirty: false`; deploy stage `success`. Preview alias: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev.
+- Preview service binding `MDS_PLATFORM` targets Worker `marathi-design-studio-platform`.
+- Current canonical production deployment remains ID `d79f0649-4f9d-472b-981c-7bad8827cc56`; URL https://d79f0649.marathi-design-studio-preview.pages.dev; branch `main`; commit `2f9425db45fa136d07fd5a4a194dc5541e1f97f8`; deploy stage `success`.
+- No Pages production deployment or configuration was changed.
+- The older preview IDs `619aed92-45f0-49ea-a8d0-dc3e44bd6d11` and `9d9d0b64...` are historical, not the latest preview deployment.
+
+### GATE-6 — D1 database and migrations
+
+**GATE-6: PASS** — direct read-only SQL confirms migrations 1, 2 and 3 are applied.
+
+Evidence:
+- Database: `mds-model3-preview`; ID `ad838324-4b62-46b8-af81-d500471cd72a`; Worker `DB` binding points to this exact ID.
+- Read-only SQL: `SELECT version, name, applied_at FROM schema_migrations ORDER BY version`.
+- Rows returned:
+  - `1 | model3-offers-payments-analytics | 2026-12-11 17:13:47`
+  - `2 | payment-event-idempotency | 2026-12-12 03:45:01`
+  - `3 | short-lived-admin-sessions | 2026-12-12 10:38:57`
+- Read-only SQL against `sqlite_master` reports **14 tables total**, comprising **13 application tables plus Cloudflare's internal `_cf_KV` table**. A separate count query returned `total_tables=14`, `app_tables=13`.
+- Current branch source `worker/migrations/0003_admin_sessions.sql` matches migration 3 and creates `admin_sessions` plus its expiry index.
+- **API metadata mismatch:** D1 database-list metadata reported `num_tables: 0`, while direct `sqlite_master` queries show 14 tables. Use the direct SQL result as the verified schema evidence; retain the discrepancy for follow-up.
+- No DDL, migration, data write, or cleanup was performed during this checkpoint.
+
+### GATE-7 — available credentials and tool permissions
+
+**GATE-7: BLOCKED for untested write scopes** — distinguish confirmed permission from tool availability.
+
+- **GitHub write:** YES. Repository metadata reports `permissions.admin: true` and `permissions.push: true`. GitHub file update capability is available. No merge to `main` is authorized.
+- **GitHub Actions:** READ access verified. Workflow runs, jobs, logs, and artifact metadata were retrieved for CI and Security Audit. Workflow dispatch/re-run permission was not tested.
+- **Cloudflare API:** account read access verified for Worker, Pages, and D1 metadata/queries. **Cloudflare Worker/Pages deployment write permission was not tested**; no deployment was attempted.
+- **D1:** read-only SQL query access verified. DDL/write/migration-apply permission was not tested; no database writes were attempted.
+- No credential values or secret values were requested, read, rotated, printed, or stored.
+
+### Differences from earlier handover statements
+
+1. Current remote branch HEAD is `44fa7b3`, not `835cb228` (3 commits behind) and not `4be850ad` (54 commits behind). Those SHAs are historical checkpoints, not current HEAD.
+2. Current CI is run #183 / `48967891363`; current Security Audit is run #59 / `48967891376`. Older run #129 / security run #5 statements remain historical.
+3. Current Worker is version 32 with 100% traffic; earlier version-30 state is stale. Version 32 has no commit-SHA annotation.
+4. Current Pages preview is `fcb1c624...` at commit `44fa7b3`; the current production deployment remains on `main` at `2f9425d`. Earlier preview deployment IDs are no longer current.
+5. D1 migration 3 is applied. The older statement that migration 3 was pending is superseded. Direct SQL reports 13 application tables, not 12; Cloudflare's D1 inventory field `num_tables: 0` conflicts with direct SQL's 14 total.
+6. Current Security Audit has 58 unresolved static-pattern entries; prior-run dispositions cannot clear them.
+7. Local workstation working-tree status remains unknown. `commit_dirty: false` applies only to the Cloudflare Pages checkout, not Hemant's local clone.
+8. Feature-branch protection and required checks remain disabled.
+
+### OWNER ACTIONS
+
+- Decide whether to enable branch protection and required status checks on `feature/model-3-local-business-offers`; current API says protection is disabled and no required contexts exist. Do not change this without an explicit owner decision.
+- Existing business-policy decisions recorded earlier in this handover remain owner-controlled: refunds, retention period, legal/support contact, and pricing/tax treatment. Their current approval status was not rechecked in this technical snapshot.
+- No approval is requested for this read-only verification or the documentation-only handover update.
+
+### Next steps
+
+1. Obtain a local checkout status from Hemant's actual working clone; run `git status --short --branch` and reconcile any uncommitted state before further branch edits.
+2. Review and disposition all 58 static-pattern candidates against the exact current artifact; create current-run dispositions tied to Security Audit run `48967891376`. Never reuse the historical disposition file as current evidence.
+3. Confirm the desired branch protection policy and required check names before changing protection settings.
+4. Add explicit commit-SHA provenance to the Worker deployment procedure before any future Worker deployment; do not infer the current version's source SHA.
+5. Keep Pages production and `main` unchanged. Continue only after earlier required gates are PASS.
+
+**Checkpoint disposition:** Remote GitHub, Actions, Worker, Pages and D1 state is recorded with live evidence and all known handover mismatches are listed. GATE-1 remains **BLOCKED** only because the local workstation working tree is not accessible in this session. Overall release remains **NO-GO / NOT CERTIFIED**.
