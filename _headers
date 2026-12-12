@@ -11,3 +11,6 @@
 
 /*.css
   Cache-Control: public, max-age=3600
+
+/js/register-sw.js
+  Cache-Control: no-cache, must-revalidate
