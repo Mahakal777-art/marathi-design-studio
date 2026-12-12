@@ -678,14 +678,15 @@ def main():
             fresh_page = fresh_context.new_page()
             try:
                 fresh_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
-                fresh_page.wait_for_function("!!document.querySelector('#projectSelect option') && !!document.querySelector('#projectSelect').value", timeout=15000)
+                expect(fresh_page.locator("#projectSelect option").first).to_be_attached(timeout=15000)
+                expect(fresh_page.locator("#projectSelect")).not_to_have_value("", timeout=15000)
                 fresh_page.locator('.tabs [data-tab="quote"]').click()
                 expect(fresh_page.locator('.tabs [data-tab="quote"]')).to_have_class(__import__("re").compile(r"\bactive\b"), timeout=15000)
                 previous_project_id = fresh_page.locator("#projectSelect").input_value()
                 before_count = fresh_page.locator("#projectSelect option").count()
                 fresh_page.locator("#btnNewProject").click()
                 expect(fresh_page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=15000)
-                fresh_page.wait_for_function("(previous) => !!document.querySelector('#projectSelect')?.value && document.querySelector('#projectSelect').value !== previous", arg=previous_project_id, timeout=15000)
+                expect(fresh_page.locator("#projectSelect")).not_to_have_value(previous_project_id, timeout=15000)
                 project_id = fresh_page.locator("#projectSelect").input_value()
                 project_info = fresh_page.evaluate("""async (id) => await new Promise((resolve) => {
                   const request = indexedDB.open("marathi-design-studio");
