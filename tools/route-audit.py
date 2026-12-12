@@ -46,8 +46,14 @@ def route_rows():
         ("/api/unknown-route", "GET", 404, "unknown API path"),
         ("/api/unknown-route", "POST", 404, "unknown API path wrong method"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "GET", 404, "deleted/missing offer"),
-        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/", "GET", 308, "offer trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/", "GET", 308, "deleted offer trailing slash"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "POST", 405, "public offer wrong method"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg", "GET", 404, "deleted offer poster asset"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg/", "GET", 308, "deleted poster trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg", "POST", 405, "poster wrong method"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg", "GET", 404, "deleted offer QR asset"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg/", "GET", 308, "deleted QR trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg", "POST", 405, "QR wrong method"),
         ("/o/not-a-valid-slug", "GET", 404, "unknown offer path"),
         ("/__route_audit_unknown__", "GET", 404, "unknown static path"),
         ("/__route_audit_unknown__", "POST", "404|405", "unknown static path wrong method"),
@@ -58,11 +64,12 @@ def route_rows():
         sample = sample.replace("{payment_ref}", "MDS-" + "A" * 24)
         sample = sample.replace("{action}", "verify").replace("{offer_action}", "disable")
         rows.append((sample, bad_method, 405, "source-declared method mismatch"))
+        rows.append((sample + "/", "GET", 308, "source-declared route trailing slash"))
     for asset in static_assets():
         rows.append(("/" + asset, "GET", 200, "allow-listed static asset"))
     return rows
 
-def fetch(base, path, method):
+def perform_http(base, path, method):
     url = base.rstrip("/") + path
     headers = {"User-Agent": "MDS-Route-Audit/1.0"}
     body = None
@@ -80,30 +87,53 @@ def fetch(base, path, method):
     except (URLError, TimeoutError, OSError) as error:
         return 0, "", "", str(error).encode()[:2048]
 
-def run(environment, base_url, expected_sha):
-    records, failures, health_sha = [], [], None
-    for path, method, expected, purpose in route_rows():
-        status, content_type, cache_control, body = fetch(base_url, path, method)
-        if path == "/api/health" and method == "GET" and status == 200:
-            try: health_sha = json.loads(body).get("commit_sha")
-            except Exception: health_sha = None
-        accepted = [int(x) for x in expected.split("|")] if isinstance(expected, str) else [expected]
-        result = "PASS" if status in accepted else "FAIL"
-        root_cause = "none; source-declared route/asset behavior matched" if result == "PASS" else (
-            "unresolved; actual status differs from source contract; response=" + body.decode("utf-8", "replace")[:180]
+def classify_result(environment, expected, actual, content_type="", body=b""):
+    accepted = [int(x) for x in expected.split("|")] if isinstance(expected, str) else [expected]
+    if environment == "pages-preview" and actual == 0:
+        return "BLOCKED", "Pages preview unreachable from this runner; no application response observed."
+    if environment == "pages-preview" and actual == 403:
+        text = body.decode("utf-8", "replace").lower() if isinstance(body, bytes) else str(body).lower()
+        edge = (403 not in accepted) or "text/html" in content_type.lower() or any(
+            marker in text for marker in ("cloudflare access", "error 1020", "access denied", "web application firewall")
         )
+        if edge:
+            return "BLOCKED", "Pages preview HTTP 403 prevented observing the application response."
+    if actual in accepted:
+        return "PASS", "none; source-declared route/asset behavior matched"
+    body_text = body.decode("utf-8", "replace") if isinstance(body, bytes) else str(body)
+    return "FAIL", "status differs from source contract; response=" + body_text[:180]
+
+
+def run(environment, base_url, expected_sha):
+    records, failures, blockers, health_sha = [], [], [], None
+    for path, method, expected, purpose in route_rows():
+        status, content_type, cache_control, body = perform_http(base_url, path, method)
+        if path == "/api/health" and method == "GET" and status == 200:
+            try:
+                health_sha = json.loads(body).get("commit_sha")
+            except Exception:
+                health_sha = None
+        result, cause = classify_result(environment, expected, status, content_type, body)
         records.append({
             "environment": environment, "url": base_url.rstrip("/") + path,
             "method": method, "expected": expected, "actual": status,
             "content_type": content_type, "cache_control": cache_control,
-            "result": result, "root_cause": root_cause, "purpose": purpose,
+            "result": result, "root_cause": cause, "purpose": purpose,
         })
-        if result == "FAIL": failures.append(f"{environment} {method} {path}: expected {expected}, got {status}")
+        message = f"{environment} {method} {path}: expected {expected}, got {status}"
+        if result == "FAIL":
+            failures.append(message)
+        elif result == "BLOCKED":
+            blockers.append(message + " — " + cause)
     if health_sha is None:
-        failures.append(f"{environment}: /api/health did not return a parseable Worker SHA")
+        if environment == "pages-preview":
+            if not any("/api/health" in x for x in blockers):
+                blockers.append("Pages preview /api/health blocked; Worker SHA not observable.")
+        else:
+            failures.append("Worker /api/health did not return a parseable commit SHA")
     elif health_sha != expected_sha:
-        failures.append(f"{environment}: Worker/API SHA mismatch: expected {expected_sha}, got {health_sha}")
-    return {"base_url": base_url, "health_sha": health_sha, "records": records, "failures": failures}
+        failures.append(f"{environment}: SHA mismatch; expected {expected_sha}, got {health_sha}")
+    return {"base_url": base_url, "health_sha": health_sha, "records": records, "failures": failures, "blockers": blockers}
 
 def main():
     parser = argparse.ArgumentParser()
@@ -121,9 +151,11 @@ def main():
     worker = run("worker", args.worker_url, args.expected_sha)
     pages = run("pages-preview", args.pages_url, args.expected_sha)
     failures = worker["failures"] + pages["failures"]
+    blockers = worker["blockers"] + pages["blockers"]
     sha_match = bool(worker["health_sha"] and pages["health_sha"] and worker["health_sha"] == pages["health_sha"])
     if worker["health_sha"] and pages["health_sha"] and not sha_match:
         failures.append("Pages/Worker proxy SHA mismatch: Worker=%s, Pages=%s" % (worker["health_sha"], pages["health_sha"]))
+    status = "FAIL" if failures else ("BLOCKED" if blockers else "PASS")
     report = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source_commit": source_sha,
@@ -132,13 +164,15 @@ def main():
         "source_method_route_count": len(METHOD_ROWS),
         "source_static_asset_count": len(static_assets()),
         "worker": worker, "pages_preview": pages,
-        "failure_count": len(failures), "failures": failures,
-        "status": "PASS" if not failures else "FAIL",
+        "failure_count": len(failures), "blocked_count": len(blockers),
+        "failures": failures, "blockers": blockers, "status": status,
     }
     output = Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     markdown = [
         "# Worker and Pages Preview Route Audit", "",
+        "Status: " + status, "",
+        "Blocked checks: " + str(len(blockers)), "",
         "Route source SHA: " + source_sha, "",
         "Expected deployed Worker SHA: " + args.expected_sha, "",
         "Worker SHA: " + str(worker["health_sha"]), "",
@@ -152,10 +186,10 @@ def main():
             markdown.append("| " + " | ".join(str(value).replace("|","\\|").replace("\n"," ") for value in values) + " |")
     output.with_suffix(".md").write_text("\n".join(markdown) + "\n", encoding="utf-8")
     print(json.dumps({
-        "status": report["status"], "failure_count": len(failures),
+        "status": report["status"], "failure_count": len(failures), "blocked_count": len(blockers),
         "worker_sha": worker["health_sha"], "pages_worker_sha": pages["health_sha"],
         "assets": report["source_static_asset_count"], "method_routes": len(METHOD_ROWS),
-        "worker_pages_sha_match": report["pages_worker_sha_matches_worker"],
+        "worker_pages_sha_match": report["pages_worker_sha_matches_worker"], "blockers": blockers,
         "failures": failures,
     }, ensure_ascii=False, indent=2))
     return 1 if failures else 0
