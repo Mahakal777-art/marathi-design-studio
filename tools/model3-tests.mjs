@@ -86,14 +86,14 @@ test("payment schema enforces globally unique normalized UTR values",()=>{
 
 
 test("Worker maps the canonical site root to the uploaded index asset through ASSETS",()=>{
- assert.match(workerSource,/if\(url\.pathname===\"\/\"\)\{\s*const assetUrl=new URL\(req\.url\);assetUrl\.pathname=\"\/index\.html\";\s*return env\.ASSETS\.fetch\(new Request\(assetUrl,req\)\);/);
- assert.match(workerSource,/return env\.ASSETS\.fetch\(req\);/);
+ assert.ok(workerSource.includes('if(assetUrl.pathname==="/")assetUrl.pathname="/index.html";'));
+ assert.ok(workerSource.includes("if(env.ASSETS)return await serveStaticAsset(req,env);"));
 });
 
 
 test("static asset dispatch maps root to index and assigns strict MIME types",async()=>{
  let requestedPath="";
- const env={ASSETS:{fetch:async request=>{requestedPath=new URL(request.url).pathname;return new Response("asset-body",{status:200});}}};
+ const env={ASSETS:{fetch:async request=>{requestedPath=new URL(request.url).pathname;return new Response(new Uint8Array([97,115,115,101,116]),{status:200});}}};
  const moduleResponse=await worker.fetch(new Request("https://studio.test/js/app.mjs"),env);
  assert.equal(requestedPath,"/js/app.mjs");
  assert.equal(moduleResponse.headers.get("content-type"),"text/javascript; charset=utf-8");
@@ -116,7 +116,7 @@ test("offer and payment QR generator emits a standards-compliant SVG matrix",()=
 
 test("offer and UPI checkout expose QR links and record QR-origin visits",()=>{
  assert.ok(workerSource.includes("poster\\.svg|qr\\.svg"));
- assert.ok(workerSource.includes('createOfferQrSvg(url.origin+"/o/"+m[1]+"?src=qr")'));
+ assert.ok(workerSource.includes('if(m[2]==="qr.svg")return page(createOfferQrSvg(url.origin+"/o/"+row.slug+"?src=qr")'));
  assert.ok(workerSource.includes("paymentQr(env,m[1])"));
  assert.match(htmlSource,/id="paymentQrImage"/);
  assert.match(editorSource,/paymentQrImage/);
