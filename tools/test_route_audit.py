@@ -54,6 +54,25 @@ class RouteAuditTests(unittest.TestCase):
         self.assertFalse(MODULE.canonical_alias_redirect_ok(base, "/owner.html", 307, "/"))
         self.assertFalse(MODULE.canonical_alias_redirect_ok(base, "/index.html", 301, "/"))
 
+    def test_404_html_alias_uses_clean_404_path(self):
+        self.assertTrue(MODULE.canonical_alias_redirect_ok(
+            "https://studio.example.pages.dev", "/404.html", 308, "/404"
+        ))
+        self.assertFalse(MODULE.canonical_alias_redirect_ok(
+            "https://studio.example.pages.dev", "/404.html", 308, "/"
+        ))
+
+    def test_trailing_slash_redirects_are_exact_and_same_origin(self):
+        base = "https://studio.example.pages.dev"
+        self.assertTrue(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 307, "/owner"))
+        self.assertTrue(MODULE.canonical_trailing_slash_redirect_ok(base, "/api/health/", 308, "/api/health"))
+        slug = "a" * 32
+        self.assertTrue(MODULE.canonical_trailing_slash_redirect_ok(base, "/o/" + slug + "/", 307, "/o/" + slug))
+        self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 307, "https://evil.example/owner"))
+        self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 307, "/"))
+        self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 301, "/owner"))
+        self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 308, "/owner?x=1"))
+
     def test_404_document_is_allowlisted_as_a_static_asset(self):
         self.assertIn("404.html", MODULE.static_assets())
         self.assertIn(("/__route_audit_unknown__", "GET", 404, "unknown static path"), MODULE.route_rows())

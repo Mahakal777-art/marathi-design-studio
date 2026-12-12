@@ -1116,3 +1116,10 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - The Pages browser gate now runs after the route matrix and may use the actual `/sw.js` record from that matrix; a transient earlier 403 no longer wins over a later observed HTTP 200. If the post-matrix `/sw.js` is not PASS/200, the browser run stays BLOCKED/skipped.
 - Updated Worker Deploy path filters to dry-run when `.assetsignore` or `404.html` changes.
 - Next: validate route auditor tests and require CI/Security green on the resulting exact SHA. No tag, Worker version change or D1 migration is made by this commit.
+
+## Canonical redirect route-audit refinement — 2026-12-13 Asia/Kolkata
+
+- Direct Pages checks showed /index.html → 308 /, /owner.html → 308 /owner, /404.html → 308 /404, and /owner/ → 307 /owner; each is same-origin and canonical.
+- The route matrix now validates exact redirect targets for aliases and trailing-slash paths, rejects foreign hosts/query/fragment/wrong targets, and accepts 307 or 308 where Cloudflare clean URLs normalize the path.
+- The three HTML aliases are excluded from raw static HTTP-200 checks and instead checked through explicit canonical-route rows.
+- Next: rerun CI, Security and Worker dry-run on this SHA. No tag, live Worker deployment or remote D1 migration is performed by this source-only change.

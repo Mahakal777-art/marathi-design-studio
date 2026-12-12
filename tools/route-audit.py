@@ -36,12 +36,13 @@ def route_rows():
         ("/", "GET", 200, "homepage"),
         ("/index.html", "GET", "200|307|308", "canonical homepage document alias"),
         ("/owner.html", "GET", "200|307|308", "canonical owner document alias"),
+        ("/404.html", "GET", "200|307|308", "canonical not-found document alias"),
         ("/owner", "GET", 200, "owner console"),
-        ("/owner/", "GET", 308, "canonical owner path"),
+        ("/owner/", "GET", "307|308", "canonical owner path"),
         ("/owner", "POST", 405, "owner wrong method"),
         ("/owner/unknown", "GET", 404, "unknown owner path"),
         ("/api/health", "GET", 200, "health and deployed Worker SHA"),
-        ("/api/health/", "GET", 308, "canonical health path"),
+        ("/api/health/", "GET", "307|308", "canonical health path"),
         ("/api/health", "POST", 405, "health wrong method"),
         ("/api/templates", "GET", 200, "business templates"),
         ("/api/templates", "POST", 405, "templates wrong method"),
@@ -49,13 +50,13 @@ def route_rows():
         ("/api/unknown-route", "GET", 404, "unknown API path"),
         ("/api/unknown-route", "POST", 404, "unknown API path wrong method"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "GET", 404, "deleted/missing offer"),
-        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/", "GET", 308, "deleted offer trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/", "GET", "307|308", "deleted offer trailing slash"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "POST", 405, "public offer wrong method"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg", "GET", 404, "deleted offer poster asset"),
-        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg/", "GET", 308, "deleted poster trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg/", "GET", "307|308", "deleted poster trailing slash"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/poster.svg", "POST", 405, "poster wrong method"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg", "GET", 404, "deleted offer QR asset"),
-        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg/", "GET", 308, "deleted QR trailing slash"),
+        ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg/", "GET", "307|308", "deleted QR trailing slash"),
         ("/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/qr.svg", "POST", 405, "QR wrong method"),
         ("/o/not-a-valid-slug", "GET", 404, "unknown offer path"),
         ("/__route_audit_unknown__", "GET", 404, "unknown static path"),
@@ -67,8 +68,10 @@ def route_rows():
         sample = sample.replace("{payment_ref}", "MDS-" + "A" * 24)
         sample = sample.replace("{action}", "verify").replace("{offer_action}", "disable")
         rows.append((sample, bad_method, 405, "source-declared method mismatch"))
-        rows.append((sample + "/", "GET", 308, "source-declared route trailing slash"))
+        rows.append((sample + "/", "GET", "307|308", "source-declared route trailing slash"))
     for asset in static_assets():
+        if asset in {"index.html", "owner.html", "404.html"}:
+            continue
         rows.append(("/" + asset, "GET", 200, "allow-listed static asset"))
     return rows
 
@@ -91,17 +94,31 @@ def perform_http(base, path, method):
         return 0, "", "", "", str(error).encode()[:2048]
 
 def canonical_alias_redirect_ok(base_url, path, status, location):
+    aliases = {"/index.html": "/", "/owner.html": "/owner", "/404.html": "/404"}
     if status == 200:
         return True
-    if status not in (307, 308) or path not in ("/index.html", "/owner.html") or not location:
+    if status not in (307, 308) or path not in aliases or not location:
         return False
-    expected_path = "/" if path == "/index.html" else "/owner"
     base = urlsplit(base_url)
     target = urlsplit(urljoin(base_url.rstrip("/") + "/", location))
     return (
         target.scheme == base.scheme
         and target.netloc == base.netloc
-        and target.path == expected_path
+        and target.path == aliases[path]
+        and not target.query
+        and not target.fragment
+    )
+
+
+def canonical_trailing_slash_redirect_ok(base_url, path, status, location):
+    if status not in (307, 308) or not path.endswith("/") or path == "/" or not location:
+        return False
+    base = urlsplit(base_url)
+    target = urlsplit(urljoin(base_url.rstrip("/") + "/", location))
+    return (
+        target.scheme == base.scheme
+        and target.netloc == base.netloc
+        and target.path == path.rstrip("/")
         and not target.query
         and not target.fragment
     )
@@ -134,11 +151,16 @@ def run(environment, base_url, expected_sha):
             except Exception:
                 health_sha = None
         result, cause = classify_result(environment, expected, status, content_type, body)
-        if path in ("/index.html", "/owner.html") and method == "GET" and status != 200:
+        if path in ("/index.html", "/owner.html", "/404.html") and method == "GET" and status != 200:
             if canonical_alias_redirect_ok(base_url, path, status, location):
                 result, cause = "PASS", "none; same-origin clean URL redirect matched"
             else:
                 result, cause = "FAIL", f"unexpected HTML alias redirect target/status: {status} {location!r}"
+        elif path.endswith("/") and method == "GET" and status in (307, 308):
+            if canonical_trailing_slash_redirect_ok(base_url, path, status, location):
+                result, cause = "PASS", "none; same-origin trailing-slash canonical redirect matched"
+            else:
+                result, cause = "FAIL", f"unexpected trailing-slash redirect target/status: {status} {location!r}"
         records.append({
             "environment": environment, "url": base_url.rstrip("/") + path,
             "method": method, "expected": expected, "actual": status,
