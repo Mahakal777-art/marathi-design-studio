@@ -878,3 +878,55 @@ Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wran
 ### Current GATE-6 status
 
 **GATE-6: BLOCKED / IN PROGRESS.** No round has yet demonstrated 20 concurrent identical requests. Two earlier partial 19-request rounds were cleaned by exact ID and are not accepted as proof. The owner-session CI harness has not yet passed; its first failure is traced to Wrangler's older local workerd compatibility-date ceiling, and a newer local-only Wrangler runtime is now pinned for the next run. No GATE-6 PASS claim is made at this checkpoint.
+
+## GATE-6 durable progress checkpoint — 2026-12-12 18:53:10Z
+
+This section supersedes the earlier statement above that no 20-concurrent round has yet succeeded. The coordinator-based workflow now produces strict live concurrency evidence for round 1. GATE-6 remains **IN PROGRESS**, not yet PASS, because rounds 2/3, final edge cases and exact cleanup are still pending.
+
+### Round 1 — run 49011285965 — PASS
+
+- Workflow run: `49011285965`; tested branch commit: `a418d0198e89ad75390b60d2419eb35be85fffca`.
+- Coordinator output fixed the shared release instant to `2026-12-12T18:51:45Z`. All 20 matrix participants waited for that same epoch. Their recorded POST start timestamps span from `18:51:45.000087Z` to `18:51:45.000221Z`, a 134-microsecond window.
+- All 20 GitHub-hosted participants produced response artifacts and completed successfully: 20/20 barrier flags true, one common idempotency key, one byte-identical request payload hash and 20 identical response bodies with the same public offer slug `dde71ac0424979776116c6b2dab94d57`.
+- HTTP responses: exactly one HTTP 201 creator and 19 HTTP 200 cached replays. No participant error or rate-limit response.
+- Cloudflare Observability query on the deployed version recorded 20 POST `/api/offers` events, participants 1–20, 20 distinct egress IPs, 19 HTTP 200 and one HTTP 201. Reconstructed request intervals using each event's `wallTimeMs` yielded **peak in-flight = 20**; first Worker interval began at `18:51:45.047Z`, last ended at `18:51:46.794Z`.
+- Read-only preview D1 verification:
+  - key: `ba430e739926d576f7adc68f5e3916e8`
+  - business ID: `ce802ff9ff4ab5da0bd3ffcc1e7d8d9c`; name `MDS-GATE6-49011285965-R1`; phone `+919013098920`
+  - offer ID/resource ID: `ea2ab4c730f85b385ca8729ff6832aca`; slug matches all 20 responses; state `published`
+  - exactly one generated poster SVG asset: `5e212d9b39d58ba6e36bda6993fe35db`
+  - exactly one `offer.published` audit row: `4acca68c257a4acf1fb4d8bc9f2929e0`
+  - cached `response_json` matches the common HTTP response.
+- Every D1 verification query was read-only with `rows_written=0`. One business, one offer, one asset, one publish audit and one idempotency reservation are present for the still-pending R1 test cleanup.
+
+### Owner-session automated cases — PASS (local-only)
+
+Run `49011285965`, job `150751624440`, completed successfully using Wrangler `4.173.1`, Node.js `22.19.0`, a fresh temporary local D1 persistence directory and an ephemeral synthetic `ADMIN_VERIFICATION_TOKEN`:
+- no session unauthorized -> 403
+- invalid owner verification credential -> 403
+- malformed/invalid session -> 403
+- valid login -> 201; active session protected request -> 200
+- tampered session -> 403
+- expired session -> 403 after local D1 expiry simulation
+- fresh login after expiry -> 201
+- logout -> 200 logged_out; protected request after logout -> 403
+- Test log explicitly states that the live owner secret was not read or changed.
+
+Live owner login/expiry/logout remains owner-operated only; see the manual checklist in the preceding GATE-6 section. The real owner credential is not requested, rotated, or exposed.
+
+### Round 2 and round 3 status
+
+- Round 2 coordinator job `150755424316` completed and set the common release instant to `2026-12-12T19:02:57Z`. Twenty round-2 matrix jobs have been allocated; their burst and D1 results are pending.
+- Round 3 coordinator runs after round 2 completes and will supply a separate shared release time.
+- The same per-round criteria apply: 20 participant artifacts, same key and payload, identical responses, one 201 plus 19 cached 200 responses, telemetry peak in-flight 20, exactly one business/offer/asset/audit/idempotency row.
+
+### Prior test residue and cleanup
+
+- A broad preview D1 scan found four leftover synthetic test businesses/offers from old run `49007309293`. Their four exact run-derived idempotency keys, business IDs/names/phones, offer IDs/slugs, asset IDs and audit IDs were matched before mutation.
+- The four exact test-owned records were deleted, one row per ID-guarded statement. Each deletion returned one changed row. A read-only post-cleanup scan found zero remaining `MDS-GATE6-*` businesses, offers, and the known run-scoped idempotency keys.
+- Earlier partial attempts `49006836105` and `49008890365` were also cleaned by exact run key/resource/business IDs; no unrelated records were deleted.
+- New R1 data from `49011285965` remains temporarily in preview D1 pending R2/R3 and edge-case validation; it must be removed by exact IDs at the final cleanup stage.
+
+### Current gate status
+
+**GATE-6: IN PROGRESS — round 1 PASS, local sessions PASS, rounds 2/3 pending.** Do not mark GATE-6 PASS until R2/R3 are proven and the different-payload replay, failed-request retry, exact-ID cleanup and post-cleanup checks all succeed.
