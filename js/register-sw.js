@@ -6,7 +6,7 @@ bootStatus?.classList.add("sw-bootstrap-loaded");
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     try {
-      const key = "mds-sw-reload-v17";
+      const key = "mds-sw-reload-v21";
       if (sessionStorage.getItem(key) === "1") return;
       sessionStorage.setItem(key, "1");
     } catch {
