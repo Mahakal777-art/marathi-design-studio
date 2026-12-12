@@ -505,6 +505,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:101` | `fetch(` | SAFE | Static source assertion checks that the Worker calls the configured ASSETS binding; it does not execute a network request. | Info |
 | `tools/model3-tests.mjs:102` | `fetch(` | SAFE | Unit test invokes Worker with synthetic `Request` and mocked bindings. | Info |
 | `tools/model3-tests.mjs:110` | `fetch(` | SAFE | Unit test invokes Worker root route with synthetic request and mock ASSETS binding. | Info |
+| `tools/model3-tests.mjs:118` | `fetch(` | SAFE | Unit test invokes the Worker homepage route with a synthetic request and mocked ASSETS binding; no external request is issued. | Info |
 | `tools/model3-tests.mjs:173` | `fetch(` | SAFE | Unit test asserts unauthenticated admin request is denied; synthetic request. | Info |
 | `tools/model3-tests.mjs:174` | `fetch(` | SAFE | Unit test asserts authenticated admin request using synthetic session fixture. | Info |
 | `tools/model3-tests.mjs:176` | `fetch(` | SAFE | Unit test checks invalid admin filter returns 400; synthetic request. | Info |

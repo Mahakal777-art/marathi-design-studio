@@ -938,8 +938,16 @@ def main():
             try:
                 offline_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
-                offline_page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration('/'))?.active", timeout=15000)
-                offline_page.wait_for_function("!!navigator.serviceWorker.controller", timeout=15000)
+                sw_state = {"active": False, "controlled": False}
+                for _ in range(75):
+                    sw_state = offline_page.locator("body").evaluate("""async (body) => {
+                      const registration = await navigator.serviceWorker.getRegistration("/");
+                      return { active: !!registration?.active, controlled: !!navigator.serviceWorker.controller };
+                    }""")
+                    if sw_state["active"] and sw_state["controlled"]:
+                        break
+                    offline_page.wait_for_timeout(200)
+                assert sw_state["active"] and sw_state["controlled"], sw_state
                 offline_page.wait_for_load_state("load", timeout=15000)
                 registration = offline_page.evaluate("""async () => {
                   const reg = await navigator.serviceWorker.ready;
