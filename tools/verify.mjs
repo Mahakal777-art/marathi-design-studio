@@ -200,7 +200,8 @@ async function checkCustomerFacingCopy() {
     "बँक व्यवहार क्रमांक नोंदवा"
   ]) if (!customerSources.includes(marker)) throw new Error(`Customer-friendly Marathi copy is missing: ${marker}`);
   if (html.includes('id="appStatus"')) throw new Error("Internal editor status must not be rendered in the customer interface.");
-  if (!app.includes('$$(".tabs [data-tab]").forEach') || !app.includes('$$("[data-goto]").forEach') || !app.includes('const cards = $$(".studio-discovery-card");')) throw new Error("Studio navigation and discovery controls must bind all matching elements.");
+  if (!app.includes('$(".tabs [data-tab]").forEach') || !app.includes('$("[data-goto]").forEach') || !app.includes('const cards = $(".studio-discovery-card");')) throw new Error("Studio navigation and discovery controls must bind all matching elements.");
+  if (app.includes('$$("')) throw new Error("Unexpected triple-dollar selector breaks application startup.");
   console.log("✓ Customer-facing Marathi copy and technical-content separation checks passed");
 }
 

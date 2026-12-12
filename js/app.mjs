@@ -208,7 +208,7 @@ function renderProjectSelect() {
 }
 function renderStudioTabs() {
   const tab = TAB_BY_STUDIO[currentStudio()];
-  $$$(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
+  $(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${tab}`));
   $("#step1")?.classList.add("active");
   $("#step2")?.classList.toggle("active", false); $("#step3")?.classList.toggle("active", false);
