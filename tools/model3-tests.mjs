@@ -26,6 +26,8 @@ test("UPI intent encodes test VPA, INR amount and unique reference without payee
  const params=new URL(uri.replace("upi://pay","https://upi.invalid")).searchParams;
  assert.equal(params.get("pa"),"merchant@example");assert.equal(params.get("am"),"99.00");
  assert.equal(params.get("cu"),"INR");assert.equal(params.get("tr"),"MDS-0123456789ABCDEF01234567");
+ assert.ok(!uri.includes("+"),"UPI intent must encode spaces as %20, not plus");
+ assert.match(uri,/tn=Pro%20monthly/);
  assert.equal(params.get("pn"),null);
 });
 test("UTR validation normalizes and rejects invalid references",()=>{
