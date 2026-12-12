@@ -1123,3 +1123,8 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - The route matrix now validates exact redirect targets for aliases and trailing-slash paths, rejects foreign hosts/query/fragment/wrong targets, and accepts 307 or 308 where Cloudflare clean URLs normalize the path.
 - The three HTML aliases are excluded from raw static HTTP-200 checks and instead checked through explicit canonical-route rows.
 - Next: rerun CI, Security and Worker dry-run on this SHA. No tag, live Worker deployment or remote D1 migration is performed by this source-only change.
+
+## Route-audit test expectation correction — 2026-12-13 Asia/Kolkata
+
+- The first CI run for the canonical-redirect refinement exposed two old test assertions that still expected literal 308 for deleted-offer and API route trailing-slash rows. Updated those tests to assert the source contract's accepted 307|308 status set; exact redirect destinations remain covered by the new same-origin helper tests.
+- Next: rerun CI/Security on the new exact SHA. No live Worker changes or D1 migrations are performed by these test-only edits.

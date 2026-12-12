@@ -21,7 +21,7 @@ class RouteAuditTests(unittest.TestCase):
         slug = "a" * 32
         for suffix in ("", "/poster.svg", "/qr.svg"):
             self.assertIn(("/o/" + slug + suffix, "GET", 404), observed)
-            self.assertIn(("/o/" + slug + suffix + "/", "GET", 308), observed)
+            self.assertIn(("/o/" + slug + suffix + "/", "GET", "307|308"), observed)
             self.assertIn(("/o/" + slug + suffix, "POST", 405), observed)
 
     def test_all_api_routes_have_trailing_slash_checks(self):
@@ -29,7 +29,7 @@ class RouteAuditTests(unittest.TestCase):
         for path, methods in MODULE.METHOD_ROWS:
             sample = path.replace("{slug}", "a" * 32).replace("{payment_ref}", "MDS-" + "A" * 24)
             sample = sample.replace("{action}", "verify").replace("{offer_action}", "disable")
-            self.assertIn((sample + "/", "GET", 308), observed)
+            self.assertIn((sample + "/", "GET", "307|308"), observed)
 
     def test_pages_edge_403_is_blocked_and_worker_mismatch_is_fail(self):
         result, _ = MODULE.classify_result("pages-preview", 200, 403, "text/html", b"Access denied")
