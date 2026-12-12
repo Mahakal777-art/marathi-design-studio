@@ -930,3 +930,76 @@ Live owner login/expiry/logout remains owner-operated only; see the manual check
 ### Current gate status
 
 **GATE-6: IN PROGRESS — round 1 PASS, local sessions PASS, rounds 2/3 pending.** Do not mark GATE-6 PASS until R2/R3 are proven and the different-payload replay, failed-request retry, exact-ID cleanup and post-cleanup checks all succeed.
+
+## Final closure — GATE-6 PASS and Step 7 Free-plan gate — 2026-12-13
+
+This section supersedes the older GATE-6 progress checkpoint above.
+
+### GATE-2 prerequisite
+
+- **GATE-2: PASS** on exact HEAD `b6045e55c2cdf98318bdac59fb306cec3e6d8f18`, as recorded in the earlier “GATE-2 closure” section.
+- GATE-3, GATE-4 and GATE-5 remain PASS as recorded above. The Step 7 assessment did not modify the deployed Worker.
+
+### GATE-6 — PASS
+
+- Completed GitHub Actions run: `49011285965`, workflow `GATE6 Preview Idempotency and Session Verification`, conclusion `success`, tested Worker code SHA `a418d0198e89ad75390b60d2419eb35be85fffca`.
+- The run used the existing preview Worker version 33 and preview D1 only. No deployment or migration was made.
+- All 60 participant response artifacts (20 per round) were downloaded and independently inspected. Every round had participants 1–20, all barrier flags true, no runner errors, one common key, one identical payload hash, 20 identical final response bodies, one HTTP 201 creator and 19 HTTP 200 replays.
+- Cloudflare Observability independently reconstructed each round's Worker execution intervals and measured a peak of **20 simultaneous in-flight requests**:
+  - R1 common start: `2026-12-12T18:51:45Z`; participant request-start window `18:51:45.000087Z`–`18:51:45.000221Z`; 20 events, 20 distinct participants/IPs, statuses 1×201 + 19×200, peak 20.
+  - R2 common start: `2026-12-12T19:02:57Z`; participant request-start window `19:02:57.000083Z`–`19:02:57.000221Z`; 20 events, 20 participants, statuses 1×201 + 19×200, peak 20.
+  - R3 common start: `2026-12-12T19:14:08Z`; participant request-start window `19:14:08.000091Z`–`19:14:08.000174Z`; 20 events, 20 distinct participants/IPs, statuses 1×201 + 19×200, peak 20.
+- Per-round D1 pre-cleanup evidence:
+  - **R1:** key `ba430e739926d576f7adc68f5e3916e8`; business `ce802ff9ff4ab5da0bd3ffcc1e7d8d9c`; offer/resource `ea2ab4c730f85b385ca8729ff6832aca`; slug `dde71ac0424979776116c6b2dab94d57`; asset `5e212d9b39d58ba6e36bda6993fe35db`; publish audit `4acca68c257a4acf1fb4d8bc9f2929e0`.
+  - **R2:** key `ec81281101a18f461684be0908bf78d9`; business `3b27d029dc76bf52460f4cd24fad8b5d`; offer/resource `d2075c72df9eae67725c7224ad2f2f8f`; slug `6a98cbd85afcff7c18a48012f148a0f3`; asset `5aa3e8923179878009b1664343f91ae4`; publish audit `e5c17aa55c6fd22aa812f5e5fa033848`.
+  - **R3:** key `ff480419d051583ef409fba329ecfa6a`; business `b60c8f90a5dd55c33092cc8a39dd2a33`; offer/resource `86e79a8e9cceb165ff94e4d1424a3aea`; slug `5914979e8e6af2a5dc820c55157b543b`; asset `3db9bc80aa9fb560ea07a270846f6aae`; publish audit `0c906e64edfb2394334d546bc9bdee4a`.
+  - **Failed-request retry:** key `96183b275d6323cb0a83a69e96617e74`; business `216b642c4bab37181851e66c3e1288e8`; offer/resource `3cc32efac4a66416dad539f1f888b03f`; slug `3eeedd0cdcf4b1cb259720f8dc9bd035`; asset `1be803e858402dee964ad758aad84298`; publish audit `3e45b8117eb96df33cc9e985029f474a`.
+- The D1 cached `response_json` matched the respective common response. Each round had exactly one synthetic business, one published offer, one generated poster SVG asset, one `offer.create` idempotency row and one `offer.published` audit row.
+- Edge cases from finalization artifact ID `16634865111`:
+  - Invalid offer payload returned HTTP 400. Corrected payload with the same retry key returned HTTP 201 and created one offer.
+  - Same R3 key with a changed headline returned **HTTP 200** and replayed the original cached response (`response_matches_original=true`). This is **not correct behaviour**. No additional business or offer was created.
+- **P1 defect recorded for Step 8:** idempotency key is not bound to the canonical request payload. The deployed handler returns the old cached response for a changed payload; expected HTTP 409 or 422 with no mutations. See `docs/P1_IDEMPOTENCY_PAYLOAD_MISMATCH.md`. No Worker code or deployment was altered during GATE-6. The current Gate is PASS with this P1 fix explicitly carried forward to Step 8.
+- Automated owner-session cases passed in **LOCAL Worker + isolated local D1 only**, with an ephemeral synthetic admin credential: unauthorised, invalid owner credential, malformed session, valid login/active session, tampered token, expired session and logged-out session. Live owner secret was never accessed or rotated. Live owner login/expiry/logout remains the owner-operated checklist above.
+
+### GATE-6 exact cleanup — PASS
+
+- R2, R3 and RETRY test-owned poster asset, offer, business and idempotency rows were deleted individually with predicates containing their exact IDs and parent IDs/names/phones/slug/key. Each delete reported exactly one changed row.
+- R1's business, offer, asset and idempotency row had already been removed during earlier work. Its original audit row had also been removed before the explicit “keep audit rows” instruction; I restored it by its original ID and original actor/action/entity/details/timestamp.
+- Preserved audit IDs (all four): `4acca68c257a4acf1fb4d8bc9f2929e0`, `e5c17aa55c6fd22aa812f5e5fa033848`, `0c906e64edfb2394334d546bc9bdee4a`, `3e45b8117eb96df33cc9e985029f474a`.
+- Final read-only D1 verification returned zero rows for all four test idempotency keys, all four synthetic business names, all four offer IDs, all four poster asset IDs, related offer_events and daily_offer_metrics. It returned exactly the four preserved audit rows. Verification queries had `rows_written=0`.
+- No unrelated business, offer, payment, schema, migration or queue record was changed.
+
+**GATE-6: PASS — all three 20-in-flight rounds, response equality, per-round D1 cardinality, failed-request retry, P1 mismatch classification, exact cleanup and audit preservation are evidenced.**
+
+### Step 7 — payment lifecycle E2E — BLOCKED before provisioning
+
+- GATE-2 prerequisite is PASS.
+- Read-only Cloudflare account inventory showed one existing Worker (`marathi-design-studio-platform`), two D1 databases (`mds-model3-preview`, `shivganga-tenders`) and the existing queues (`mds-analytics`, `mds-analytics-dlq`). No `-e2e` Worker/D1/queue existed.
+- The existing Worker reports `usage_model=standard`. Cloudflare's current official pricing documentation (last updated Dec 8, 2026) states that the Standard usage model is available to Workers Paid plans; Workers Paid has a $5/month minimum, while Free uses the 100,000 requests/day and 10ms CPU model. Cloudflare Billing Read endpoints returned 403 because the connected API token lacks `billing:read`. See https://developers.cloudflare.com/workers/platform/pricing/ and https://developers.cloudflare.com/d1/platform/pricing/ and https://developers.cloudflare.com/queues/platform/pricing/.
+- Because the owner authorised **Free plan only**, I did **not** create an E2E Worker, D1 database, queue, secret or billing subscription. I did not point anything at `mds-model3-preview` or the existing analytics queues. No payment records or QR intents were created on the preview environment.
+- This prevents an accidental paid resource/subscription and is not a claim that Step 7 was tested.
+
+### Step 7 outstanding evidence — not run
+
+No lifecycle step below was run in a separate Cloudflare E2E environment:
+- pending payment + UPI intent
+- payment QR generation
+- invalid, valid and duplicate UTR
+- owner authentication against an E2E throwaway admin token
+- verify action and active entitlement
+- separate rejection flow
+- reversal and entitlement revocation
+- repeated and concurrent owner actions
+- payment event and audit trail query checks
+- queue consumer processing, DLQ routing/state
+- repeatable automation with failure-safe cleanup and zero-residual verification
+
+**GATE-7: BLOCKED — environment not provisioned due to the Free-plan-only cost constraint.** This is deliberately not represented as a payment lifecycle pass. Any later Step 7 evidence must be produced in a separate `-e2e` Worker, D1 and queue set on a confirmed Free-plan account, with fake UPI only; it must not use the existing preview D1 or queues.
+
+### OWNER ACTIONS
+
+- Provide a confirmed Cloudflare Workers Free account for E2E, or change/downgrade this account to Workers Free and reconnect the Cloudflare connection with Billing Read so the Free plan can be verified before creating any `-e2e` resources. No subscription/plan change has been made by this work.
+- Step 8 must fix P1 idempotency payload binding before production release. Keep the existing GATE-6 regression test, but it must expect 409/422 for changed payloads, not HTTP 200 cached replay.
+- Live owner-session login/expiry/logout remains a manual owner-only verification; do not share the real owner token.
+
+**Release boundary:** GATE-5 preview Worker remains version 33 at 100% traffic. No new Worker deployment, production resource, Pages change, tag, main-branch change or paid Cloudflare resource was created for this work.
