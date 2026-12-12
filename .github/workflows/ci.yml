@@ -175,12 +175,10 @@ jobs:
         if: always() && github.ref == 'refs/heads/feature/model-3-local-business-offers'
         continue-on-error: true
         env:
-          SOURCE_SHA: \${{ github.sha }}
-          EXPECTED_WORKER_SHA: \${{ github.sha }}
           WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
           PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
         run: |
-          python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$EXPECTED_WORKER_SHA" --source-sha "$SOURCE_SHA" --output artifacts/route-audit.json
+          python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$GITHUB_SHA" --source-sha "$GITHUB_SHA" --output artifacts/route-audit.json
 
       - name: Upload CI logs and any generated browser evidence
         if: always()
