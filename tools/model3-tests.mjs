@@ -256,51 +256,44 @@ test("health endpoint reports the actual ASSETS, D1 and queue bindings",async()=
 });
 
 
-test("offer API creates idempotently, edits and disables with the owner token",async()=>{
+test("concurrent offer retries reserve one D1 idempotency key and create one offer",async()=>{
  const ownerToken="c".repeat(64),idem="12345678-1234-1234-1234-123456789abc";
  let storedResponse=null,row=null,createBatches=0,updateBatches=0;
  const db={
-  prepare(sql){
-   return {sql,bind(...values){
-    return {
-     sql,values,
-     first:async()=>{
-      if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
-      if(sql.includes("SELECT COUNT(*) AS count FROM offers"))return{count:0};
-      if(sql.includes("SELECT 1 AS pro"))return null;
-      if(sql.includes("SELECT response_json FROM idempotency_keys"))return storedResponse?{response_json:storedResponse}:null;
-      if(sql.includes("SELECT o.*,b.name AS business_name"))return row;
-      return null;
-     },
-     run:async()=>{
-      if(sql.startsWith("UPDATE offers SET state='disabled'")&&row)row.state="disabled";
-      return{meta:{changes:1}};
-     },
-     all:async()=>({results:[]})
-    };
-   }};
-  },
+  prepare(sql){return{sql,bind(...values){return{sql,values,
+   first:async()=>{
+    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+    if(sql.includes("SELECT COUNT(*) AS count FROM offers"))return{count:0};
+    if(sql.includes("SELECT 1 AS pro"))return null;
+    if(sql.includes("SELECT response_json FROM idempotency_keys"))return storedResponse?{response_json:storedResponse}:null;
+    if(sql.includes("SELECT o.*,b.name AS business_name"))return row;
+    return null;
+   },
+   run:async()=>{if(sql.startsWith("UPDATE offers SET state='disabled'")&&row)row.state="disabled";return{meta:{changes:1}};},
+   all:async()=>({results:[]})
+  };}};},
   batch:async statements=>{
-   if(statements.some(x=>x.sql.startsWith("INSERT INTO businesses"))){
-    createBatches++;
-    const values=statements[1].values;
-    row={id:values[0],business_id:values[1],slug:values[2],state:"published",headline:values[3],description:values[4],price_text:values[5],discount_text:values[6],validity_text:values[7],template_id:values[8],content_json:values[10],edit_token_hash:values[11],expires_at:values[12],published_at:values[13],updated_at:values[14],version:1,business_name:"QA Merchant",owner_name:"QA Owner",phone_e164:"+919876543210",address:"",operating_hours:""};
-    const idemStatement=statements.find(x=>x.sql.includes("INSERT OR IGNORE INTO idempotency_keys"));
-    if(idemStatement)storedResponse=idemStatement.values[2];
-   }else{
-    updateBatches++;
-    if(row){row.headline="Updated QA offer";row.version+=1;row.state="published";}
-   }
-   return statements.map(()=>({meta:{changes:1}}));
+   const claim=statements[0].sql.includes("INSERT INTO idempotency_keys");
+   const winner=claim&&!storedResponse;
+   if(winner){
+    storedResponse='{"state":"reserved"}';createBatches++;
+    const v=statements[2].values;
+    row={id:v[0],business_id:v[1],slug:v[2],state:"published",headline:v[3],description:v[4],price_text:v[5],discount_text:v[6],validity_text:v[7],template_id:v[8],content_json:v[10],edit_token_hash:v[11],expires_at:v[12],published_at:v[13],updated_at:v[14],version:1,business_name:"QA Merchant",owner_name:"QA Owner",phone_e164:"+919876543210",address:"",operating_hours:""};
+    storedResponse=statements[5].values[0];
+   }else if(!claim){updateBatches++;if(row){row.headline="Updated QA offer";row.version+=1;row.state="published";}}
+   return statements.map((_,i)=>({meta:{changes:winner?1:(!claim?1:0)}}));
   }
  };
  const env={DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt"};
  const payload={owner_token:ownerToken,business:{name:"QA Merchant",owner:"QA Owner",phone:"9876543210",address:"",hours:""},offer:{headline:"Initial QA offer",description:"Synthetic test",price:"₹99",discount:"",validity:"7 days",template_id:"retail-new-stock",expires_at:new Date(Date.now()+7*86400000).toISOString()}};
  const makeRequest=(path,method,body,headers={})=>new Request("https://studio.test"+path,{method,headers:{Origin:"https://studio.test","Content-Type":"application/json",...headers},body:JSON.stringify(body)});
- const created=await worker.fetch(makeRequest("/api/offers","POST",payload,{"Idempotency-Key":idem}),env);
- assert.equal(created.status,201);const first=await created.json();assert.match(first.slug,/^[a-f0-9]{32}$/);assert.equal(row.state,"published");
- const duplicate=await worker.fetch(makeRequest("/api/offers","POST",payload,{"Idempotency-Key":idem}),env);
- assert.equal(duplicate.status,200);assert.equal((await duplicate.json()).slug,first.slug);assert.equal(createBatches,1);
+ const responses=await Promise.all(Array.from({length:6},()=>worker.fetch(makeRequest("/api/offers","POST",payload,{"Idempotency-Key":idem}),env)));
+ const bodies=await Promise.all(responses.map(r=>r.json()));
+ assert.equal(responses.filter(r=>r.status===201).length,1);
+ assert.ok(responses.every(r=>r.status===200||r.status===201));
+ assert.equal(new Set(bodies.map(x=>x.slug)).size,1);
+ assert.equal(createBatches,1);
+ const first=bodies[0];assert.match(first.slug,/^[a-f0-9]{32}$/);assert.equal(row.state,"published");
  const updated=await worker.fetch(makeRequest("/api/offers/"+first.slug,"PUT",{...payload,offer:{...payload.offer,headline:"Updated QA offer"}},{"X-Offer-Edit-Token":ownerToken}),env);
  assert.equal(updated.status,200);assert.equal((await updated.json()).state,"published");assert.equal(updateBatches,1);
  const disabled=await worker.fetch(makeRequest("/api/offers/"+first.slug+"/disable","POST",{},{"X-Offer-Edit-Token":ownerToken}),env);
@@ -308,7 +301,6 @@ test("offer API creates idempotently, edits and disables with the owner token",a
  const unauthorized=await worker.fetch(makeRequest("/api/offers/"+first.slug+"/disable","POST",{},{"X-Offer-Edit-Token":"d".repeat(64)}),env);
  assert.equal(unauthorized.status,403);
 });
-
 
 test("UPI order creation and UTR submission never activate an entitlement",async()=>{
  const ownerToken="e".repeat(64),slug="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",ref="MDS-0123456789ABCDEF01234567";

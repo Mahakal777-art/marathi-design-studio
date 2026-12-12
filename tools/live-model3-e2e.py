@@ -9,6 +9,7 @@ the run so no fake bank credit can activate an entitlement.
 from __future__ import annotations
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 import secrets
 import urllib.error
 import urllib.parse
@@ -20,6 +21,7 @@ ORIGIN = BASE.rstrip("/")
 OWNER_TOKEN = secrets.token_hex(32)
 SLUG = None
 PAYMENT_REF = None
+IDEMPOTENCY_KEY = None
 
 def request(method: str, path: str, body=None, extra_headers=None):
     headers = {"User-Agent": "MDS-one-time-e2e/1.0"}
@@ -67,10 +69,21 @@ payload = {
 }
 
 try:
-    status, headers, body = request("POST", "/api/offers", payload)
-    require(status == 201, f"live D1 offer create returns HTTP 201 (got {status}: {body[:160]!r})")
-    created = decode_json(body)
-    SLUG = created["slug"]
+    # Concurrent retries exercise D1 uniqueness and transactional reservation.
+    IDEMPOTENCY_KEY = secrets.token_hex(16)
+    def create_same_offer():
+        return request("POST", "/api/offers", payload, {"Idempotency-Key": IDEMPOTENCY_KEY})
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        create_results = list(pool.map(lambda _: create_same_offer(), range(4)))
+    create_statuses = [item[0] for item in create_results]
+    successful = [(code, decode_json(body)) for code, _, body in create_results if code in (200, 201)]
+    if successful:
+        SLUG = successful[0][1].get("slug")
+    require(len(successful) == 4 and all(code in (200, 201) for code in create_statuses), f"four concurrent live retries return only 200/201 (got {create_statuses})")
+    create_slugs = {item.get("slug") for _, item in successful}
+    require(len(create_slugs) == 1 and None not in create_slugs, "concurrent idempotent retries resolve to exactly one offer slug")
+    require(create_statuses.count(201) == 1, f"exactly one concurrent request creates the offer (got {create_statuses.count(201)})")
+    created = successful[0][1]
     require(len(SLUG) == 32 and all(c in "0123456789abcdef" for c in SLUG), "offer has a valid public slug")
 
     status, headers, body = request("GET", f"/o/{SLUG}")
@@ -125,6 +138,13 @@ try:
 
     print("LIVE MODEL3 CRUD + UPI-PENDING SMOKE PASSED")
 finally:
+    if not SLUG and IDEMPOTENCY_KEY:
+        try:
+            status, _, body = request("POST", "/api/offers", payload, {"Idempotency-Key": IDEMPOTENCY_KEY})
+            if status in (200, 201):
+                SLUG = decode_json(body).get("slug")
+        except Exception as error:
+            print("CLEANUP RECOVERY WARNING:", type(error).__name__)
     if SLUG:
         status, _, body = request("POST", f"/api/offers/{SLUG}/delete", {}, owner_headers())
         if status not in (200, 404):
