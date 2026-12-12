@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
-import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg } from "../worker/src/index.mjs";
+import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg, sha256Hex } from "../worker/src/index.mjs";
 
 test("six business template packs preserve business identity fields",()=>{
  assert.equal(BUSINESS_TEMPLATE_PACKS.length,6);
@@ -303,4 +303,37 @@ test("offer API creates idempotently, edits and disables with the owner token",a
  assert.equal(disabled.status,200);assert.equal((await disabled.json()).state,"disabled");assert.equal(row.state,"disabled");
  const unauthorized=await worker.fetch(makeRequest("/api/offers/"+first.slug+"/disable","POST",{},{"X-Offer-Edit-Token":"d".repeat(64)}),env);
  assert.equal(unauthorized.status,403);
+});
+
+
+test("UPI order creation and UTR submission never activate an entitlement",async()=>{
+ const ownerToken="e".repeat(64),slug="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",ref="MDS-0123456789ABCDEF01234567";
+ const digest=await sha256Hex(ownerToken);let order=null;const batchSql=[];
+ const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",edit_token_hash:digest,business_name:"QA Merchant",phone_e164:"+919876543210",version:1};
+ const db={
+  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
+   return null;
+  },run:async()=>({meta:{changes:1}})};}};},
+  batch:async statements=>{
+   batchSql.push(...statements.map(x=>x.sql));
+   if(statements[0].sql.startsWith("INSERT INTO payment_orders")){
+    const v=statements[0].values;order={id:v[0],payment_ref:v[1],business_id:v[2],offer_id:v[3],plan_code:v[4],amount_paise:v[5],status:"pending",description:v[6],validity_days:v[7],created_at:v[8],utr:null};
+   }else if(statements[0].sql.startsWith("UPDATE payment_orders SET utr=")){
+    const v=statements[0].values;order.utr=v[0];order.utr_normalized=v[1];order.utr_submitted_at=v[2];
+   }
+   return statements.map(()=>({meta:{changes:1}}));
+  }
+ };
+ const env={DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",PAYMENT_UPI_VPA:"qa@example"};
+ const make=(path,body,headers={})=>new Request("https://studio.test"+path,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+ const created=await worker.fetch(make("/api/offers/"+slug+"/payments",{plan_code:"pro_monthly"},{"X-Offer-Edit-Token":ownerToken}),env);
+ assert.equal(created.status,201);const intent=await created.json();assert.equal(intent.status,"pending");assert.equal(intent.amount_paise,9900);assert.ok(intent.upi_uri.startsWith("upi://pay?"));assert.equal(order.status,"pending");
+ const submitted=await worker.fetch(make("/api/payments/"+ref+"/utr",{utr:"SYNTHETICUTR123456"}),env);
+ assert.equal(submitted.status,202);const result=await submitted.json();assert.equal(result.status,"pending");assert.equal(order.status,"pending");assert.equal(order.utr_normalized,"SYNTHETICUTR123456");
+ const duplicate=await worker.fetch(make("/api/payments/"+ref+"/utr",{utr:"SYNTHETICUTR123456"}),env);
+ assert.equal(duplicate.status,409);assert.ok(!batchSql.some(sql=>sql.includes("payment_entitlements")));
+ assert.ok(batchSql.some(sql=>sql.includes("utr_submitted")));
 });
