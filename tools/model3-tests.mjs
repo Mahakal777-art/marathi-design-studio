@@ -111,6 +111,7 @@ test("static asset dispatch maps root to index and assigns strict MIME types",as
  assert.equal(rootResponse.headers.get("content-type"),"text/html; charset=utf-8");
  assert.ok(rootResponse.headers.get("content-security-policy").includes("frame-ancestors 'none'"));
  assert.ok(rootResponse.headers.get("content-security-policy").includes("connect-src 'self' blob:"));
+ assert.ok(!rootResponse.headers.get("content-security-policy").includes("connect-src 'self';"));
 });
 
 
