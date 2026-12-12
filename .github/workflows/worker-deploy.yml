@@ -80,7 +80,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.53.0 deploy --dry-run \
+          npx --yes wrangler@4.135.0 deploy --dry-run \
             --outdir "$RUNNER_TEMP/worker-dry-run" \
             --var "BUILD_SHA:$BUILD_SHA"
           test -s "$RUNNER_TEMP/worker-dry-run/index.js"
@@ -96,7 +96,7 @@ jobs:
         if: ${{ !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
         working-directory: worker
         run: |
-          npx --yes wrangler@4.53.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
+          npx --yes wrangler@4.135.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
             --message "Git SHA $BUILD_SHA"
 
       - name: Verify deployed SHA and live Worker smoke
