@@ -351,7 +351,7 @@ function ownerConsolePage(){
 }
 async function routeApi(req,env,url){
  const p=url.pathname;
- if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
+ if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
  if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
  if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
