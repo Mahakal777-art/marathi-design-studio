@@ -146,13 +146,19 @@ def make_http_request(payload: dict[str, Any], key: str, round_number: int, part
 
 def wait_for_concurrent_matrix(round_number: int) -> None:
     require(bool(ACTIONS_TOKEN), "GATE6_ACTIONS_TOKEN is missing; cannot synchronize the 20 independent runners")
-    endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run_value()}/jobs?per_page=100"
+    run = run_value()
+    jobs_endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}/jobs?per_page=100"
+    artifacts_endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}/artifacts?per_page=100"
     prefix = f"GATE6 offer request round {round_number} participant "
-    deadline = time.monotonic() + 300
-    last_count = 0
-    while time.monotonic() < deadline:
+    ready_prefix = f"gate6-ready-round-{round_number}-participant-"
+    request_step = "Wait for all 20 participants and send the same idempotent offer request"
+    deadline = time.monotonic() + 600
+    ready_count = 0
+    active_count = 0
+
+    def github_get(url: str) -> dict[str, Any]:
         request = urllib.request.Request(
-            endpoint,
+            url,
             headers={
                 "Authorization": "Bearer " + ACTIONS_TOKEN,
                 "Accept": "application/vnd.github+json",
@@ -161,24 +167,37 @@ def wait_for_concurrent_matrix(round_number: int) -> None:
             },
         )
         with urllib.request.urlopen(request, timeout=20) as response:
-            jobs = json.loads(response.read().decode("utf-8")).get("jobs", [])
-        request_step = "Wait for all 20 participants and send the same idempotent offer request"
-        active = [
-            job for job in jobs
-            if job.get("name", "").startswith(prefix)
-            and any(step.get("name") == request_step and step.get("status") == "in_progress"
-                    for step in (job.get("steps") or []))
-        ]
-        last_count = len(active)
-        if last_count >= REQUESTERS_PER_ROUND:
-            # Keep every runner alive long enough for slower peers to observe the same
-            # 20-runner overlap before any request can finish and leave the barrier.
-            time.sleep(5)
-            print(f"PASS [GitHub-hosted independent runners] round {round_number}: all 20 participants reached the shared barrier")
-            return
+            return json.loads(response.read().decode("utf-8"))
+
+    while time.monotonic() < deadline:
+        # Durable per-participant artifacts prove every matrix member completed
+        # setup and entered the rendezvous, not merely that GitHub allocated a runner.
+        artifacts = github_get(artifacts_endpoint).get("artifacts", [])
+        ready_names = {
+            item.get("name", "")
+            for item in artifacts
+            if not item.get("expired") and item.get("name", "").startswith(ready_prefix)
+        }
+        ready_count = len(ready_names)
+        if ready_count >= REQUESTERS_PER_ROUND:
+            jobs = github_get(jobs_endpoint).get("jobs", [])
+            active = [
+                job for job in jobs
+                if job.get("name", "").startswith(prefix)
+                and any(step.get("name") == request_step and step.get("status") == "in_progress"
+                        for step in (job.get("steps") or []))
+            ]
+            active_count = len(active)
+            if active_count >= REQUESTERS_PER_ROUND:
+                print(
+                    f"PASS [GitHub Actions durable rendezvous] round {round_number}: "
+                    f"{ready_count}/20 ready artifacts and {active_count}/20 request steps active"
+                )
+                return
         time.sleep(2)
     raise RuntimeError(
-        f"Concurrency barrier timed out for round {round_number}: only {last_count}/{REQUESTERS_PER_ROUND} participants were active"
+        f"Concurrency rendezvous timed out for round {round_number}: "
+        f"{ready_count}/20 ready artifacts, {active_count}/20 request steps active"
     )
 
 
@@ -218,6 +237,11 @@ def request_round(round_number: int, participant: int) -> None:
         record["final_body"] = last_body
     except Exception as error:  # The finalizer still runs and removes any partial D1 records.
         record["error"] = f"{type(error).__name__}: {str(error)[:500]}"
+    finally:
+        if record["barrier"]:
+            # Keep the request step active after sending so a slightly slower peer
+            # can still observe all 20 step executions and release its request burst.
+            time.sleep(60)
     artifact.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2), encoding="utf-8")
     print(f"Recorded round {round_number} participant {participant}; final status={record['final_status']!r}")
 
