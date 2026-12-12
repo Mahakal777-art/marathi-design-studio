@@ -436,13 +436,14 @@ test("service worker bootstrap runs independently of app module initialization",
   const bootstrap = await readFile(join(root, "js/register-sw.js"), "utf8");
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
-  assert.ok(html.includes('<script src="/js/register-sw.js?v=20" defer></script>'));
+  assert.ok(html.includes('<script src="/js/register-sw.js?v=21" defer></script>'));
+  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=21">'));
   assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })'));
   assert.ok(bootstrap.includes('sw-bootstrap-loaded'));
   assert.ok(bootstrap.includes('sw-register-complete'));
   assert.ok(bootstrap.includes('controllerchange'));
   assert.ok(bootstrap.includes('registration.update()'));
-  assert.ok(bootstrap.includes('mds-sw-reload-v17'));
+  assert.ok(bootstrap.includes('mds-sw-reload-v21'));
   assert.ok(sw.includes('"/js/register-sw.js"'));
   assert.ok(!app.includes("registerServiceWorker();"));
 });
