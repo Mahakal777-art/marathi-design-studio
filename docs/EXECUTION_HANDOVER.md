@@ -622,3 +622,93 @@ Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-des
 - The repository workflow is available for manual dispatch with exact SHA input. It also runs a dry-run-only check on feature-branch changes to Worker/config/workflow paths. Actual deployment is possible only via manual dispatch with `dry_run=false` and `confirm_deploy=YES`; no such dispatch occurred in this prompt.
 
 **Deployment outcome:** dry run only. Worker deployment, Pages production changes, D1 writes/migrations, and payment/CRUD actions: **NOT PERFORMED**.
+
+
+## Prompt 4 — GATE-4 D1 verification, preview environment decision and tag path preparation
+
+### Prerequisites and owner environment decision
+
+- **GATE-3 remains PASS.** The earlier pinned Wrangler dry run and configuration reconciliation passed, and Worker Deploy run `49001737068` repeated the exact-SHA Wrangler dry run on current source SHA `637f1d0f4d8ae3ff09a61a77d56f3e7013426aec`.
+- **Owner decision recorded:** existing Worker `marathi-design-studio-platform` with D1 `mds-model3-preview` is the **PREVIEW environment**. It has no real customers. Deploying tested code to this existing Worker/DB preview environment is authorized in later prompts.
+- A separate production Worker, D1 database and queue set is a **P0 launch blocker only**. It is not a blocker to a preview deployment. Do not create production resources during this task. Production remains unavailable until its own resources and routing/environment boundary are designed and approved.
+
+### Migration 0003 source and compatibility assessment
+
+- Source: `worker/migrations/0003_admin_sessions.sql`, blob SHA `d4bdfd4bd03f12dd8fcae254c87ab24547864f77`.
+- Migration 0003 is strictly additive:
+  - `CREATE TABLE IF NOT EXISTS admin_sessions(session_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER)`.
+  - `CREATE INDEX IF NOT EXISTS idx_admin_sessions_expiry ON admin_sessions(expires_at)`.
+  - `INSERT OR IGNORE` of version 3/name `short-lived-admin-sessions` into `schema_migrations`.
+- No `DROP`, `ALTER`, `UPDATE` or `DELETE` exists in this migration. It does not rewrite or remove existing data or definitions.
+- Current branch `worker/src/index.mjs` blob SHA `772e126ae0b50693d72a5829c6aef98efc14adfb` accesses only the four fields introduced by the table: session hash, creation time, expiry time and revocation time. The inserts, active-session lookup and revocation update are compatible with the migration's schema.
+- The active live Worker remains version 32, ID `87eb8629-2908-4130-82ba-ab64a605a0b6`, 100% traffic, deployment `32827113-e1bf-4d96-a8e9-a811c9db3e34`. Downloaded live bundle inspection did not find an `admin_sessions` reference in that version. The migration's extra table is therefore backward-compatible with version 32; it does not require v32 to use the table. Current HEAD code uses the table and the table already exists in remote D1.
+- **Remote migration 0003 was NOT applied by this task.** It was already present in migration history before this inspection. The user instruction to verify only was followed.
+
+### Remote D1 restore point, schema and row-count evidence
+
+- Database: `mds-model3-preview`, ID `ad838324-4b62-46b8-af81-d500471cd72a`.
+- Latest Time Travel bookmark read at `2026-12-12T17:10:40.579Z`:
+  `00000027-00000000-0000513f-4c13d1085823e70b18af83f445afc96f`.
+- Read-only `schema_migrations` query returned exactly:
+  - `1 | model3-offers-payments-analytics | 2026-12-11 17:13:47`
+  - `2 | payment-event-idempotency | 2026-12-12 03:45:01`
+  - `3 | short-lived-admin-sessions | 2026-12-12 10:38:57`
+- Latest read-only row-count baseline (all count queries report `rows_written=0`):
+  - `businesses=0`, `offers=0`, `offer_assets=0`, `offer_events=0`, `daily_offer_metrics=0`
+  - `idempotency_keys=2`, `rate_limit_buckets=7`
+  - `payment_orders=0`, `payment_events=0`, `payment_entitlements=0`
+  - `audit_events=19`, `admin_sessions=0`, `schema_migrations=3`
+- The explicit `admin_sessions` row-count query also returned zero and zero rows written. No data mutation was sent.
+- Remote schema object inventory: 13 application tables and 13 explicit migration-created indexes. Cloudflare additionally exposes internal table `_cf_KV`; this is not part of the application migration set and is absent from the fresh standalone local SQLite replay.
+- Schema comparison was made using live `sqlite_master` metadata plus `PRAGMA table_info`, `PRAGMA index_list`, `PRAGMA index_info` and `PRAGMA foreign_key_list` on remote D1 and a fresh local replay.
+  - Both sides: **13 application tables, 104 columns and 7 foreign-key definitions**.
+  - Including primary-key/unique autoindexes, both sides report 29 indexes; 13 are explicit migration-created indexes.
+  - Canonical normalized `sqlite_master` DDL SHA-256 (application tables/indexes, excluding `_cf_KV` and SQLite-generated internal indexes): `c1bdead67ee12d8afbc4b558d151c2f32f890a3dd3438b186c5847e193cc3cbc`.
+  - Canonical PRAGMA schema metadata SHA-256 (columns, index definitions and foreign-key definitions): `b9baa4267c1aa22253caf43731e7170e42eaab84d6868107c5eece4645076af4`.
+  - Both canonical hashes match between fresh local SQLite and remote D1.
+- Differences are expected and explained: remote contains Cloudflare's internal `_cf_KV` table; local scratch replay does not. Remote application rows differ from an empty fresh local database as shown by the row-count baseline. `applied_at` timestamp strings are historical remote timestamps versus fresh local replay timestamps; migration version/name pairs match exactly. No application schema difference remains.
+
+### Fresh local migration replay
+
+- Added `tools/test-local-d1-migrations.py`. It creates an isolated fresh Wrangler-local D1 persistence directory, executes the migration set in order with `--local`, then verifies migration history, all 13 application tables, all four `admin_sessions` columns, `idx_admin_sessions_expiry`, migration 0002's unique index and all 13 explicit indexes. The temporary local D1 is removed when the process exits.
+- Successful exact-SHA execution: Worker Deploy run `49001737068`, job `150719854000`, checked out SHA `637f1d0f4d8ae3ff09a61a77d56f3e7013426aec`.
+- Run output confirms `0001_model3.sql`, `0002_payment_event_idempotency.sql` and `0003_admin_sessions.sql` were applied to the fresh **local** database, the full ordered history was verified, and all structural assertions passed.
+- Intermediate test attempt on commit `66acdadc5d20af09960851caf84593367e552bae` failed only on optional `PRAGMA integrity_check`, which Wrangler's D1 compatibility layer rejects with `SQLITE_AUTH`. This check was removed; it was replaced by supported structural assertions, then the full local replay passed on `637f1d0f4d8ae3ff09a61a77d56f3e7013426aec`. No remote D1 was targeted by either attempt.
+
+### Existing Worker smoke evidence
+
+- Current-HEAD CI run `49001737128`: completed `success` on SHA `637f1d0f4d8ae3ff09a61a77d56f3e7013426aec`, job `150720095055`.
+- Deployed Worker API/assets smoke passed:
+  - `GET /api/health`: HTTP 200; status healthy; ASSETS, DB and analytics queue true.
+  - `/`, `/index.html`, `/js/app.mjs`, `/css/app.css`, `/manifest.webmanifest`, `/sw.js` and `/owner`: HTTP 200; expected content and MIME checks passed.
+  - Owner console is noindex; unauthenticated owner payment list returns 403 and is not cached.
+  - Log ends `LIVE WORKER SMOKE PASSED` for the Worker public URL.
+- Deployed Worker Playwright smoke completed **50 PASS / 0 FAIL / 0 BLOCKED**. Local/static browser smoke completed **51 PASS / 0 FAIL / 0 BLOCKED**.
+- One-time live Model 3 CRUD/UPI-pending step was **SKIPPED / NOT TESTED**. No live CRUD, customer record, payment, UPI, owner verification or payment state transition was attempted.
+
+### Step 5 prepared — preview tag-triggered Worker deployment
+
+- Updated `.github/workflows/worker-deploy.yml` on the feature branch to recognize refs beginning `refs/tags/worker-preview-`.
+- Tag jobs retain the same serialized concurrency group and run exact-SHA checkout, branch-ancestry SHA validation, local migration replay, npm tests, Model 3 tests, Wrangler configuration contract and dry-run build.
+- For a matching `worker-preview-*` tag, the path includes pre-deployment read-only live Worker smoke, exact-SHA Wrangler deployment to the existing PREVIEW Worker, then `/api/health.commit_sha` verification and post-deployment live smoke. Branch push events remain dry-run-only. Manual dispatch deployment still requires the explicit non-dry-run/YES confirmation.
+- The push event is intentionally unfiltered by branch/tag at event level because GitHub Actions cannot apply branch and tag filters together in one push filter; the job-level ref guard limits execution to the feature branch, matching preview tags, or manual dispatch. Existing path filters scope branch pushes to relevant Worker/config/test changes; tag ref execution is controlled by the explicit `startsWith(github.ref, 'refs/tags/worker-preview-')` condition.
+- This was prepared only. **No tag was created, no tag event was dispatched, no Worker deployment was performed, and `main` was not touched.** The tag branch has not been exercised yet; it must be tested in Step 5 when the owner authorizes creating a `worker-preview-*` tag.
+- No separate production Worker/D1/queue was created.
+
+### GATE-4 status
+
+**GATE-4: PASS** — remote schema verified by read-only queries, migration history confirmed at version 3, fresh local migration replay passed, local and remote application schema hashes match, and current remote restore bookmark is recorded above. Current live Worker smoke passed.
+
+Evidence IDs:
+- Fresh local D1 replay + Worker dry run: `49001737068`.
+- CI deployed Worker smoke: `49001737128`.
+- Security audit on the same HEAD: `49001737125`, completed success.
+- Remote D1 bookmark and schema/count read timestamps: `2026-12-12T17:10:40.579Z` and D1 Studio read `1797095108107`.
+
+**Remote D1 writes/migrations: NOT PERFORMED. Worker deployment: NOT PERFORMED. Pages production: NOT CHANGED. Tag creation: NOT PERFORMED. Main: NOT TOUCHED.**
+
+### OWNER ACTIONS
+
+- No owner action for migration 0003 verification, remote D1 verification, fresh local replay, or preparation of the tag workflow.
+- Step 5 tag creation/deployment requires the later prompt's explicit release action; do not create a tag as part of this checkpoint.
+- Separate production Worker, D1 and queue resources remain a P0 pre-launch requirement. Do not create them until a production environment design is approved.
