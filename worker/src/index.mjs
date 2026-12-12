@@ -331,6 +331,7 @@ export default{
    const m=url.pathname.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg|qr\.svg))?$/);
    if(m&&req.method==="GET"){
     const row=await getOffer(env,m[1]);
+    if(!row)return fail("Offer not found.",404);
     if(!(await isActive(env,row)))return page('<!doctype html><html lang="mr"><meta charset="utf-8"><title>ऑफर उपलब्ध नाही</title><h1>ही ऑफर सध्या उपलब्ध नाही.</h1><p><a href="/">मराठी पोस्टर तयार करा</a></p></html>',"text/html; charset=utf-8",{"cache-control":"no-store","x-robots-tag":"noindex, nofollow"});
     if(m[2]==="poster.svg")return page(posterSvg(row,url.origin),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer.svg"'});
     if(m[2]==="qr.svg")return page(createOfferQrSvg(url.origin+"/o/"+row.slug+"?src=qr"),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer-qr.svg"'});
