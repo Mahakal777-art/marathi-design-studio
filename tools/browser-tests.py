@@ -141,7 +141,9 @@ def main():
             expect(page.locator(".hero-sample-biodata")).to_contain_text("विवाह परिचय")
             expect(page.locator(".hero-sample-invite")).to_contain_text("शुभविवाह")
             expect(page.locator(".hero-sample-business")).to_contain_text("२०% सूट")
-        check("landing page shows four real Marathi design previews", landing_visual_samples, page)
+            page.locator(".hero-sample-biodata").click()
+            assert "active" in (page.locator('.tabs [data-tab="biodata"]').get_attribute("class") or "")
+        check("landing page previews and opens the selected design studio", landing_visual_samples, page)
 
         def quote_workflow():
             page.locator("#qText").fill("मराठी मजकूर चाचणी")
