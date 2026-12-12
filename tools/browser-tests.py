@@ -725,31 +725,40 @@ def main():
                   return { projectId: id, disabled: input?.disabled, fileCount: input?.files?.length, label: document.querySelector("#pPhotoLbl")?.textContent, toast, record };
                 }""")
                 assert "सेव्ह" in label_before_reload, f"fresh-context photo upload did not reach saved UI state: label={label_before_reload}; debug={upload_debug}"
-                fresh_page.wait_for_function("""async (id) => await new Promise((resolve) => {
-                  const request = indexedDB.open("marathi-design-studio");
-                  request.onerror = () => resolve(false);
-                  request.onsuccess = () => {
-                    const db = request.result;
-                    const tx = db.transaction(["projects", "meta", "assets"], "readonly");
-                    const projectRequest = tx.objectStore("projects").get(id);
-                    const metaRequest = tx.objectStore("meta").get("last-active-project");
-                    let project = null, lastActive = null, projectDone = false, metaDone = false, assetDone = false, assetExists = false;
-                    const finish = () => { if (projectDone && metaDone && assetDone) { db.close(); resolve(!!project?.content?.assetIds?.p && assetExists && lastActive?.value === id); } };
-                    projectRequest.onsuccess = () => {
-                      project = projectRequest.result;
-                      const assetId = project?.content?.assetIds?.p;
-                      if (!assetId) { projectDone = true; assetDone = true; finish(); return; }
-                      const assetRequest = tx.objectStore("assets").get(assetId);
-                      assetRequest.onsuccess = () => { assetExists = !!assetRequest.result; assetDone = true; projectDone = true; finish(); };
-                      assetRequest.onerror = () => { assetDone = true; projectDone = true; finish(); };
-                    };
-                    projectRequest.onerror = () => { projectDone = true; assetDone = true; finish(); };
-                    metaRequest.onsuccess = () => { lastActive = metaRequest.result; metaDone = true; finish(); };
-                    metaRequest.onerror = () => { metaDone = true; finish(); };
-                  };
-                })""", arg=project_id, timeout=15000)
+                asset_saved = fresh_page.evaluate("""async (id) => {
+                  const deadline = Date.now() + 15000;
+                  while (Date.now() < deadline) {
+                    const saved = await new Promise((resolve) => {
+                      const request = indexedDB.open("marathi-design-studio");
+                      request.onerror = () => resolve(false);
+                      request.onsuccess = () => {
+                        const db = request.result;
+                        const tx = db.transaction(["projects", "meta", "assets"], "readonly");
+                        const projectRequest = tx.objectStore("projects").get(id);
+                        const metaRequest = tx.objectStore("meta").get("last-active-project");
+                        let project = null, lastActive = null, projectDone = false, metaDone = false, assetDone = false, assetExists = false;
+                        const finish = () => { if (projectDone && metaDone && assetDone) { db.close(); resolve(!!project?.content?.assetIds?.p && assetExists && lastActive?.value === id); } };
+                        projectRequest.onsuccess = () => {
+                          project = projectRequest.result;
+                          const assetId = project?.content?.assetIds?.p;
+                          if (!assetId) { projectDone = true; assetDone = true; finish(); return; }
+                          const assetRequest = tx.objectStore("assets").get(assetId);
+                          assetRequest.onsuccess = () => { assetExists = !!assetRequest.result; assetDone = true; projectDone = true; finish(); };
+                          assetRequest.onerror = () => { assetDone = true; projectDone = true; finish(); };
+                        };
+                        projectRequest.onerror = () => { projectDone = true; assetDone = true; finish(); };
+                        metaRequest.onsuccess = () => { lastActive = metaRequest.result; metaDone = true; finish(); };
+                        metaRequest.onerror = () => { metaDone = true; finish(); };
+                      };
+                    });
+                    if (saved) return true;
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                  }
+                  return false;
+                }""", project_id)
+                assert asset_saved, "uploaded image asset or project metadata was not persisted"
                 fresh_page.reload(wait_until="domcontentloaded")
-                fresh_page.wait_for_function("(id) => document.querySelector('#projectSelect')?.value === id", arg=project_id, timeout=15000)
+                expect(fresh_page.locator("#projectSelect")).to_have_value(project_id, timeout=15000)
                 expect(fresh_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
                 expect(fresh_page.locator("#pPhotoRemove")).to_be_visible()
             finally:
