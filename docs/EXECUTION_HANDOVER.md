@@ -1016,3 +1016,10 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - Committed fresh acceptance block: `docs/acceptance-reassessment/A051-A075.md` (25 requirements; 15 PASS, 9 NOT TESTED, 1 BLOCKED, 0 FAIL).
 - Layer/editor evidence distinguishes unit-level geometry/EditorController checks from live canvas and device behavior. The only physical touch requirement in this block, A068, remains BLOCKED pending a real Android/iOS device check.
 - Next exact action: reassess A076–A100 against current undo/redo, storage, image persistence and export tests; then commit that block separately.
+
+
+## Acceptance reassessment checkpoint — block A076–A100 — 2026-12-13 Asia/Kolkata
+
+- Committed fresh acceptance block: `docs/acceptance-reassessment/A076-A100.md` (25 requirements; 15 PASS, 10 NOT TESTED, 0 FAIL, 0 BLOCKED).
+- The evidence separates memory-adapter storage unit tests from actual IndexedDB assertions. Image export, Web Share, WhatsApp URL, caption copy and clipboard fallback are not marked PASS without matching execution evidence.
+- Next exact action: reassess A101–A127 using current renderer, PWA, accessibility, privacy, and sharing tests; commit the final 27-row block separately.
