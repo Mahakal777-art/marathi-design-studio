@@ -219,6 +219,8 @@ async function checkCustomerFacingCopy() {
   ) throw new Error("Studio controls must use valid multi-element selectors.");
   if (html.includes('id="siteHost"')) throw new Error("Preview deployment host must not appear in the customer footer.");
   if (!renderer.includes('ctx.fillText("मराठी डिझाईन स्टुडिओ"')) throw new Error("Watermark must use the product brand, not the deployment host.");
+  if (!app.includes("Cloudflare ही सेवा पुरवठादार कंपनी") || !app.includes("Google Fonts ही बाह्य सेवा")) throw new Error("Privacy policy must retain clear third-party service-provider disclosures.");
+  if (app.includes("Cloudflare Worker") || app.includes("D1 डेटाबेस")) throw new Error("Privacy policy must not expose internal deployment architecture.");
   console.log("✓ Customer-facing Marathi copy and technical-content separation checks passed");
 }
 
