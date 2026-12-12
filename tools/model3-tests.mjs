@@ -100,10 +100,14 @@ test("static asset dispatch maps root to index and assigns strict MIME types",as
  assert.equal(requestedPath,"/js/app.mjs");
  assert.equal(moduleResponse.headers.get("content-type"),"text/javascript; charset=utf-8");
  assert.equal(moduleResponse.headers.get("x-content-type-options"),"nosniff");
+ assert.equal(moduleResponse.headers.get("cache-control"),"public, max-age=3600");
+ assert.equal(moduleResponse.headers.get("permissions-policy"),"camera=(), microphone=(), geolocation=()");
+ assert.equal(moduleResponse.headers.get("strict-transport-security"),"max-age=31536000; includeSubDomains; preload");
  assert.equal(await moduleResponse.text(),"asset-body");
  const rootResponse=await worker.fetch(new Request("https://studio.test/"),env);
  assert.equal(requestedPath,"/index.html");
  assert.equal(rootResponse.headers.get("content-type"),"text/html; charset=utf-8");
+ assert.ok(rootResponse.headers.get("content-security-policy").includes("frame-ancestors 'none'"));
 });
 
 
