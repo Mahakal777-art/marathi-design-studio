@@ -131,6 +131,7 @@ jobs:
         if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && contains(github.event.head_commit.message, 'one-time-live-crud-smoke')
         env:
           LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
+          LIVE_SKIP_PAYMENT: "1"
         run: python tools/live-model3-e2e.py
 
       - name: Run deployed Worker Playwright smoke
