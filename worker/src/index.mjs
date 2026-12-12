@@ -134,8 +134,8 @@ async function submitUtr(req,env,ref){
  if(order.status!=="pending"||order.utr)return fail("UTR already submitted or order is not pending.",409);
  const changed=await env.DB.batch([
   env.DB.prepare("UPDATE payment_orders SET utr=?,utr_normalized=?,utr_submitted_at=? WHERE payment_ref=? AND status='pending' AND utr IS NULL").bind(String(input.utr).trim(),utr,now,ref),
-  env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'utr_submitted','merchant','Customer-submitted UTR; not verified by bank statement.',? FROM payment_orders WHERE payment_ref=? AND utr_normalized=?").bind(randomHex(),now,ref,utr),
-  env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'merchant','payment.utr_submitted','payment_order',?,'{}',? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE payment_ref=? AND utr_normalized=? AND status='pending')").bind(randomHex(),ref,now,ref,utr)
+  env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'utr_submitted','merchant','Customer-submitted UTR; not verified by bank statement.',? FROM payment_orders WHERE payment_ref=? AND status='pending' AND utr_normalized=? AND utr_submitted_at=?").bind(randomHex(),now,ref,utr,now),
+  env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'merchant','payment.utr_submitted','payment_order',?,'{}',? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE payment_ref=? AND utr_normalized=? AND status='pending' AND utr_submitted_at=?)").bind(randomHex(),ref,now,ref,utr,now)
  ]);
  if(Number(changed[0]?.meta?.changes||0)!==1)return fail("Payment order has already changed or this UTR was already used.",409);
  return json({payment_ref:ref,status:"pending",message:"UTR submitted. Payment remains pending until the account owner verifies the credit independently."},202);
