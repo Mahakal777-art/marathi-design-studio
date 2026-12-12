@@ -134,6 +134,22 @@ jobs:
           npx --yes wrangler@4.135.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
             --message "Git SHA $BUILD_SHA"
 
+      - name: Run deployed Worker Playwright acceptance
+        working-directory: .
+        env:
+          BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
+          PLAYWRIGHT_OUTPUT_DIR: artifacts/deployed-worker
+        run: python tools/browser-tests.py
+
+      - name: Upload deployed Worker browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marathi-design-studio-worker-browser-${{ github.sha }}
+          path: artifacts/deployed-worker
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Verify deployed SHA and live Worker smoke
         if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
         shell: bash

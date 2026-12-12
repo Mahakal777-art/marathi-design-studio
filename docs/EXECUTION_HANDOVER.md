@@ -511,6 +511,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:176` | `fetch(` | SAFE | Unit test checks invalid admin filter returns 400; synthetic request. | Info |
 | `tools/model3-tests.mjs:180` | `fetch(` | SAFE | Unit test renders owner route with synthetic request; no external fetch. | Info |
 | `tools/model3-tests.mjs:181` | `fetch(` | SAFE | Unit test sends a synthetic request through the Worker owner-payment list handler using in-memory session and D1 mocks; no external network is performed. | Info |
+| `tools/model3-tests.mjs:182` | `fetch(` | SAFE | Unit test sends an authenticated synthetic request through the Worker owner-payment list handler with in-memory session and D1 mocks; no external network is performed. | Info |
 | `tools/model3-tests.mjs:214` | `fetch(` | SAFE | Unit test creates synthetic admin login request with test-only token fixture and mocked D1. | Info |
 | `tools/model3-tests.mjs:217` | `fetch(` | SAFE | Unit test checks valid synthetic admin session against mocked D1. | Info |
 | `tools/model3-tests.mjs:219` | `fetch(` | SAFE | Unit test checks tampered synthetic session rejection. | Info |
