@@ -313,22 +313,26 @@ The feature-branch Cloudflare Pages preview is available at the URL above. **No 
 
 These rules are mandatory for every later execution prompt and checkpoint.
 
-1. A status may be **PASS** only when backed by a command result, GitHub run ID, live URL, or database/API query result. Without evidence, record **BLOCKED**, **FAIL**, or **NOT TESTED**; never infer success.
-2. Every execution step records a **GATE-n: PASS** or **GATE-n: BLOCKED**, including the concrete reason and evidence.
-3. When a required earlier gate is not PASS, first attempt to close it. If it cannot be closed, skip dependent actions and do only safe, independent work.
-4. Never fabricate results; expose or rotate secrets; delete unidentified data; change Pages production; or merge to `main`.
-5. Do not stop to ask questions. Record required decisions for Hemant under **OWNER ACTIONS**.
-6. After any code change: test, commit, wait for CI. If already deployed, redeploy only by the same verified procedure and rerun affected tests.
-7. **Pending is not a result.** Recheck pending workflows, deployments, and queries before finishing.
-8. End every reply with this exact field sequence: **GATE status | evidence | files changed | HEAD SHA | OWNER ACTIONS | next step**.
+1. A status may be **PASS** only when backed by a command result, GitHub run ID, live URL, or database/API query result. Otherwise use **BLOCKED**, **FAIL**, or **NOT TESTED**.
+2. **GATE-n refers only to Hemant's prompt number n.** A gate is scoped to that prompt's explicit acceptance criteria; it is not a reusable status for individual tasks or a prior checkpoint.
+3. All historical per-system results are **STATE CHECK** items, never GATEs. Rename all prior GATE-1 through GATE-7 checkpoint headings/statuses to STATE CHECK 1 through STATE CHECK 7. STATE CHECK items cannot unlock work.
+4. If a required gate for the current prompt is not PASS, try to close it first. If it cannot be closed, skip dependent actions and do only safe independent work.
+5. Never fabricate results; expose or rotate secrets; delete unidentified data; change Pages production; or merge to `main`.
+6. Do not stop to ask questions. Record decisions needed from Hemant under **OWNER ACTIONS**. Security-pattern review and dispositions are the execution agent's responsibility, not an owner action.
+7. After any code change: test, commit, wait for CI. If already deployed, redeploy only by the same verified procedure and rerun affected tests.
+8. **Pending is not a result.** Recheck workflows, deployments and queries before finishing.
+9. The remote GitHub branch HEAD is the source of truth. A local checkout or local working-tree status is not required. Record remote branch and HEAD evidence.
+10. D1 migration `0003_admin_sessions.sql` / migration version 3 is already applied. Verify it read-only only; **never re-apply it**.
+11. Worker version 32 has no commit-SHA provenance. It is not evidence that the tested code SHA was deployed. Only count a Worker deployment as verified against tested code when deployment/version metadata or an equivalent immutable artifact binds it to the exact tested SHA.
+12. End every reply with: **GATE status | evidence | files changed | HEAD SHA | OWNER ACTIONS | next step**.
 
 ## Live verification checkpoint — 2026-12-12
 
 This checkpoint supersedes older live-state claims where values differ. Historical checkpoints remain in place as history; do not treat them as current state.
 
-### GATE-1 — repository branch, HEAD and working tree
+### STATE CHECK 1 — repository branch, HEAD and working tree
 
-**GATE-1: BLOCKED** — remote state is now recorded, but the local working tree on Hemant's workstation could not be inspected from this session. No repository checkout or `.git` directory is mounted here, so no local `git status --short --branch` command was run. Cloudflare Pages reports `commit_dirty: false` for its own checkout of the current commit; that is not evidence about Hemant's local working tree.
+**STATE CHECK 1: PASS** — remote branch state is authoritative. The live GitHub branch API returned this branch and HEAD `3487b22c6f9370f47422feadc8981057f8a5bf01`. No local checkout is required or used.
 
 Evidence:
 - Live GitHub branch API: `GET https://api.github.com/repos/Mahakal777-art/marathi-design-studio/branches/feature%2Fmodel-3-local-business-offers`.
@@ -338,9 +342,9 @@ Evidence:
 - GitHub compare API: current HEAD `44fa7b3` is 3 commits ahead of recorded `835cb228ce3a2b108c1c7f798b73db82994a9b50` (the latter is behind); it is 54 commits ahead of `4be850ad02f70acaff6200a52d72d69391e3632f` (the latter is behind). Neither older SHA is the current HEAD.
 - Branch API reports `protected: false`, protection disabled, and no required status-check contexts. This is a merge-control gap; no branch-protection setting was changed.
 
-### GATE-2 — GitHub Actions CI
+### STATE CHECK 2 — GitHub Actions CI
 
-**GATE-2: PASS** — the current HEAD has a completed successful CI run.
+**STATE CHECK 2: PASS** — the current HEAD has a completed successful CI run.
 
 Evidence:
 - CI workflow run #183, ID `48967891363`: [GitHub Actions run](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48967891363).
@@ -354,9 +358,9 @@ Evidence:
 
 This CI result is not A001–A127 certification and does not supersede the recorded 79 PASS / 48 BLOCKED criterion register.
 
-### GATE-3 — Security workflow
+### STATE CHECK 3 — Security workflow
 
-**GATE-3: BLOCKED** — automated scanner checks passed, but current-run static-pattern manual review remains unresolved.
+**STATE CHECK 3: BLOCKED** — automated scanner checks passed, but current-run static-pattern manual review remains unresolved.
 
 Evidence:
 - Security Audit run #59, ID `48967891376`: [GitHub Actions run](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48967891376).
@@ -366,11 +370,11 @@ Evidence:
 - npm audit: 0 vulnerabilities. Gitleaks current-files and full-history JSON reports: 0 findings. Semgrep: 106 rules across 97 files, 0 findings, 0 errors. OSV-Scanner: 0 results. Preview verification: 25/25 paths HTTP 200 with CSP, HSTS, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy headers.
 - Current `static-pattern-review.json`: **58 matches** — 49 network-request patterns and 9 HTML-string-insertion patterns. All 58 have `manual_validation: PENDING`.
 - The artifact's `pattern-review-dispositions.json` points to old audit run `48824595838` and contains zero dispositions. It does not disposition the current run's 58 matches. Do not label the manual review complete.
-- Feature branch remains unprotected with no required checks (see GATE-1).
+- Feature branch remains unprotected with no required checks (see STATE CHECK 1).
 
-### GATE-4 — Worker deployment, version and traffic
+### STATE CHECK 4 — Worker deployment, version and traffic
 
-**GATE-4: PASS** — live API metadata and the deployed health endpoint agree that the Worker is active and its critical bindings respond.
+**STATE CHECK 4: PASS** — live API metadata and the deployed health endpoint agree that the Worker is active and its critical bindings respond.
 
 Evidence:
 - Worker: `marathi-design-studio-platform`.
@@ -379,11 +383,11 @@ Evidence:
 - Live health URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/api/health — HTTP 200, JSON `{"status":"ok","service":"marathi-design-studio-platform","assets":true,"db":true,"analytics":true}`.
 - Live Worker settings/version metadata lists bindings `ASSETS`, D1 binding `DB`, queue binding `ANALYTICS_QUEUE`, and secret binding names `ADMIN_VERIFICATION_TOKEN`, `PAYMENT_UPI_VPA`, `RATE_LIMIT_SALT`. Secret values were not read.
 - Version metadata has script ETag `c2529ec76156355fb4d5504eaa421eb598bb8bcc9d76cc46a5cb9267561e8085` and `source: wrangler`; deployment annotations do **not** contain a Git commit SHA. Do not claim that Worker version 32 is cryptographically tied to HEAD `44fa7b3`.
-- The older top-level note that version 30 was active is stale. The later version-32 checkpoint and this live API result agree.
+- The older top-level note that version 30 was active is stale. Version 32 is active, but it has no commit SHA and is not proof of tested-code deployment.
 
-### GATE-5 — Cloudflare Pages deployments
+### STATE CHECK 5 — Cloudflare Pages deployments
 
-**GATE-5: PASS** — the current feature preview and protected production deployment were inspected read-only.
+**STATE CHECK 5: PASS** — the current feature preview and protected production deployment were inspected read-only.
 
 Evidence:
 - Pages project: `marathi-design-studio-preview`; GitHub source `Mahakal777-art/marathi-design-studio`; production branch `main`; preview deployments enabled for all branches.
@@ -394,9 +398,9 @@ Evidence:
 - No Pages production deployment or configuration was changed.
 - The older preview IDs `619aed92-45f0-49ea-a8d0-dc3e44bd6d11` and `9d9d0b64...` are historical, not the latest preview deployment.
 
-### GATE-6 — D1 database and migrations
+### STATE CHECK 6 — D1 database and migrations
 
-**GATE-6: PASS** — direct read-only SQL confirms migrations 1, 2 and 3 are applied.
+**STATE CHECK 6: PASS** — direct read-only SQL confirms migrations 1, 2 and 3 are applied.
 
 Evidence:
 - Database: `mds-model3-preview`; ID `ad838324-4b62-46b8-af81-d500471cd72a`; Worker `DB` binding points to this exact ID.
@@ -410,9 +414,9 @@ Evidence:
 - **API metadata mismatch:** D1 database-list metadata reported `num_tables: 0`, while direct `sqlite_master` queries show 14 tables. Use the direct SQL result as the verified schema evidence; retain the discrepancy for follow-up.
 - No DDL, migration, data write, or cleanup was performed during this checkpoint.
 
-### GATE-7 — available credentials and tool permissions
+### STATE CHECK 7 — available credentials and tool permissions
 
-**GATE-7: BLOCKED for untested write scopes** — distinguish confirmed permission from tool availability.
+**STATE CHECK 7: BLOCKED for untested write scopes** — distinguish confirmed permission from tool availability.
 
 - **GitHub write:** YES. Repository metadata reports `permissions.admin: true` and `permissions.push: true`. GitHub file update capability is available. No merge to `main` is authorized.
 - **GitHub Actions:** READ access verified. Workflow runs, jobs, logs, and artifact metadata were retrieved for CI and Security Audit. Workflow dispatch/re-run permission was not tested.
@@ -427,8 +431,8 @@ Evidence:
 3. Current Worker is version 32 with 100% traffic; earlier version-30 state is stale. Version 32 has no commit-SHA annotation.
 4. Current Pages preview is `fcb1c624...` at commit `44fa7b3`; the current production deployment remains on `main` at `2f9425d`. Earlier preview deployment IDs are no longer current.
 5. D1 migration 3 is applied. The older statement that migration 3 was pending is superseded. Direct SQL reports 13 application tables, not 12; Cloudflare's D1 inventory field `num_tables: 0` conflicts with direct SQL's 14 total.
-6. Current Security Audit has 58 unresolved static-pattern entries; prior-run dispositions cannot clear them.
-7. Local workstation working-tree status remains unknown. `commit_dirty: false` applies only to the Cloudflare Pages checkout, not Hemant's local clone.
+6. Current Security Audit run #60 has 58 matches marked `PENDING`; the current task must classify each against the current source. Prior-run dispositions cannot clear them.
+7. Remote GitHub branch HEAD is the source of truth; no local checkout verification is required.
 8. Feature-branch protection and required checks remain disabled.
 
 ### OWNER ACTIONS
@@ -439,10 +443,114 @@ Evidence:
 
 ### Next steps
 
-1. Obtain a local checkout status from Hemant's actual working clone; run `git status --short --branch` and reconcile any uncommitted state before further branch edits.
-2. Review and disposition all 58 static-pattern candidates against the exact current artifact; create current-run dispositions tied to Security Audit run `48967891376`. Never reuse the historical disposition file as current evidence.
+1. Use the remote branch API and current HEAD for every future state check; do not request or infer local checkout status.
+2. Review and disposition each static-pattern candidate against the exact current source files and current artifact. Never reuse the historical disposition file as current evidence.
 3. Confirm the desired branch protection policy and required check names before changing protection settings.
 4. Add explicit commit-SHA provenance to the Worker deployment procedure before any future Worker deployment; do not infer the current version's source SHA.
 5. Keep Pages production and `main` unchanged. Continue only after earlier required gates are PASS.
 
 **Checkpoint disposition:** Remote GitHub, Actions, Worker, Pages and D1 state is recorded with live evidence and all known handover mismatches are listed. GATE-1 remains **BLOCKED** only because the local workstation working tree is not accessible in this session. Overall release remains **NO-GO / NOT CERTIFIED**.
+
+
+## Prompt 2 — current HEAD CI/security review and static-pattern disposition
+
+**Remote source of truth:** branch `feature/model-3-local-business-offers`, HEAD `3487b22c6f9370f47422feadc8981057f8a5bf01`.
+
+### GATE-1
+
+**GATE-1: PASS** — remote branch API returned the branch and exact HEAD SHA. A local checkout is not required. Evidence: GitHub branch API response, HTTP 200, commit `3487b22c6f9370f47422feadc8981057f8a5bf01`.
+
+### Current workflow evidence
+
+- CI run #184, ID `48996238328`, completed `success`; artifact `16625109467`, SHA-256 `c6db09d53943c4b5317aba433b708d31f47cd8041637678dba40ff25d6082039`. Run URL: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48996238328.
+- Security Audit run #60, ID `48996238308`, completed `success`; artifact `16625659957`, SHA-256 `a407fa480b9e7c1bf83acf396b0d36ac35eed8744d72edd9bd0671310ff9ea1d`. Run URL: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/48996238308.
+- Both artifact execution records pin the same branch and exact HEAD `3487b22c6f9370f47422feadc8981057f8a5bf01`.
+- CI artifact downloaded and inspected: 51 browser smoke PASS / 0 FAIL / 0 BLOCKED; deployed Worker browser smoke 50 PASS / 0 FAIL / 0 BLOCKED; npm audit 0 vulnerabilities; unit/model3/browser evidence files present.
+- Security artifact downloaded and inspected: npm audit 0 vulnerabilities; Gitleaks working tree and full history reports empty; Semgrep 106 rules / 97 files / 0 findings / 0 errors; OSV-Scanner report empty; preview verification exit code 0.
+- CI's one-time live Model 3 CRUD and UPI pending smoke step is **NOT TESTED** (the workflow step conclusion is `skipped`). No live CRUD, UPI payment, or live owner verification is claimed.
+- Security artifact `static-pattern-review.json` records 58 findings, all `manual_validation: PENDING`. The bundled disposition file references old run `48824595838`; it was not reused.
+- **GATE-2: BLOCKED** — although both workflows are green on the same SHA and all 58 source matches are reviewed below, the current Security Audit artifact still records each match as `PENDING`. The audit workflow does not yet consume this current review table as machine-verifiable dispositions. Do not claim zero undispositioned matches or GATE-2 PASS until a new audit artifact records and validates these dispositions.
+
+### Static-pattern review — all 58 current findings
+
+Review method: downloaded current run #60 artifact; fetched each listed source file from the current remote branch; inspected the matching lines and the relevant caller, data source, route guard, cache guard, or test fixture. `SAFE` means the source was read and the matched operation was verified to use fixed/validated data or an expected request boundary. `ACCEPTED RISK` is limited to the preserved legacy reference, excluded from the deployed asset allow-list by `.assetsignore`. No critical or high exploitable finding was identified in these 58 matches; therefore no code fix or new regression test was warranted from this inventory alone. Existing relevant tests are identified in the reason column.
+
+| file:line | pattern | disposition | reason | priority |
+|---|---|---|---|---|
+| `functions/api/[[path]].js:11` | `fetch(` | SAFE | Calls only the configured Pages service binding with the original incoming request; missing binding and thrown errors fail closed with 503/502. | Low |
+| `functions/o/[[path]].js:11` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for public offer routes; no caller-controlled destination URL. | Low |
+| `js/app.mjs:675` | `fetch(` | SAFE | Fixed relative `/api/offers` POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
+| `js/app.mjs:682` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
+| `js/app.mjs:688` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to `disable|delete`; owner token required. | Medium |
+| `js/app.mjs:695` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
+| `js/app.mjs:701` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
+| `js/app.mjs:754` | `.innerHTML` | SAFE | `content` is a fixed local object of four authored HTML strings; selected by `data-modal` and fallback empty string. No merchant/user data is interpolated. | Low |
+| `js/app.mjs:787` | `.innerHTML` | SAFE | Festival label/category comes from imported constant `FESTIVALS` catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
+| `js/offer-page.mjs:2` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against `EVENTS`. | Low |
+| `js/owner.mjs:8` | `fetch(` | SAFE | Request helper receives only fixed internal admin API paths from its two call sites; response values are rendered using `textContent`/DOM nodes. | Medium |
+| `js/owner.mjs:68` | `fetch(` | SAFE | Fixed same-origin admin-session endpoint; token format checked before sending; token is held in memory and session token in sessionStorage. | Medium |
+| `legacy/index.legacy.html:794` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference. `.assetsignore` denies all by default and allow-lists current entry points/assets; legacy directory is not in deployed runtime asset allow-list. | Low |
+| `legacy/index.legacy.html:795` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; list items use `textContent` for catalog quotes. File is preserved byte-for-byte. | Low |
+| `legacy/index.legacy.html:818` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; invitation categories are keys from fixed `INV` catalog. | Low |
+| `legacy/index.legacy.html:823` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; business categories are keys from fixed `BIZ` catalog. | Low |
+| `legacy/index.legacy.html:831` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; colors are fixed `TEXT_COLORS` values. | Low |
+| `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; festival content derives from fixed `FESTIVALS` catalog and numeric date difference. | Low |
+| `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Embedded service-worker code in excluded legacy reference; current application registers root `sw.js`, not this inline legacy registration. | Low |
+| `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; modal markup comes from fixed legacy `MODALS` constant. | Low |
+| `sw.js:38` | `fetch(` | SAFE | Navigation fetch occurs only after GET and same-origin checks; `/api/` and `/o/` bypass all caching. | Low |
+| `sw.js:55` | `fetch(` | SAFE | Cache-miss fetch is restricted by the same GET/same-origin guards; only successful non-opaque response is cached. | Low |
+| `tools/model3-tests.mjs:94` | `fetch(` | SAFE | String assertion against Worker source; no network request. | Info |
+| `tools/model3-tests.mjs:102` | `fetch(` | SAFE | Unit test invokes Worker with synthetic `Request` and mocked bindings. | Info |
+| `tools/model3-tests.mjs:110` | `fetch(` | SAFE | Unit test invokes Worker root route with synthetic request and mock ASSETS binding. | Info |
+| `tools/model3-tests.mjs:173` | `fetch(` | SAFE | Unit test asserts unauthenticated admin request is denied; synthetic request. | Info |
+| `tools/model3-tests.mjs:174` | `fetch(` | SAFE | Unit test asserts authenticated admin request using synthetic session fixture. | Info |
+| `tools/model3-tests.mjs:176` | `fetch(` | SAFE | Unit test checks invalid admin filter returns 400; synthetic request. | Info |
+| `tools/model3-tests.mjs:180` | `fetch(` | SAFE | Unit test renders owner route with synthetic request; no external fetch. | Info |
+| `tools/model3-tests.mjs:214` | `fetch(` | SAFE | Unit test creates synthetic admin login request with test-only token fixture and mocked D1. | Info |
+| `tools/model3-tests.mjs:217` | `fetch(` | SAFE | Unit test checks valid synthetic admin session against mocked D1. | Info |
+| `tools/model3-tests.mjs:219` | `fetch(` | SAFE | Unit test checks tampered synthetic session rejection. | Info |
+| `tools/model3-tests.mjs:221` | `fetch(` | SAFE | Unit test checks expired synthetic session rejection. | Info |
+| `tools/model3-tests.mjs:222` | `fetch(` | SAFE | Unit test performs second synthetic login to test session revocation. | Info |
+| `tools/model3-tests.mjs:224` | `fetch(` | SAFE | Unit test performs synthetic logout request and asserts 200. | Info |
+| `tools/model3-tests.mjs:226` | `fetch(` | SAFE | Unit test confirms revoked synthetic session cannot access admin route. | Info |
+| `tools/model3-tests.mjs:258` | `fetch(` | SAFE | Unit test sends synthetic request through Worker payment transition and mocked D1. | Info |
+| `tools/model3-tests.mjs:276` | `fetch(` | SAFE | Health unit test invokes Worker with mock ASSETS, DB and queue bindings. | Info |
+| `tools/model3-tests.mjs:313` | `fetch(` | SAFE | Concurrency unit test sends six synthetic create-offer requests to Worker; no real network. | Info |
+| `tools/model3-tests.mjs:320` | `fetch(` | SAFE | Unit test updates synthetic offer through Worker and mock D1. | Info |
+| `tools/model3-tests.mjs:322` | `fetch(` | SAFE | Unit test disables synthetic offer through Worker and mock D1. | Info |
+| `tools/model3-tests.mjs:324` | `fetch(` | SAFE | Unit test confirms invalid synthetic owner token is denied. | Info |
+| `tools/model3-tests.mjs:351` | `fetch(` | SAFE | Payment intent unit test uses synthetic offer, VPA fixture and mock D1. | Info |
+| `tools/model3-tests.mjs:353` | `fetch(` | SAFE | UTR submission unit test uses synthetic payment reference and mock D1; entitlement remains pending. | Info |
+| `tools/model3-tests.mjs:355` | `fetch(` | SAFE | Duplicate synthetic UTR unit test expects conflict and no entitlement. | Info |
+| `tools/model3-tests.mjs:369` | `fetch(` | SAFE | Owner-payment test asserts unauthenticated synthetic verification does not write to mock D1. | Info |
+| `tools/model3-tests.mjs:370` | `fetch(` | SAFE | Owner-payment test asserts missing UTR blocks synthetic verification. | Info |
+| `tools/model3-tests.mjs:372` | `fetch(` | SAFE | Owner-payment test performs synthetic verification after test fixture supplies UTR; mock D1 only. | Info |
+| `tools/model3-tests.mjs:379` | `fetch(` | SAFE | Owner-payment test performs synthetic reversal and asserts entitlement revocation in mock D1. | Info |
+| `tools/model3-tests.mjs:389` | `fetch(` | SAFE | Health test invokes Worker directly with synthetic request and empty ASSETS binding. | Info |
+| `tools/model3-tests.mjs:391` | `fetch(` | SAFE | Root asset failure test invokes Worker directly with synthetic request; asserts fail-closed 503. | Info |
+| `tools/model3-tests.mjs:401` | `fetch(` | SAFE | Disabled-offer test invokes Worker directly with a mock D1 row; asserts no private offer content leaks. | Info |
+| `tools/model3-tests.mjs:409` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
+| `tools/verify.mjs:272` | `fetch(` | SAFE | CI verifier fetches only `http://127.0.0.1:<ephemeral-port>` from its own local static test server. | Info |
+| `worker/src/index.mjs:251` | `fetch(` | SAFE | Uses the configured Cloudflare `ASSETS` binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
+| `worker/src/index.mjs:281` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin `/api/admin/*` paths; response values rendered with textContent/DOM nodes. | Medium |
+| `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
+| `worker/src/index.mjs:377` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+
+### Alert feature availability
+
+- `GET /repos/Mahakal777-art/marathi-design-studio/dependabot/alerts?per_page=100`: GitHub API returned **401 Requires authentication** through the available API access path. Dependabot alert state is **NOT ACCESSIBLE / NOT TESTED**, not claimed disabled.
+- `GET /repos/Mahakal777-art/marathi-design-studio/code-scanning/alerts?per_page=100`: **401 Requires authentication**. Code Scanning alert state is **NOT ACCESSIBLE / NOT TESTED**, not claimed disabled.
+- `GET /repos/Mahakal777-art/marathi-design-studio/secret-scanning/alerts?per_page=100`: **401 Requires authentication**. Secret Scanning alert state is **NOT ACCESSIBLE / NOT TESTED**, not claimed disabled.
+- `.github/dependabot.yml` is absent on the current branch (GitHub contents API 404). This establishes no committed Dependabot config at that path, not whether Dependabot is enabled in repository settings.
+- Scanner evidence remains available separately: Gitleaks 0 findings in current files/history, Semgrep 0 findings, OSV-Scanner 0 results, npm audit 0 vulnerabilities.
+
+### D1 and Worker deployment guardrails
+
+- Migration 3 (`0003_admin_sessions.sql`) remains already applied. Only read-only verification is permitted; never re-apply.
+- Worker version 32 remains active but has no commit SHA. It does not count as a verified deployment of the tested source SHA.
+- No Worker deployment, Pages production change, D1 write, DDL, migration apply, or live payment/CRUD smoke was performed.
+
+### OWNER ACTIONS
+
+- None for the 58 static-pattern classifications; this review is execution-agent responsibility.
+- Repository owner may need to grant/enable authenticated access for Dependabot, Code Scanning and Secret Scanning alert review. No alert setting was changed.
