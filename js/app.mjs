@@ -111,7 +111,7 @@ async function saveActiveProject(projectToSave = activeProject) {
     setSaveStatus(storage.mode === "memory" ? "या सत्रात बदल जतन झाले. ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत." : "तुमचे सर्व बदल जतन झाले.", storage.mode === "memory" ? "warning" : "success");
     renderProjectSelect();
   }).catch((error) => {
-    setSaveStatus("डिझाईन जतन करता आले नाही.", "error"); appError("प्रकल्प सेव्ह करता आला नाही. जागा किंवा ब्राउझर स्टोरेज तपासा.", error);
+    setSaveStatus("डिझाईन जतन करता आले नाही.", "error"); appError("डिझाईन जतन करता आले नाही. कृपया डिव्हाइसवरील जागा तपासा.", error);
     throw error;
   });
   return saveChain;
@@ -190,10 +190,10 @@ async function openProject(projectId) {
   let project = projects.find((item) => item.id === projectId) || await storage.getProject(projectId);
   if (!project) return;
   const validation = validateProject(project);
-  if (!validation.ok) { appError("हा प्रकल्प उघडता आला नाही; त्याचा डेटा अवैध आहे.", new Error(validation.errors.join("; "))); return; }
+  if (!validation.ok) { appError("ही डिझाईन उघडता आली नाही; कृपया दुसरी डिझाईन निवडा.", new Error(validation.errors.join("; "))); return; }
   const idx = projects.findIndex((item) => item.id === project.id);
   if (idx >= 0) projects[idx] = project; else projects.push(project);
-  await setActiveProject(project); await storage.setMeta("last-active-project", project.id); setSaveStatus("जतन केलेला प्रकल्प उघडला", "success");
+  await setActiveProject(project); await storage.setMeta("last-active-project", project.id); setSaveStatus("जतन केलेली डिझाईन उघडली", "success");
 }
 function renderProjectSelect() {
   const select = $("#projectSelect"); if (!select) return;
@@ -208,7 +208,7 @@ function renderProjectSelect() {
 }
 function renderStudioTabs() {
   const tab = TAB_BY_STUDIO[currentStudio()];
-  $$(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
+  $$$(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${tab}`));
   $("#step1")?.classList.add("active");
   $("#step2")?.classList.toggle("active", false); $("#step3")?.classList.toggle("active", false);
@@ -443,7 +443,7 @@ async function uploadImage(slot, file) {
     if (slot === "bg") renderThemes();
     hydrateForm(); toast("फोटो यशस्वीपणे सेव्ह झाला.");
     if (oldAsset) console.info("Previous asset retained for project history compatibility:", oldAsset);
-  } catch (error) { appError(error.message || "फोटो अपलोड करता आला नाही.", error); }
+  } catch (error) { appError("फोटो जोडता आला नाही. कृपया दुसरा फोटो निवडा.", error); }
 }
 function removeImage(slot) {
   if (!activeProject.content.assetIds?.[slot]) return;
@@ -484,13 +484,13 @@ async function newProject(starter = false) {
   await flushActiveProject();
   const studioId = currentStudio();
   const project = starter ? createStarterProject(studioId) : createStudioProject(studioId);
-  if (!starter) project.title = `${STUDIO_TITLES[studioId]} · नवीन प्रकल्प`;
+  if (!starter) project.title = `${STUDIO_TITLES[studioId]} · नवीन डिझाईन`;
   projects.push(project); await storage.saveProject(project); await setActiveProject(project); await storage.setMeta("last-active-project", project.id); toast(starter ? "नमुना डिझाईन तयार झाले." : "नवीन डिझाईन तयार झाले.");
 }
 async function deleteCurrentProject() {
   if (!activeProject) return;
   const deleting = activeProject;
-  if (!confirm(`"${deleting.title || STUDIO_TITLES[deleting.studioId]}" प्रकल्प हटवायचा आहे का? इतर प्रकल्प सुरक्षित राहतील.`)) return;
+  if (!confirm(`"${deleting.title || STUDIO_TITLES[deleting.studioId]}" ही डिझाईन हटवायची आहे का? इतर डिझाईन्स सुरक्षित राहतील.`)) return;
   await flushActiveProject();
   const removedAssetIds = await storage.deleteProject(deleting.id);
   for (const assetId of removedAssetIds) assetCache.invalidate(assetId);
@@ -506,7 +506,7 @@ async function deleteCurrentProject() {
   }
   await storage.setMeta("last-active-project", activeProject.id);
   renderProjectSelect();
-  toast("प्रकल्प हटवला. इतर प्रकल्प आणि वापरलेले फोटो सुरक्षित आहेत.");
+  toast("डिझाईन हटवले. इतर डिझाईन्स आणि वापरलेले फोटो सुरक्षित आहेत.");
 }
 async function switchStudio(tab) {
   const studioId = STUDIO_BY_TAB[tab]; if (!studioId) return;
@@ -566,14 +566,14 @@ function bindStudioForms() {
     void renderer.loadProjectAssets().catch((error) => appError("बायोडाटा फोटो अपडेट करता आला नाही.", error));
     toast("बायोडाटा माहिती रिकामी केली.");
   });
-  $$(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
-  $('[data-goto]').forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
+  $$$(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
+  $$("[data-goto]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
 }
 function bindStudioDiscovery() {
   const search = $("#studioSearch");
   const filterRoot = $("#studioFilters");
   const emptyState = $("#studioSearchEmpty");
-  const cards = $(".studio-discovery-card");
+  const cards = $$(".studio-discovery-card");
   if (!search || !filterRoot || !emptyState || !cards.length) return;
 
   let activeFilter = "all";
@@ -619,7 +619,7 @@ function bindSharedDesignControls() {
   $("#watermark").addEventListener("click", () => setSwitch("watermark", "watermark"));
   $("#sizeSeg").addEventListener("click", (event) => { const button = event.target.closest("[data-s]"); if (button) selectFormat(button.dataset.s); });
   $("#advancedSizeSelect").addEventListener("change", (event) => selectFormat(event.target.value));
-  $("#cropModeToggle").addEventListener("click", () => { const on = !renderer.cropMode; renderer.setCropMode(on); $("#cropModeToggle").setAttribute("aria-pressed", String(on)); $("#cropModeToggle").classList.toggle("active", on); toast(on ? "फोटो Crop मोड सुरू: फोटो हलवा / स्क्रोलने Zoom" : "फोटो Crop मोड बंद"); });
+  $("#cropModeToggle").addEventListener("click", () => { const on = !renderer.cropMode; renderer.setCropMode(on); $("#cropModeToggle").setAttribute("aria-pressed", String(on)); $("#cropModeToggle").classList.toggle("active", on); toast(on ? "फोटोची जागा बदलण्यासाठी फोटो हलवा; आकार बदलण्यासाठी स्क्रोल करा." : "फोटोची जागा बदलणे बंद केले."); });
   for (const [slot, config] of Object.entries(PHOTO_CONFIG)) {
     if (config.input) $("#" + config.input).addEventListener("change", (event) => uploadImage(slot, event.target.files?.[0]));
     if (config.remove) $("#" + config.remove).addEventListener("click", () => removeImage(slot));
@@ -673,16 +673,16 @@ async function createOfferLink(){
  const idem=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("");
  const response=await fetch("/api/offers",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idem},body:JSON.stringify(payload)});
  const data=await response.json();if(!response.ok)throw new Error("ऑफर प्रकाशित करता आली नाही. कृपया माहिती तपासून पुन्हा प्रयत्न करा.");
- localStorage.setItem(offerOwnerKey(data.slug),ownerToken);localStorage.setItem("mds_active_offer_slug",data.slug);showOfferLink(data.slug,data.url);$("#offerOwnerTokenPanel").hidden=false;$("#offerOwnerTokenValue").textContent=ownerToken;toast("ऑफर लिंक प्रकाशित झाली. मालक टोकन एकदाच दाखवले आहे; ते सुरक्षित ठेवा.");
+ localStorage.setItem(offerOwnerKey(data.slug),ownerToken);localStorage.setItem("mds_active_offer_slug",data.slug);showOfferLink(data.slug,data.url);$("#offerOwnerTokenPanel").hidden=false;$("#offerOwnerTokenValue").textContent=ownerToken;toast("ऑफर लिंक प्रकाशित झाली. व्यवस्थापन कोड एकदाच दाखवला आहे; तो सुरक्षित ठेवा.");
 }
 async function updateOfferLink(){
- const slug=activePublishedOffer();if(!slug)throw new Error("या ब्राउझरमध्ये ऑफरचे मालक टोकन उपलब्ध नाही.");
+ const slug=activePublishedOffer();if(!slug)throw new Error("या डिव्हाइसवर ऑफरचा व्यवस्थापन कोड उपलब्ध नाही.");
  const {payload}=currentOfferPayload();delete payload.owner_token;
  const response=await fetch("/api/offers/"+slug,{method:"PUT",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify(payload)});
  const data=await response.json();if(!response.ok)throw new Error("ऑफर अपडेट करता आली नाही. कृपया पुन्हा प्रयत्न करा.");showOfferLink(slug,data.url,data.state);toast("ऑफर अपडेट झाली.");
 }
 async function changeOfferState(action){
- const slug=activePublishedOffer();if(!slug)throw new Error("मालक टोकन उपलब्ध नाही.");
+ const slug=activePublishedOffer();if(!slug)throw new Error("व्यवस्थापन कोड उपलब्ध नाही.");
  if(action==="delete"&&!confirm("ही सार्वजनिक ऑफर आणि तिची माहिती हटवायची आहे का?"))return;
  const response=await fetch("/api/offers/"+slug+"/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:"{}"});
  const data=await response.json();if(!response.ok)throw new Error("ऑफरमध्ये बदल करता आला नाही. कृपया पुन्हा प्रयत्न करा.");
@@ -690,7 +690,7 @@ async function changeOfferState(action){
  else{$("#btnDisableOffer").hidden=true;offerStatus("ऑफर बंद केली. सार्वजनिक लिंक आता निष्क्रिय आहे.","disabled");}
 }
 async function startDirectUpiPayment(planCode){
- const slug=activePublishedOffer();if(!slug)throw new Error("पेमेंट सुरू करण्यासाठी आधी ऑफर प्रकाशित करा.");
+ const slug=activePublishedOffer();if(!slug)throw new Error("पेमेंट सुरू करण्यापूर्वी व्यवसायाची ऑफर प्रकाशित करा.");
  const response=await fetch("/api/offers/"+slug+"/payments",{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify({plan_code:planCode})});
  const data=await response.json();if(!response.ok)throw new Error("पेमेंट सुरू करता आले नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.");
  $("#paymentResult").hidden=false;$("#upiPayLink").href=data.upi_uri;const qrUrl="/api/payments/"+data.payment_ref+"/qr.svg";$("#paymentQrImage").src=qrUrl;$("#downloadPaymentQr").href=qrUrl;$("#paymentQrPanel").hidden=false;$("#paymentVpa").textContent=data.upi_vpa;$("#paymentStatus").textContent="पेमेंट संदर्भ: "+data.payment_ref+" · ₹"+(data.amount_paise/100).toFixed(2)+" · पडताळणी बाकी";$("#btnCopyPaymentReference").dataset.reference=data.payment_ref;$("#paymentResult").dataset.reference=data.payment_ref;$("#btnSharePaymentInstructions").dataset.message="Marathi Design Studio पेमेंट सूचना\\nरक्कम: ₹"+(data.amount_paise/100).toFixed(2)+"\\nUPI ID: "+data.upi_vpa+"\\nरेफरन्स: "+data.payment_ref+"\\nपेमेंट पूर्ण केल्यानंतर बँक व्यवहार क्रमांक नोंदवा. पडताळणी पूर्ण झाल्यावर सदस्यता सुरू होईल.";
@@ -707,7 +707,7 @@ function bindOfferControls(){
  $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError(error.message,error)));
  $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError(error.message,error)));
  $("#btnCopyOfferLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#offerPublicLink").href);toast("ऑफर लिंक कॉपी झाली.");}catch{appError("लिंक कॉपी करता आली नाही.");}});
- $("#btnCopyOfferOwnerToken").addEventListener("click",async()=>{const token=$("#offerOwnerTokenValue").textContent;if(!token)return;try{await navigator.clipboard.writeText(token);$("#offerOwnerTokenPanel").hidden=true;$("#offerOwnerTokenValue").textContent="";toast("मालक टोकन कॉपी झाले. ते सुरक्षित ठेवा.");}catch{appError("मालक टोकन कॉपी करता आले नाही.");}});
+ $("#btnCopyOfferOwnerToken").addEventListener("click",async()=>{const token=$("#offerOwnerTokenValue").textContent;if(!token)return;try{await navigator.clipboard.writeText(token);$("#offerOwnerTokenPanel").hidden=true;$("#offerOwnerTokenValue").textContent="";toast("व्यवस्थापन कोड कॉपी झाला. तो सुरक्षित ठेवा.");}catch{appError("व्यवस्थापन कोड कॉपी करता आला नाही.");}});
  $("#btnShareOfferLink").addEventListener("click",async()=>{const link=$("#offerPublicLink").href;try{if(navigator.share)await navigator.share({title:"व्यवसायाची ऑफर",url:link});else window.open("https://wa.me/?text="+encodeURIComponent(link),"_blank","noopener,noreferrer");}catch(error){if(error.name!=="AbortError")appError("लिंक शेअर करता आली नाही.",error);}});
  $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError(error.message,error)));
  $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError(error.message,error)));
@@ -724,11 +724,11 @@ function bindActions() {
   $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
   $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });
   $("#btnReset").addEventListener("click", async () => {
-    if (!confirm("सर्व जतन केलेले प्रकल्प, फोटो आणि फॉर्म माहिती रीसेट करायची आहे का? हे बदल परत मिळवता येणार नाहीत.")) return;
+    if (!confirm("सर्व जतन केलेल्या डिझाईन्स, फोटो आणि भरलेली माहिती पुसायची आहे का? हे बदल परत मिळवता येणार नाहीत.")) return;
     try {
       await storage.clearAll();
       for (const key of ["ms_state", "ms_form", "ms_images", "ms_installDismissed"]) localStorage.removeItem(key);
-      projects = []; const fresh = createStudioProject(currentStudio()); projects.push(fresh); await storage.saveProject(fresh); await setActiveProject(fresh); await storage.setMeta("last-active-project", fresh.id); toast("सर्व प्रकल्प रीसेट केले.");
+      projects = []; const fresh = createStudioProject(currentStudio()); projects.push(fresh); await storage.saveProject(fresh); await setActiveProject(fresh); await storage.setMeta("last-active-project", fresh.id); toast("सर्व डिझाईन्स रीसेट केल्या.");
     } catch (error) { appError("रीसेट अयशस्वी.", error); }
   });
   $("#btnShareSite").addEventListener("click", async () => {
@@ -795,7 +795,7 @@ function setupInstallPrompt() {
     if (!parseLocal("installDismissed", false)) $("#installBanner").classList.add("show");
   });
   const install = async () => {
-    if (!deferredInstallPrompt) { toast('ब्राउझर मेनूमधून "Add to Home Screen" निवडा', 3200); return; }
+    if (!deferredInstallPrompt) { toast('ब्राउझर मेनूमधून "मुख्य स्क्रीनवर जोडा" निवडा', 3200); return; }
     deferredInstallPrompt.prompt(); const result = await deferredInstallPrompt.userChoice;
     toast(result.outcome === "accepted" ? "📲 अ‍ॅप इन्स्टॉल झाले!" : "इन्स्टॉल रद्द केले."); deferredInstallPrompt = null; $("#installBanner").classList.remove("show");
   };

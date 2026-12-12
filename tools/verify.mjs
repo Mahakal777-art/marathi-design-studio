@@ -174,7 +174,7 @@ async function checkStudioDiscovery() {
     throw new Error(`Expected 4 studio discovery cards, found ${cardCount}.`);
   }
 
-  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();") || !app.includes('const cards = $(".studio-discovery-card");') || !app.includes("$('[data-goto]').forEach(")) {
+  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();") || !app.includes('$$(".tabs [data-tab]").forEach') || !app.includes('const cards = $$(".studio-discovery-card");') || !app.includes("$$("[data-goto]").forEach(")) {
     throw new Error("Studio discovery search and filters must be bound during application startup.");
   }
 
@@ -200,6 +200,7 @@ async function checkCustomerFacingCopy() {
     "बँक व्यवहार क्रमांक नोंदवा"
   ]) if (!customerSources.includes(marker)) throw new Error(`Customer-friendly Marathi copy is missing: ${marker}`);
   if (html.includes('id="appStatus"')) throw new Error("Internal editor status must not be rendered in the customer interface.");
+  if (!app.includes('$$(".tabs [data-tab]").forEach') || !app.includes('$$("[data-goto]").forEach') || !app.includes('const cards = $$(".studio-discovery-card");')) throw new Error("Studio navigation and discovery controls must bind all matching elements.");
   console.log("✓ Customer-facing Marathi copy and technical-content separation checks passed");
 }
 
