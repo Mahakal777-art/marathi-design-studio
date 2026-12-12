@@ -130,3 +130,40 @@ Source inspection confirms:
 - `python tools/live-model3-e2e.py` (synthetic live CRUD; payment path is skipped when `LIVE_SKIP_PAYMENT=1`)
 
 **Last verified result:** CI run `48938348470` succeeded, with live Worker smoke, synthetic offer CRUD, and 50/50 live Worker browser scenarios. Production readiness remains **NOT CERTIFIED**.
+
+## 10. Independent continuation audit — 2026-12-12
+
+### GitHub verification after checkpoint
+
+- Repository metadata confirms the default branch is `main`; authenticated repository permission includes admin/push.
+- Feature branch HEAD is now confirmed as `fa8f1916fbb9b5085ca9e41451a23c14b35cf29d`, parent `31e078ca41835e16441a2273ae738cecbc0be4f7`.
+- Handover file is present on the feature branch; its content matches the commit's new 132-line addition.
+- CI Run `48940083643` (run #120) is associated with the exact `fa8f191...` commit. At the latest inspection it was `in_progress`; deployed Worker Playwright was still running. The live Model 3 CRUD and UPI-pending step was marked `skipped`, so this run must not be reported as full payment verification.
+- Feature branch API reports `protected: false`; no branch protection or required status checks are enforced for this branch at present. Do not enable protection until the intended merge/release workflow and all required status-check names are established.
+
+### Independently confirmed documentation conflict
+
+- `docs/A001-A127-TRACEABILITY.md` contains 127 unique IDs and its recorded statuses are 79 PASS / 48 BLOCKED.
+- `docs/ACCEPTANCE-RESULTS.md` currently says 25 PASS / 102 BLOCKED and explicitly describes a different historical browser evidence baseline.
+- These values cannot both describe the same evidence snapshot. Do not overwrite either count by assumption. Reconcile each criterion against its criterion-level evidence and date; retain historical results separately where appropriate.
+- `README.md` states production deployment is intentionally separate from CI and requires explicit release authorization.
+- `worker/wrangler.toml` identifies Worker `marathi-design-studio-platform` with D1 `mds-model3-preview`, plus ASSETS and ANALYTICS_QUEUE bindings. This Worker config is not proof that the deployed version was built from the current Git commit.
+- `tools/live-model3-e2e.py` has a payment path gated by `LIVE_SKIP_PAYMENT`. When enabled it creates a pending Pro monthly order, checks UPI intent/QR, submits a synthetic UTR and checks duplicate rejection. It deliberately does not verify the payment; it prints the payment reference for manual D1 cleanup, and its finally block deletes the offer but does not delete the payment order/events/entitlement rows. Therefore this script is NOT yet a safe self-cleaning payment test and must not be enabled against a shared/live database until cleanup is implemented and independently verified.
+
+### Newly identified release-control issue
+
+- GitHub branch metadata currently reports `protected: false`; there are no enforced required checks for this feature branch.
+- This is a governance/merge-control gap, not proof of application runtime failure. Establish required checks only after determining the stable job/check names and intended release branch strategy.
+
+### Next exact engineering actions
+
+1. Inspect run #120 to completion and record its final result; do not infer from currently completed steps.
+2. Reconcile acceptance status criterion-by-criterion, keeping the detailed traceability register as the source of IDs and evidence. Update the summary only after evidence review.
+3. Implement a cleanup-safe preview payment lifecycle harness: create unique synthetic payment, exercise pending UTR/duplicate UTR, remove only rows keyed to that test reference inside a guaranteed finally/cleanup path, verify zero residual payment/order/event/entitlement rows, and preserve audit records unless the schema explicitly identifies test-only audit rows.
+4. Test concurrency-safe idempotency and owner session expiry on preview/test resources, not shared production data.
+5. Establish a Worker deployment workflow from a pinned Git SHA, with preview deployment and health/commit metadata verification before any production deployment. Keep the current Worker version and Pages production deployment unchanged until the candidate path is proven.
+6. Extend the route matrix with exact methods/status/MIME/cache/redirect/response checks; keep `/editor` classified as unsupported unless an intentional alias is specified.
+7. Re-run current-branch security scans and map each result to this commit.
+8. Update this handover again with evidence and a precise commit/deployment relationship.
+
+**Audit disposition:** Repository continuity and the new handover commit are verified. Run #120 is still in progress at inspection time. Production certification remains NO-GO. No production resources were changed by this audit.
