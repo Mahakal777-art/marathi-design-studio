@@ -82,6 +82,9 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           echo "Cloudflare credential names are configured; values are not printed."
 
+      - name: Validate Wrangler bindings, queue consumer, DLQ and settings
+        run: python tools/verify-worker-config.py
+
       - name: Build exact SHA with Wrangler dry run
         working-directory: worker
         shell: bash
