@@ -1,0 +1,119 @@
+name: Marathi Design Studio Worker Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Exact 40-character Git commit SHA to build
+        required: true
+        type: string
+      dry_run:
+        description: Build and validate only; never change the live Worker
+        required: true
+        default: true
+        type: boolean
+      confirm_deploy:
+        description: Must be YES to allow the separate live deployment step
+        required: true
+        default: "NO"
+        type: choice
+        options:
+          - "NO"
+          - "YES"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mds-worker-deploy-marathi-design-studio-platform
+  cancel-in-progress: false
+
+jobs:
+  worker:
+    name: Exact-SHA Worker build, tests and deployment gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+    steps:
+      - name: Checkout the requested immutable commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+          fetch-depth: 0
+
+      - name: Validate exact SHA and approved branch ancestry
+        shell: bash
+        env:
+          REQUESTED_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$REQUESTED_SHA"
+          git fetch --no-tags origin feature/model-3-local-business-offers
+          git merge-base --is-ancestor "$REQUESTED_SHA" FETCH_HEAD
+          printf 'BUILD_SHA=%s\n' "$REQUESTED_SHA" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+
+      - name: Run application verifier and unit tests
+        run: npm test
+
+      - name: Run Model 3 Worker regression tests
+        run: npm run test:model3
+
+      - name: Verify deployment credentials are present
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          echo "Cloudflare credential names are configured; values are not printed."
+
+      - name: Build exact SHA with Wrangler dry run
+        working-directory: worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.53.0 deploy --dry-run \
+            --outdir "$RUNNER_TEMP/worker-dry-run" \
+            --var "BUILD_SHA:$BUILD_SHA"
+          test -s "$RUNNER_TEMP/worker-dry-run/index.js"
+          echo "Dry-run bundle exists for $BUILD_SHA; no Worker deployment was performed."
+
+      - name: Require explicit live-deploy confirmation
+        if: ${{ !inputs.dry_run && inputs.confirm_deploy != 'YES' }}
+        run: |
+          echo "Refusing live deployment: confirm_deploy must be YES."
+          exit 1
+
+      - name: Deploy exact SHA to the configured Worker
+        if: ${{ !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
+        working-directory: worker
+        run: |
+          npx --yes wrangler@4.53.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
+            --message "Git SHA $BUILD_SHA"
+
+      - name: Verify deployed SHA and live Worker smoke
+        if: ${{ !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, urllib.request
+          url = os.environ["LIVE_BASE_URL"].rstrip("/") + "/api/health"
+          with urllib.request.urlopen(url, timeout=30) as response:
+              assert response.status == 200
+              data = json.load(response)
+          expected = os.environ["BUILD_SHA"]
+          assert data.get("commit_sha") == expected, (data.get("commit_sha"), expected)
+          assert data.get("status") == "ok"
+          assert data.get("assets") is True and data.get("db") is True and data.get("analytics") is True
+          print("PASS: deployed Worker health reports exact SHA and all bindings are healthy")
+          PY
+          python tools/live-worker-smoke.py
