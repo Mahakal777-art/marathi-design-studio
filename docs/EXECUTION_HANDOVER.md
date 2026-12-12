@@ -1031,3 +1031,12 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - The three blocks together cover all A001–A127 IDs, with the original traceability wording preserved. Current fresh reassessment totals: **78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL = 127**. The former 79-PASS figure was not reused.
 - Open evidence gaps include overflow warnings/export blocking, offline full module-graph/update/cache tests, network-egress capture, three-step/date-controlled festival/install/share API tests, actual physical-device checks, and the Pages-preview HTTP 403 restriction.
 - Next exact action: reconcile the four committed block totals and current CI/security runs, then resume GATE-8 live route/API audit after a tag-only preview deployment of the current tested SHA. Do not tag unless CI and Security are green on the exact same SHA.
+
+
+## Phase C — GATE-9 reassessment complete — 2026-12-13 Asia/Kolkata
+
+- All 127 IDs have been reassessed in five committed blocks under `docs/acceptance-reassessment/`.
+- Source wording validation: 127 source rows; 127 report rows; 0 duplicate IDs; 0 missing IDs; 0 unexpected IDs; 0 wording mismatches.
+- Current fresh total: 78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL = 127.
+- The old 79-PASS report was not reused. Device-only evidence remains separate and is listed in `docs/acceptance-reassessment/PHYSICAL-DEVICE-CHECKLIST.md`.
+- Next exact action: finish GATE-8 live route/method/asset validation after the latest SHA is CI+Security green and a `worker-preview-*` tag can safely deploy only the preview Worker.
