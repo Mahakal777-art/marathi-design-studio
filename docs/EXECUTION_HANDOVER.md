@@ -754,3 +754,77 @@ Supersedes bookmark `00000028-00000000-0000513f-78e39707a55fe9a5b15671c5d08129e0
 
 - CI run `49002903628`: completed `success` on handover HEAD `4487473b4c09aaa166fc36363ae25d95201cc904`; deployed Worker API/assets smoke and 50-scenario deployed Worker Playwright smoke passed. Live CRUD/UPI smoke remained skipped.
 - Security run `49002903610`: completed `success` on the same handover HEAD.
+
+## Step 5 — preview tag deployment and live verification — 2026-12-12
+
+### Immutable release identity
+
+- Preview tag: `worker-preview-20261212-e2fe256`.
+- GitHub Git ref inspection confirms this is a lightweight tag directly targeting commit `e2fe256630616e0e00c079f38db9859afd42fbaf` (object type `commit`).
+- The feature branch was still at that same SHA before tag creation; the tag-triggered Worker Deploy workflow checked out the exact commit and the ancestry/SHA validation step passed.
+- Existing pre-deployment rollback target recorded: Worker version 32, ID `87eb8629-2908-4130-82ba-ab64a605a0b6`, deployment `32827113-e1bf-4d96-a8e9-a811c9db3e34`, 100% traffic before release.
+
+### Tag-triggered Worker Deploy run
+
+- Workflow run #8 / ID `49004730896`: [GitHub Actions run](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49004730896).
+- Trigger: push of tag `worker-preview-20261212-e2fe256`; head SHA exactly `e2fe256630616e0e00c079f38db9859afd42fbaf`.
+- Exact-SHA checkout, branch ancestry validation, fresh local D1 migration replay, npm tests, Model 3 regression tests, deployment credential presence check, Wrangler config validation, Wrangler dry run and pre-deployment live smoke all completed successfully.
+- Wrangler uploaded 27 changed static assets and uploaded Worker `marathi-design-studio-platform`. Cloudflare then created the version and 100%-traffic deployment. The CLI step returned exit code 1 **after the upload/deployment** because its subsequent GET `/accounts/{account_id}/workers/subdomain` request failed with Cloudflare authentication error code `10000`. The workflow's final “Verify deployed SHA and live Worker smoke” step was consequently skipped by GitHub Actions.
+- This was not a pre-upload failure and was not interpreted as proof of a failed runtime deployment. The active Worker version metadata and actual public runtime were independently inspected after the run. No manual or alternative deploy route was used.
+
+### Active deployment and exact SHA verification
+
+- Active Worker version: **33**, ID `e7c6c1e9-6eee-4cce-b560-454ae8416268`.
+- Active deployment ID: `c41d4815-25c0-436d-b9e1-501035363291`.
+- Cloudflare deployment metadata shows **100%** traffic to version 33.
+- Version and deployment annotations contain `Git SHA e2fe256630616e0e00c079f38db9859afd42fbaf`.
+- Deployed version metadata shows the exact `BUILD_SHA` value `e2fe256630616e0e00c079f38db9859afd42fbaf`.
+- Live `GET /api/health` returned HTTP 200 and:
+  `{"status":"ok","service":"marathi-design-studio-platform","commit_sha":"e2fe256630616e0e00c079f38db9859afd42fbaf","assets":true,"db":true,"analytics":true}`.
+- This proves the active Worker code SHA equals the tag target.
+
+### Bindings, secrets, queue and DLQ
+
+- Deployed version bindings verified: `ASSETS`; D1 `DB` -> `mds-model3-preview`; queue producer `ANALYTICS_QUEUE` -> `mds-analytics`; plaintext `BUILD_SHA` set to the exact release SHA.
+- Secret names verified without reading secret values: `ADMIN_VERIFICATION_TOKEN`, `PAYMENT_UPI_VPA`, `RATE_LIMIT_SALT`.
+- Deployed version lists both `fetch` and `queue` handlers. Queue binding and consumer configuration are present; the configured DLQ is `mds-analytics-dlq`. The Worker architecture inspection confirms the `mds-analytics` -> `mds-analytics-dlq` dead-letter relationship.
+- No D1 migration or remote D1 data write was performed during this release.
+
+### Live read-only smoke results
+
+- `/`: application loads and renders the Marathi Design Studio.
+- `/index.html`: canonical redirect (HTTP 307) to `/`; final application route renders successfully.
+- `/api/health`: HTTP 200; exact tagged commit SHA; assets, D1 and analytics bindings true.
+- Static JavaScript, CSS, manifest and service-worker modules were fetched successfully. Version 33 telemetry recorded HTTP 200/304 for `/js/app.mjs`, `/css/app.css`, `/manifest.webmanifest`, `/sw.js`, `/js/register-sw.js` and the loaded application modules.
+- `/owner`: HTTP 200; owner authentication page and token login rendered; page is noindex.
+- Unauthenticated `GET /api/admin/payments?status=pending`: HTTP 403 (expected owner-session rejection). The application source confirms this is the owner payment-list route.
+- Unknown valid-format offer slug `/o/00000000000000000000000000000000`: HTTP 404 with `Offer not found.`.
+- An earlier probe to `/api/owner/payments` returned 404 because it was not the actual API path; it is not used as evidence for unauthorized access.
+- Static page requests and error/route behavior were verified without submitting forms or creating business/offer/payment records.
+
+### Worker error logs and issue inspection
+
+- Cloudflare Observability query filtered to service `marathi-design-studio-platform` and version `e7c6c1e9-6eee-4cce-b560-454ae8416268`, from `2026-12-12T17:36:00Z` to `2026-12-12T17:41:20.343Z`.
+- 50 request events returned: 28 HTTP 200, 18 HTTP 304, one HTTP 307 (canonical `/index.html` redirect), one HTTP 403 (expected unauthenticated owner API), and two HTTP 404 (unknown offer slug and the explicitly wrong owner route probe).
+- All 50 events have outcome `ok` and level `info`; no 5xx, warning or error events appeared in the returned sample. The active Worker issues API returned an empty list for this Worker.
+- Logs are enabled for the Worker; traces remain disabled.
+
+### Rollback disposition
+
+- The critical post-deploy checks passed: 100% active traffic, exact health SHA, deployed binding health, static assets, owner page, owner authorization rejection, unknown offer 404 and no observed runtime errors/active issues.
+- **No rollback was triggered.** Version 32 `87eb8629-2908-4130-82ba-ab64a605a0b6` remains the recorded rollback target if a later critical failure requires recovery.
+- No production deployment, Pages production change, main-branch modification, D1 migration, new tag or manual deployment was performed.
+
+### GATE-5 status
+
+**GATE-5: PASS — the active Worker SHA equals the tag SHA and the post-deployment live smoke checks passed.**
+
+Qualification: GitHub Worker Deploy run #8 has conclusion `failure` because Wrangler returned authentication error `10000` on the post-upload Worker-subdomain read. The Worker upload and traffic deployment nevertheless succeeded, as independently confirmed by Cloudflare version/deployment metadata, the deployed version's exact BUILD_SHA and the live `/api/health` response. GitHub skipped its post-deploy workflow step after the CLI exit code; the corresponding runtime checks were performed independently against the active Worker and returned the outcomes above.
+
+### OWNER ACTIONS
+
+- Correct the GitHub Actions Cloudflare API token permissions so Wrangler's post-upload read of `GET /accounts/{account_id}/workers/subdomain` succeeds. The Cloudflare API schema lists read-compatible token groups including `Workers Scripts Read` and `Workers Metadata Read-Only`; grant the narrowest scope that covers this endpoint. Do not print or commit token values. No token rotation was performed as part of this release.
+- Do not rerun the same tag or create another tag. The tag is immutable and points to the deployed SHA.
+- GATE-6 concurrency/idempotency and session-case verification remain a separate next step. Do not infer that those tests were covered by the Step 5 smoke.
+
+**Release boundary:** existing preview Worker only. Production remains a separate, uncreated environment and is not authorized by this release.
