@@ -258,3 +258,15 @@ Artifact `marathi-design-studio-security-audit-48944940270` (ID `16604293113`, S
 - The bundled `pattern-review-dispositions.json` contains 13 items but its `audit_run_id` is `48824595838`, not current run `48944940270`; it is therefore historical and cannot be used as disposition evidence for the current 56-match inventory. Current-run static-pattern manual review remains open.
 - Therefore: scanner workflow PASS is verified, but the full static-pattern inventory is **NOT CLEARED**. Keep the security qualification explicit; do not call this a security certification.
 
+
+
+## Checkpoint — 2026-12-12 — Mumbai-inspired full-product visual system
+
+- Scope: visual redesign only; no Worker, D1, Pages deployment command, production URL or infrastructure change was made.
+- Replaced the oversized mumbai-hero SVG/photo-style scene in index.html with a compact editorial coastal identity mark. The hero now uses CSS-only rings, grid lines and a restrained Mumbai/Maharashtra seal; no hero photograph or SVG illustration remains.
+- Extended css/experience.css with a unified coastal-modern palette and component treatments covering navigation/header, festival strip, hero, discovery cards, project manager, steps/tabs, forms, panels, theme controls, upload areas, canvas preview, layer editor, offer/payment panels, guides/FAQ, footer, modal and toast.
+- Added responsive rules for <=1040px, <=680px and <=420px, plus reduced-motion handling. No new external image dependency was introduced. Existing Devanagari font loading and application JS behavior were left unchanged.
+- Source verification after writes: 5 opening / 5 closing section tags; legacy mumbai-hero, hero-scene and mumbai-illustration markup absent; hero has no img or svg; CSS brace balance 0 with no negative nesting; required editor, panel, card, modal and footer selectors present; no external raster-image URL found in HTML.
+- GitHub source files were re-fetched from the feature branch after writes and the checks above were run against the fetched contents.
+- Browser/Playwright and full Node test suite have NOT yet been run for this visual change. No visual screenshot/physical-device review has been performed. Do not claim responsive visual QA complete based on CSS source inspection alone.
+- Production deployment remains explicitly unauthorized and was not attempted.
