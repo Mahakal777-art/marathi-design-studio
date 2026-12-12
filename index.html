@@ -126,15 +126,15 @@
   <p class="discovery-empty" id="studioSearchEmpty" role="status" aria-live="polite" hidden>या शोधासाठी स्टुडिओ सापडला नाही. दुसरा शब्द वापरून पाहा.</p>
 </section>
 
-<div class="container project-manager" aria-label="Project management">
+<div class="container project-manager" aria-label="तुमची डिझाईन्स">
   <div class="project-manager-main">
-    <div class="field compact-field"><label for="projectSelect">जतन केलेले प्रकल्प</label><select id="projectSelect" aria-label="Saved projects"></select></div>
+    <div class="field compact-field"><label for="projectSelect">जतन केलेली डिझाईन्स</label><select id="projectSelect" aria-label="जतन केलेली डिझाईन्स"></select></div>
     <div class="field compact-field"><label for="projectTitle">प्रकल्पाचे नाव</label><input id="projectTitle" type="text" maxlength="80" value="माझा डिझाईन प्रकल्प"></div>
     <button class="btn btn-indigo btn-sm" id="btnNewProject" type="button">＋ नवीन प्रकल्प</button>
-    <button class="btn btn-outline btn-sm" id="btnStarter" type="button">मूळ Starter डिझाईन</button>
+    <button class="btn btn-outline btn-sm" id="btnStarter" type="button">नमुना डिझाईन</button>
     <button class="btn btn-outline btn-sm danger-button" id="btnDeleteProject" type="button">प्रकल्प हटवा</button>
   </div>
-  <div class="project-manager-meta"><span id="activeStudioName">सुविचार स्टुडिओ</span><span id="canvasSizeLabel">1080 × 1080</span><span id="saveStatus" role="status">तयार</span><span id="appStatus">मॉड्युलर प्रो एडिटर</span></div>
+  <div class="project-manager-meta"><span id="activeStudioName">सुविचार स्टुडिओ</span><span id="canvasSizeLabel">1080 × 1080</span><span id="saveStatus" role="status">तयार</span></div>
 </div>
 
 <main class="container">
@@ -307,11 +307,11 @@
               <h3>३. ऑफर लिंक प्रकाशित करा</h3><p class="muted">पोस्टरमधील व्यवसाय माहिती वापरून सार्वजनिक ऑफर पेज तयार करा. प्रकाशित करण्यासाठी इंटरनेट आवश्यक आहे.</p>
               <div class="offer-template-row"><label for="bizTemplatePack">व्यवसायासाठी टेम्पलेट पॅक</label><select id="bizTemplatePack"><option value="">टेम्पलेट निवडा</option><option value="coaching-new-batch">क्लासेस · नवीन बॅच</option><option value="food-tiffin-menu">टिफिन · मेनू</option><option value="retail-new-stock">किराणा · नवीन स्टॉक</option><option value="clothing-festive">कपडे · नवीन कलेक्शन</option><option value="salon-appointment">सलून · अपॉइंटमेंट</option><option value="repair-service">दुरुस्ती · सेवा</option></select><button class="btn btn-outline btn-sm" type="button" id="bizApplyTemplatePack">मजकूर भरा</button></div>
               <div class="offer-template-row"><label for="bizHours">व्यवसायाची वेळ (ऐच्छिक)</label><input id="bizHours" type="text" maxlength="140" placeholder="उदा. सकाळी १० ते रात्री ८"><label for="offerExpiryDate">ऑफरची शेवटची तारीख</label><input id="offerExpiryDate" type="date"></div>
-              <p class="offer-storage-note">या MVP मध्ये तुमचा स्थानिक फोटो सर्व्हरवर अपलोड होत नाही. R2 सक्रिय होईपर्यंत generated SVG पोस्टर वापरले जाईल.</p>
-              <div class="offer-actions"><button class="btn btn-indigo" type="button" id="btnCreateOffer">Create Offer Link</button><button class="btn btn-outline" type="button" id="btnUpdateOffer" hidden>ऑफर अपडेट</button><button class="btn btn-outline" type="button" id="btnDisableOffer" hidden>ऑफर बंद करा</button><button class="btn btn-outline danger-button" type="button" id="btnDeleteOffer" hidden>ऑफर हटवा</button></div>
+              <p class="offer-storage-note">ऑफर प्रकाशित केल्यावर व्यवसायाचे नाव, संपर्क, पत्ता आणि ऑफरचे तपशील सार्वजनिकपणे दिसतील. तुम्ही निवडलेला उत्पादनाचा फोटो सार्वजनिक ऑफरमध्ये जोडला जाणार नाही.</p>
+              <div class="offer-actions"><button class="btn btn-indigo" type="button" id="btnCreateOffer">ऑफर लिंक तयार करा</button><button class="btn btn-outline" type="button" id="btnUpdateOffer" hidden>ऑफर अपडेट</button><button class="btn btn-outline" type="button" id="btnDisableOffer" hidden>ऑफर बंद करा</button><button class="btn btn-outline danger-button" type="button" id="btnDeleteOffer" hidden>ऑफर हटवा</button></div>
               <p id="offerStatus" class="offer-status" role="status" aria-live="polite">अद्याप ऑफर प्रकाशित केलेली नाही.</p>
-              <div id="offerLinkResult" class="offer-link-result" hidden><a id="offerPublicLink" href="#" target="_blank" rel="noopener">सार्वजनिक ऑफर उघडा</a><div class="offer-actions"><button class="btn btn-outline btn-sm" type="button" id="btnCopyOfferLink">लिंक कॉपी</button><button class="btn btn-outline btn-sm" type="button" id="btnShareOfferLink">शेअर</button><a class="btn btn-outline btn-sm" id="btnDownloadOfferPoster" href="#" download>SVG पोस्टर डाउनलोड</a></div><p id="offerOwnerTokenPanel" class="offer-status" hidden>हा मालक टोकन या ब्राउझरमध्ये एकदाच दाखवला आहे. सुरक्षित ठेवा; ब्राउझर डेटा पुसल्यास पुनर्प्राप्ती उपलब्ध नाही. <code id="offerOwnerTokenValue"></code> <button class="btn btn-outline btn-sm" type="button" id="btnCopyOfferOwnerToken">मालक टोकन कॉपी</button></p></div>
-              <div class="offer-payments"><h4>Pro प्लॅन · थेट UPI</h4><p class="muted">प्रायोगिक किंमत: ₹९९ / महिना · ₹४९९ / वर्ष. UTR दिल्यानंतरही पेमेंट Pending राहते; खातेधारकाची स्वतंत्र पडताळणी आवश्यक आहे.</p><div class="offer-actions"><button class="btn btn-outline btn-sm" type="button" id="btnPayMonthly">₹९९ / महिना</button><button class="btn btn-outline btn-sm" type="button" id="btnPayYearly">₹४९९ / वर्ष</button></div><div id="paymentResult" hidden><p id="paymentStatus" class="offer-status"></p><a id="upiPayLink" class="btn btn-wa" href="#">UPI अ‍ॅपमध्ये पे करा</a><div id="paymentQrPanel" class="payment-qr-panel" hidden><img id="paymentQrImage" alt="UPI पेमेंट QR कोड" width="180" height="180"><a id="downloadPaymentQr" class="btn btn-outline btn-sm" href="#" download="marathi-design-studio-upi-qr.svg">UPI QR डाउनलोड</a></div><p class="offer-status">प्राप्तकर्ता UPI ID: <strong id="paymentVpa"></strong> <button class="btn btn-outline btn-sm" type="button" id="btnCopyPaymentVpa">UPI ID कॉपी</button></p><button class="btn btn-outline btn-sm" type="button" id="btnCopyPaymentReference">पेमेंट रेफरन्स कॉपी</button><button class="btn btn-outline btn-sm" type="button" id="btnSharePaymentInstructions">WhatsApp पेमेंट सूचना</button><label for="paymentUtr">UTR / Reference Number</label><input type="text" id="paymentUtr" maxlength="40" autocomplete="off"><button class="btn btn-outline btn-sm" type="button" id="btnSubmitUtr">UTR सबमिट करा · Status Pending राहील</button></div></div>
+              <div id="offerLinkResult" class="offer-link-result" hidden><a id="offerPublicLink" href="#" target="_blank" rel="noopener">सार्वजनिक ऑफर उघडा</a><div class="offer-actions"><button class="btn btn-outline btn-sm" type="button" id="btnCopyOfferLink">लिंक कॉपी</button><button class="btn btn-outline btn-sm" type="button" id="btnShareOfferLink">शेअर</button><a class="btn btn-outline btn-sm" id="btnDownloadOfferPoster" href="#" download>पोस्टर डाउनलोड करा</a></div><p id="offerOwnerTokenPanel" class="offer-status" hidden>ऑफरमध्ये पुढे बदल करण्यासाठी हा सुरक्षित व्यवस्थापन कोड जतन करा. तो फक्त एकदाच दाखवला जाईल; तो हरवल्यास या ब्राउझरमधून ऑफर व्यवस्थापित करता येणार नाही. <code id="offerOwnerTokenValue"></code> <button class="btn btn-outline btn-sm" type="button" id="btnCopyOfferOwnerToken">व्यवस्थापन कोड कॉपी करा</button></p></div>
+              <div class="offer-payments"><h4>व्यवसाय सदस्यता · UPI पेमेंट</h4><p class="muted">सध्या दर्शवलेले शुल्क ₹९९ प्रति महिना किंवा ₹४९९ प्रति वर्ष आहे. पेमेंटची माहिती दिल्यानंतर बँक व्यवहाराची पडताळणी केली जाईल. पडताळणी पूर्ण झाल्यावरच सदस्यता सुरू होईल.</p><div class="offer-actions"><button class="btn btn-outline btn-sm" type="button" id="btnPayMonthly">₹९९ / महिना</button><button class="btn btn-outline btn-sm" type="button" id="btnPayYearly">₹४९९ / वर्ष</button></div><div id="paymentResult" hidden><p id="paymentStatus" class="offer-status"></p><a id="upiPayLink" class="btn btn-wa" href="#">UPI अ‍ॅपमध्ये पे करा</a><div id="paymentQrPanel" class="payment-qr-panel" hidden><img id="paymentQrImage" alt="UPI पेमेंट QR कोड" width="180" height="180"><a id="downloadPaymentQr" class="btn btn-outline btn-sm" href="#" download="marathi-design-studio-upi-qr.svg">UPI QR डाउनलोड</a></div><p class="offer-status">प्राप्तकर्ता UPI ID: <strong id="paymentVpa"></strong> <button class="btn btn-outline btn-sm" type="button" id="btnCopyPaymentVpa">UPI ID कॉपी</button></p><button class="btn btn-outline btn-sm" type="button" id="btnCopyPaymentReference">पेमेंट रेफरन्स कॉपी</button><button class="btn btn-outline btn-sm" type="button" id="btnSharePaymentInstructions">WhatsApp पेमेंट सूचना</button><label for="paymentUtr">बँक व्यवहार क्रमांक (UTR)</label><input type="text" id="paymentUtr" maxlength="40" autocomplete="off"><button class="btn btn-outline btn-sm" type="button" id="btnSubmitUtr">बँक व्यवहार क्रमांक नोंदवा</button></div></div>
             </div>      </div>
 
       <div id="ad-mid-studio" class="ad"></div>
@@ -363,7 +363,7 @@
           <div class="seg" id="sizeSeg"><button class="active" data-s="square">चौरस 1:1</button><button data-s="story">WhatsApp स्टेटस 9:16</button></div>
         </div>
         <div class="canvas-box"><canvas id="preview" width="1080" height="1080" aria-label="कार्ड प्रिव्ह्यू"></canvas></div>
-        <div class="format-advanced"><label for="advancedSizeSelect">अधिक साइज</label><select id="advancedSizeSelect"><option value="square">Square 1080 × 1080</option><option value="story">Story 1080 × 1920</option><option value="portrait">Portrait 1080 × 1350</option><option value="a4">A4 1240 × 1754</option></select><button class="btn btn-outline btn-sm" id="cropModeToggle" type="button" aria-pressed="false">फोटो Crop / Position मोड</button></div>
+        <div class="format-advanced"><label for="advancedSizeSelect">डिझाईनचा आकार</label><select id="advancedSizeSelect"><option value="square">चौरस · 1080 × 1080</option><option value="story">स्टेटस · 1080 × 1920</option><option value="portrait">पोर्ट्रेट · 1080 × 1350</option><option value="a4">A4 · 1240 × 1754</option></select><button class="btn btn-outline btn-sm" id="cropModeToggle" type="button" aria-pressed="false">फोटोची जागा बदला</button></div>
         <div class="actions">
           <button class="btn btn-indigo" id="btnDownload">⬇️ HD डाउनलोड करा</button>
           <button class="btn btn-wa" id="btnShare">📲 WhatsApp वर शेअर करा</button>
@@ -379,30 +379,30 @@
       </div>
 
       <section class="panel editor-panel" aria-label="Layer editor">
-        <div class="panel-h"><h2>४. Layer Editor</h2><button class="btn btn-outline btn-sm" id="addTextLayer" type="button">＋ मजकूर Layer</button></div>
+        <div class="panel-h"><h2>४. डिझाईनमधील घटक बदला</h2><button class="btn btn-outline btn-sm" id="addTextLayer" type="button">＋ मजकूर जोडा</button></div>
         <div class="editor-grid">
-          <div class="layer-browser"><h3>Layers</h3><p class="hint">Layer निवडा, lock / hide करा किंवा क्रम बदला.</p><ol class="layer-list" id="layerList"></ol></div>
+          <div class="layer-browser"><h3>डिझाईनमधील घटक</h3><p class="hint">घटक निवडा, तो लपवा किंवा पुढे-मागे करा.</p><ol class="layer-list" id="layerList"></ol></div>
           <div class="layer-properties">
-            <h3>निवडलेल्या Layer चे गुणधर्म</h3><p class="hint" id="selectedLayerLabel">No layer selected</p>
-            <div class="field"><label for="layerName">Layer नाव</label><input id="layerName" type="text" disabled></div>
+            <h3>निवडलेल्या घटकात बदल करा</h3><p class="hint" id="selectedLayerLabel">बदल करण्यासाठी डिझाईनमधील घटक निवडा.</p>
+            <div class="field"><label for="layerName">घटकाचे नाव</label><input id="layerName" type="text" disabled></div>
             <div class="field" id="layerTextField"><label for="layerText">मजकूर</label><textarea id="layerText" rows="3" disabled></textarea></div>
             <div class="property-grid">
-              <div class="field"><label for="layerX">X</label><input id="layerX" type="number" disabled></div>
-              <div class="field"><label for="layerY">Y</label><input id="layerY" type="number" disabled></div>
-              <div class="field"><label for="layerW">Width</label><input id="layerW" type="number" min="20" disabled></div>
-              <div class="field"><label for="layerH">Height</label><input id="layerH" type="number" min="20" disabled></div>
-              <div class="field" id="layerFontField"><label for="layerFontSize">Font size</label><input id="layerFontSize" type="number" min="8" max="240" disabled></div>
+              <div class="field"><label for="layerX">आडवी जागा</label><input id="layerX" type="number" disabled></div>
+              <div class="field"><label for="layerY">उभी जागा</label><input id="layerY" type="number" disabled></div>
+              <div class="field"><label for="layerW">रुंदी</label><input id="layerW" type="number" min="20" disabled></div>
+              <div class="field"><label for="layerH">उंची</label><input id="layerH" type="number" min="20" disabled></div>
+              <div class="field" id="layerFontField"><label for="layerFontSize">अक्षरांचा आकार</label><input id="layerFontSize" type="number" min="8" max="240" disabled></div>
               <div class="field" id="layerColorField"><label for="layerFill">रंग</label><input id="layerFill" type="color" disabled></div>
             </div>
-            <div class="field" id="layerAlignField"><label for="layerAlign">Text alignment</label><select id="layerAlign" disabled><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+            <div class="field" id="layerAlignField"><label for="layerAlign">मजकूराची मांडणी</label><select id="layerAlign" disabled><option value="left">डावीकडे</option><option value="center">मध्यभागी</option><option value="right">उजवीकडे</option></select></div>
             <div class="layer-actions">
               <button class="btn btn-outline btn-sm" id="bringForward" type="button" disabled>समोर</button>
               <button class="btn btn-outline btn-sm" id="sendBackward" type="button" disabled>मागे</button>
-              <button class="btn btn-outline btn-sm" id="toggleLayerVisibility" type="button" disabled>Hide</button>
-              <button class="btn btn-outline btn-sm" id="toggleLayerLock" type="button" disabled>Lock</button>
-              <button class="btn btn-outline btn-sm danger-button" id="deleteLayer" type="button" disabled>Delete</button>
+              <button class="btn btn-outline btn-sm" id="toggleLayerVisibility" type="button" disabled>लपवा</button>
+              <button class="btn btn-outline btn-sm" id="toggleLayerLock" type="button" disabled>लॉक करा</button>
+              <button class="btn btn-outline btn-sm danger-button" id="deleteLayer" type="button" disabled>हटवा</button>
             </div>
-            <p class="hint" id="layerHelp">Canvas वरील layer निवडा. Double click केल्यास मजकूर संपादनावर फोकस होईल.</p>
+            <p class="hint" id="layerHelp">डिझाईनमधील घटक निवडून त्याचा मजकूर, रंग, आकार किंवा जागा बदला.</p>
           </div>
         </div>
       </section>
@@ -420,8 +420,8 @@
       <div class="gcard"><h3>🏪 बिझनेस बॅनर</h3><p>किराणा, कपडे, मोबाईल दुकान, शेतकरी, ब्युटी पार्लर, क्लासेस - सर्वांसाठी ऑफर पोस्टर.</p><ol><li>पोस्टर प्रकार निवडा (ऑफर, नवीन स्टॉक, घरपोच)</li><li>दुकानाचे नाव, हेडलाइन, फोन भरा</li><li>उत्पादनाचा फोटो व सूट बॅज टाका</li><li>WhatsApp स्टेटस/ग्रुपवर प्रमोशन करा</li></ol></div>
     </div>
     <div class="faq">
-      <details><summary>हा स्टुडिओ खरंच मोफत आहे का?</summary><p>होय, १००% मोफत. कोणतेही साइनअप, लॉगिन किंवा पेमेंट नाही. आम्ही जाहिरातींच्या माध्यमातून सेवा चालू ठेवतो.</p></details>
-      <details><summary>माझा फोटो व माहिती कुठे सेव्ह होते?</summary><p>तुमचे ड्राफ्ट आणि अपलोड केलेले फोटो या ब्राउझरमध्येच सेव्ह होतात. मात्र सार्वजनिक ऑफर लिंक तयार करताना तुम्ही दिलेली व्यवसाय-माहिती Cloudflare सेवेत साठवली जाते आणि ती लिंक उघडणाऱ्यांना दिसते. सध्याच्या आवृत्तीत तुमचा अपलोड केलेला फोटो सर्व्हरवर पाठवला जात नाही.</p></details>
+      <details><summary>हा स्टुडिओ खरंच मोफत आहे का?</summary><p>मूलभूत डिझाईन सुविधा मोफत वापरता येतात. व्यवसायासाठीच्या अतिरिक्त सुविधा किंवा सदस्यता सशुल्क असू शकतात. कोणतेही शुल्क लागू असल्यास पेमेंट करण्यापूर्वी ते स्पष्ट दाखवले जाईल.</p></details>
+      <details><summary>माझा फोटो व माहिती कुठे सेव्ह होते?</summary><p>तुमची अपूर्ण डिझाईन्स आणि निवडलेले फोटो तुमच्या डिव्हाइसवरच जतन होतात. सार्वजनिक ऑफर तयार करताना तुम्ही दिलेले व्यवसायाचे नाव, संपर्क, पत्ता, वेळा आणि ऑफरचे तपशील ऑनलाइन जतन होतात व सार्वजनिक लिंक उघडणाऱ्या प्रत्येकाला दिसू शकतात. व्यवसायासाठी निवडलेले फोटो सार्वजनिक ऑफरसोबत पाठवले जात नाहीत. ऑफर पाहणे, शेअर करणे आणि QR कोड वापरणे यांची नोंद सेवेत ठेवली जाऊ शकते.</p></details>
       <details><summary>डाउनलोड केलेल्या कार्डची क्वालिटी किती?</summary><p>1080x1080 (चौरस) किंवा 1080x1920 (WhatsApp स्टेटस) पिक्सेलची HD PNG फाईल, प्रिंटसाठीही पुरेशी.</p></details>
       <details><summary>ऑफलाइन चालतो का?</summary><p>होय. एकदा उघडल्यानंतर अ‍ॅप इन्स्टॉल केल्यास इंटरनेटशिवायही वापरता येतो. फॉन्ट आधी लोड झालेले असणे आवश्यक आहे.</p></details>
       <details><summary>कार्डवरील छोटी वेबसाइट लिंक काढता येते का?</summary><p>होय. डिझाईन विभागातील 'छोटी वेबसाइट लिंक' स्विच बंद करा.</p></details>

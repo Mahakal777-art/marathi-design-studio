@@ -77,7 +77,7 @@ function mergeObjects(base, extra) {
 }
 function createStarterProject(studioId) {
   const project = upgradeProject(createProjectForStudio(studioId));
-  project.title = `${STUDIO_TITLES[studioId]} · Original Starter`;
+  project.title = `${STUDIO_TITLES[studioId]} · नमुना डिझाईन`;
   project.content = { form: defaultLegacyForm(), state: mergeObjects(DEFAULT_LEGACY_STATE, { tab: TAB_BY_STUDIO[studioId] }), assetIds: {}, template: "starter", removedLayerIds: [] };
   project.design = { ...project.design, theme: "paithani", font: "Tiro Devanagari Marathi", color: "#ffffff", sizeKey: SIZE_KEYS.find((key) => CANVAS_PRESETS[key].width === project.document.size.width && CANVAS_PRESETS[key].height === project.document.size.height) || "square" };
   return project;
@@ -94,7 +94,7 @@ function scheduleSave() {
   if (!activeProject || !storage) return;
   const temporary = storage.mode === "memory";
   clearTimeout(dirtyTimer);
-  setSaveStatus(temporary ? "तात्पुरते सेव्ह होत आहे…" : "सेव्ह होत आहे…", temporary ? "warning" : "");
+  setSaveStatus(temporary ? "या सत्रात बदल जतन होत आहेत…" : "तुमचे डिझाईन जतन होत आहे…", temporary ? "warning" : "");
   dirtyTimer = setTimeout(() => { void saveActiveProject().catch(() => {}); }, 380);
 }
 async function saveActiveProject(projectToSave = activeProject) {
@@ -108,10 +108,10 @@ async function saveActiveProject(projectToSave = activeProject) {
     if (index >= 0) projects[index] = saved; else projects.push(saved);
     if (activeProject?.id === saved.id) activeProject.updatedAt = saved.updatedAt;
     await storage.setMeta("last-active-project", saved.id);
-    setSaveStatus(storage.mode === "memory" ? "तात्पुरते सेव्ह · ब्राउझर बंद झाल्यास मिटेल" : "सर्व बदल सेव्ह झाले", storage.mode === "memory" ? "warning" : "success");
+    setSaveStatus(storage.mode === "memory" ? "या सत्रात बदल जतन झाले. ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत." : "तुमचे सर्व बदल जतन झाले.", storage.mode === "memory" ? "warning" : "success");
     renderProjectSelect();
   }).catch((error) => {
-    setSaveStatus("सेव्ह अयशस्वी", "error"); appError("प्रकल्प सेव्ह करता आला नाही. जागा किंवा ब्राउझर स्टोरेज तपासा.", error);
+    setSaveStatus("डिझाईन जतन करता आले नाही.", "error"); appError("प्रकल्प सेव्ह करता आला नाही. जागा किंवा ब्राउझर स्टोरेज तपासा.", error);
     throw error;
   });
   return saveChain;
@@ -283,19 +283,18 @@ function hydrateForm() {
   renderStudioChoices(); updateProjectUi();
   const formDisabled = activeProject.content.template === "starter";
   $$("#view-quote input,#view-quote textarea,#view-biodata input,#view-biodata textarea,#view-biodata select,#view-invite input,#view-invite textarea,#view-business input,#view-business textarea").forEach((el) => { el.disabled = formDisabled; });
-  if (formDisabled) toast("Original Starter निवडले आहे. Canvas वरील Layers थेट संपादित करा.");
+  if (formDisabled) toast("नमुना डिझाईन निवडले आहे. डिझाईनमधील घटक थेट बदलू शकता.");
 }
 function updateProjectUi() {
   if (!activeProject) return;
   $("#activeStudioName") && ($("#activeStudioName").textContent = STUDIO_TITLES[currentStudio()]);
   $("#projectTitle").value = activeProject.title || STUDIO_TITLES[currentStudio()];
   const size = getProjectSize(activeProject); $("#canvasSizeLabel") && ($("#canvasSizeLabel").textContent = `${size.width} × ${size.height}`);
-  $("#appStatus").textContent = activeProject.content.template === "starter" ? "मूळ Starter · Layer Editor" : "Modular Marathi Design Editor";
   renderProjectSelect(); updateOverflowStatus();
 }
 function updateOverflowStatus() {
   const help = $("#layerHelp");
-  if (overflowIds.length) { setSaveStatus(`मजकूर ओव्हरफ्लो: ${overflowIds.length}`, "warning"); if (help) help.textContent = `मजकूर पूर्ण बसत नाही: ${overflowIds.join(", ")}. फॉन्ट/मजकूर/Layer उंची बदला.`; }
+  if (overflowIds.length) { setSaveStatus("काही मजकूर चौकटीत पूर्ण बसत नाही.", "warning"); if (help) help.textContent = "अक्षरांचा आकार कमी करा किंवा मजकूर थोडक्यात लिहा."; }
 }
 function renderHistoryButtons() { $("#btnUndo").disabled = !history?.canUndo; $("#btnRedo").disabled = !history?.canRedo; }
 function renderLayerList(selectedId = null) {
@@ -303,16 +302,16 @@ function renderLayerList(selectedId = null) {
   root.replaceChildren();
   for (const layer of sortLayersByZIndex(getLayers(activeProject)).reverse()) {
     const item = document.createElement("li"); item.className = "layer-item"; item.classList.toggle("is-selected", layer.id === selectedId); item.dataset.layerId = layer.id;
-    const select = document.createElement("button"); select.type = "button"; select.className = "layer-select"; select.textContent = `${layer.name} · ${layer.type}`; select.addEventListener("click", () => editor.select(layer.id));
+    const select = document.createElement("button"); select.type = "button"; select.className = "layer-select"; const typeNames = { text: "मजकूर", rect: "चौकट", image: "फोटो", ellipse: "आकार", sticker: "स्टिकर" }; select.textContent = `${layer.name} · ${typeNames[layer.type] || "घटक"}`; select.addEventListener("click", () => editor.select(layer.id));
     const visible = document.createElement("button"); visible.type = "button"; visible.className = "layer-mini"; visible.title = layer.visible === false ? "दाखवा" : "लपवा"; visible.textContent = layer.visible === false ? "◉" : "◌"; visible.setAttribute("aria-label", visible.title); visible.addEventListener("click", () => editor.setVisible(layer.id, layer.visible === false));
-    const lock = document.createElement("button"); lock.type = "button"; lock.className = "layer-mini"; lock.title = layer.locked ? "Unlock" : "Lock"; lock.textContent = layer.locked ? "🔒" : "🔓"; lock.setAttribute("aria-label", lock.title); lock.addEventListener("click", () => editor.setLocked(layer.id, !layer.locked));
+    const lock = document.createElement("button"); lock.type = "button"; lock.className = "layer-mini"; lock.title = layer.locked ? "बदल करण्यासाठी उघडा" : "बदल रोखा"; lock.textContent = layer.locked ? "🔒" : "🔓"; lock.setAttribute("aria-label", lock.title); lock.addEventListener("click", () => editor.setLocked(layer.id, !layer.locked));
     item.append(select, visible, lock); root.append(item);
   }
 }
 function updateSelectionUi(layer) {
   const fields = ["layerName", "layerX", "layerY", "layerW", "layerH", "layerFontSize", "layerFill", "layerAlign", "layerText"];
   const selected = layer || null;
-  $("#selectedLayerLabel") && ($("#selectedLayerLabel").textContent = selected ? `Selected: ${selected.name}` : "No layer selected");
+  $("#selectedLayerLabel") && ($("#selectedLayerLabel").textContent = selected ? `निवडलेला घटक: ${selected.name}` : "बदल करण्यासाठी डिझाईनमधील घटक निवडा.");
   for (const id of fields) { const el = $("#" + id); if (!el) continue; el.disabled = !selected || (selected.locked && id !== "layerName"); }
   const isText = selected?.type === "text"; $("#layerText").disabled = !isText || !!selected?.locked; $("#layerFontSize").disabled = !isText || !!selected?.locked; $("#layerAlign").disabled = !isText || !!selected?.locked;
   $("#layerFontField").style.display = isText ? "block" : "none"; $("#layerAlignField").style.display = isText ? "block" : "none";
@@ -324,7 +323,7 @@ function updateSelectionUi(layer) {
     $("#layerFill").value = /^#[0-9a-f]{6}$/i.test(selected.fill || "") ? selected.fill : "#ffffff"; $("#layerAlign").value = selected.align || "left";
   } else { for (const id of fields) if ($( "#" + id)) $("#" + id).value = ""; }
   for (const id of ["bringForward", "sendBackward", "toggleLayerVisibility", "toggleLayerLock", "deleteLayer"]) $("#" + id).disabled = !selected;
-  if (selected) { $("#toggleLayerVisibility").textContent = selected.visible === false ? "दाखवा" : "लपवा"; $("#toggleLayerLock").textContent = selected.locked ? "Unlock" : "Lock"; }
+  if (selected) { $("#toggleLayerVisibility").textContent = selected.visible === false ? "दाखवा" : "लपवा"; $("#toggleLayerLock").textContent = selected.locked ? "बदल सुरू करा" : "बदल रोखा"; }
 }
 function applyBoundFormChange(id, value) {
   const form = activeForm(), state = activeState();
@@ -486,7 +485,7 @@ async function newProject(starter = false) {
   const studioId = currentStudio();
   const project = starter ? createStarterProject(studioId) : createStudioProject(studioId);
   if (!starter) project.title = `${STUDIO_TITLES[studioId]} · नवीन प्रकल्प`;
-  projects.push(project); await storage.saveProject(project); await setActiveProject(project); await storage.setMeta("last-active-project", project.id); toast(starter ? "मूळ Starter डिझाईन तयार" : "नवीन प्रकल्प तयार");
+  projects.push(project); await storage.saveProject(project); await setActiveProject(project); await storage.setMeta("last-active-project", project.id); toast(starter ? "नमुना डिझाईन तयार झाले." : "नवीन डिझाईन तयार झाले.");
 }
 async function deleteCurrentProject() {
   if (!activeProject) return;
@@ -649,7 +648,7 @@ function bindEditorControls() {
   $("#deleteLayer").addEventListener("click", () => setLayerAction("delete"));
   $("#btnUndo").addEventListener("click", undo); $("#btnRedo").addEventListener("click", redo);
   $("#btnNewProject").addEventListener("click", () => { void newProject(false).catch((error) => appError("नवीन प्रकल्प तयार करता आला नाही.", error)); });
-  $("#btnStarter").addEventListener("click", () => { void newProject(true).catch((error) => appError("Starter तयार करता आला नाही.", error)); });
+  $("#btnStarter").addEventListener("click", () => { void newProject(true).catch((error) => appError("नमुना डिझाईन तयार करता आले नाही.", error)); });
   $("#btnDeleteProject").addEventListener("click", () => { void deleteCurrentProject().catch((error) => appError("प्रकल्प हटवता आला नाही.", error)); });
   $("#projectSelect").addEventListener("change", (event) => { void openProject(event.target.value).catch((error) => appError("प्रकल्प उघडता आला नाही.", error)); });
   $("#projectTitle").addEventListener("change", (event) => { mutateProject(() => { activeProject.title = event.target.value.trim() || STUDIO_TITLES[currentStudio()]; }, { sync: false }); });
@@ -673,33 +672,33 @@ async function createOfferLink(){
  const {ownerToken,payload}=currentOfferPayload();offerStatus("ऑफर प्रकाशित होत आहे…");
  const idem=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("");
  const response=await fetch("/api/offers",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idem},body:JSON.stringify(payload)});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"ऑफर प्रकाशित करता आली नाही.");
+ const data=await response.json();if(!response.ok)throw new Error("ऑफर प्रकाशित करता आली नाही. कृपया माहिती तपासून पुन्हा प्रयत्न करा.");
  localStorage.setItem(offerOwnerKey(data.slug),ownerToken);localStorage.setItem("mds_active_offer_slug",data.slug);showOfferLink(data.slug,data.url);$("#offerOwnerTokenPanel").hidden=false;$("#offerOwnerTokenValue").textContent=ownerToken;toast("ऑफर लिंक प्रकाशित झाली. मालक टोकन एकदाच दाखवले आहे; ते सुरक्षित ठेवा.");
 }
 async function updateOfferLink(){
  const slug=activePublishedOffer();if(!slug)throw new Error("या ब्राउझरमध्ये ऑफरचे मालक टोकन उपलब्ध नाही.");
  const {payload}=currentOfferPayload();delete payload.owner_token;
  const response=await fetch("/api/offers/"+slug,{method:"PUT",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify(payload)});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"ऑफर अपडेट झाली.");showOfferLink(slug,data.url,data.state);toast("ऑफर अपडेट झाली.");
+ const data=await response.json();if(!response.ok)throw new Error("ऑफर अपडेट करता आली नाही. कृपया पुन्हा प्रयत्न करा.");showOfferLink(slug,data.url,data.state);toast("ऑफर अपडेट झाली.");
 }
 async function changeOfferState(action){
  const slug=activePublishedOffer();if(!slug)throw new Error("मालक टोकन उपलब्ध नाही.");
  if(action==="delete"&&!confirm("ही सार्वजनिक ऑफर आणि तिची माहिती हटवायची आहे का?"))return;
  const response=await fetch("/api/offers/"+slug+"/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:"{}"});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"ऑफर बदलता आली नाही.");
+ const data=await response.json();if(!response.ok)throw new Error("ऑफरमध्ये बदल करता आला नाही. कृपया पुन्हा प्रयत्न करा.");
  if(action==="delete"){localStorage.removeItem(offerOwnerKey(slug));localStorage.removeItem("mds_active_offer_slug");$("#offerLinkResult").hidden=true;$("#btnCreateOffer").hidden=false;$("#btnUpdateOffer").hidden=true;$("#btnDisableOffer").hidden=true;$("#btnDeleteOffer").hidden=true;offerStatus("ऑफर हटवली. ती सार्वजनिकरित्या उपलब्ध नाही.");}
  else{$("#btnDisableOffer").hidden=true;offerStatus("ऑफर बंद केली. सार्वजनिक लिंक आता निष्क्रिय आहे.","disabled");}
 }
 async function startDirectUpiPayment(planCode){
  const slug=activePublishedOffer();if(!slug)throw new Error("पेमेंट सुरू करण्यासाठी आधी ऑफर प्रकाशित करा.");
  const response=await fetch("/api/offers/"+slug+"/payments",{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify({plan_code:planCode})});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"UPI पेमेंट ऑर्डर तयार झाली नाही.");
- $("#paymentResult").hidden=false;$("#upiPayLink").href=data.upi_uri;const qrUrl="/api/payments/"+data.payment_ref+"/qr.svg";$("#paymentQrImage").src=qrUrl;$("#downloadPaymentQr").href=qrUrl;$("#paymentQrPanel").hidden=false;$("#paymentVpa").textContent=data.upi_vpa;$("#paymentStatus").textContent="रेफरन्स: "+data.payment_ref+" · ₹"+(data.amount_paise/100).toFixed(2)+" · Status: PENDING";$("#btnCopyPaymentReference").dataset.reference=data.payment_ref;$("#paymentResult").dataset.reference=data.payment_ref;$("#btnSharePaymentInstructions").dataset.message="Marathi Design Studio पेमेंट सूचना\\nरक्कम: ₹"+(data.amount_paise/100).toFixed(2)+"\\nUPI ID: "+data.upi_vpa+"\\nरेफरन्स: "+data.payment_ref+"\\nपेमेंट पूर्ण केल्यानंतर UTR सबमिट करा. खातेधारक पडताळणी होईपर्यंत Status PENDING राहील.";
+ const data=await response.json();if(!response.ok)throw new Error("पेमेंट सुरू करता आले नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.");
+ $("#paymentResult").hidden=false;$("#upiPayLink").href=data.upi_uri;const qrUrl="/api/payments/"+data.payment_ref+"/qr.svg";$("#paymentQrImage").src=qrUrl;$("#downloadPaymentQr").href=qrUrl;$("#paymentQrPanel").hidden=false;$("#paymentVpa").textContent=data.upi_vpa;$("#paymentStatus").textContent="पेमेंट संदर्भ: "+data.payment_ref+" · ₹"+(data.amount_paise/100).toFixed(2)+" · पडताळणी बाकी";$("#btnCopyPaymentReference").dataset.reference=data.payment_ref;$("#paymentResult").dataset.reference=data.payment_ref;$("#btnSharePaymentInstructions").dataset.message="Marathi Design Studio पेमेंट सूचना\\nरक्कम: ₹"+(data.amount_paise/100).toFixed(2)+"\\nUPI ID: "+data.upi_vpa+"\\nरेफरन्स: "+data.payment_ref+"\\nपेमेंट पूर्ण केल्यानंतर बँक व्यवहार क्रमांक नोंदवा. पडताळणी पूर्ण झाल्यावर सदस्यता सुरू होईल.";
 }
 async function submitPaymentUtr(){
- const reference=$("#paymentResult").dataset.reference,utr=$("#paymentUtr").value.trim();if(!reference||!utr)throw new Error("Payment reference आणि UTR भरा.");
+ const reference=$("#paymentResult").dataset.reference,utr=$("#paymentUtr").value.trim();if(!reference||!utr)throw new Error("पेमेंट संदर्भ आणि बँक व्यवहार क्रमांक भरा.");
  const response=await fetch("/api/payments/"+reference+"/utr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({utr})});
- const data=await response.json();if(!response.ok)throw new Error(data.error||"UTR सबमिट झाला नाही.");$("#paymentStatus").textContent="UTR नोंदवला: "+reference+" · PENDING — खातेधारकाची स्वतंत्र बँक पडताळणी आवश्यक.";
+ const data=await response.json();if(!response.ok)throw new Error("बँक व्यवहार क्रमांक नोंदवता आला नाही. कृपया तपासून पुन्हा प्रयत्न करा.");$("#paymentStatus").textContent="बँक व्यवहार क्रमांक नोंदवला. बँक खात्यातील रक्कम तपासल्यानंतरच पेमेंट मंजूर होईल.";
 }
 function bindOfferControls(){
  $("#bizApplyTemplatePack").addEventListener("click",()=>{const id=$("#bizTemplatePack").value;if(!id){toast("आधी टेम्पलेट पॅक निवडा.");return;}const updated=applyBusinessTemplate(activeForm(),id);mutateProject(()=>Object.assign(activeForm(),updated));hydrateForm();toast("मराठी टेम्पलेट मजकूर भरला.");});
@@ -746,10 +745,10 @@ function bindActions() {
 }
 function openModal(type) {
   const content = {
-    about: "<h2>आमच्याबद्दल</h2><p>मराठी शुभेच्छा व कार्ड स्टुडिओ हा मराठी डिझाईन्स तयार करण्यासाठीचा स्थानिक ब्राउझर-आधारित संपादक आहे.</p>",
-    privacy: "<h2>गोपनीयता धोरण</h2><h3>स्थानिक डिझाईन संपादक</h3><p>तुमचे डिझाईन प्रकल्प आणि संपादनासाठी निवडलेले फोटो या ब्राउझरच्या IndexedDB मध्ये साठवले जातात. सध्याच्या आवृत्तीत हे प्रकल्प किंवा फोटो Marathi Design Studio च्या Worker कडे अपलोड होत नाहीत. बाह्य फॉन्ट सेवा वापरली जाऊ शकते.</p><h3>Business Studio आणि सार्वजनिक ऑफर्स</h3><p>ऑफर प्रकाशित करताना व्यवसायाचे नाव, मालकाचे नाव, फोन, पत्ता, वेळा, ऑफर मजकूर, मुदत आणि सार्वजनिक लिंक Cloudflare Worker व D1 डेटाबेसमध्ये साठवले जातात. सार्वजनिक ऑफर लिंक असलेली माहिती इतरांना दिसू शकते. सध्याच्या आवृत्तीत व्यवसायाचे फोटो सर्व्हरवर अपलोड होत नाहीत. ऑफर पाहणे, WhatsApp क्लिक, शेअर आणि QR स्कॅन यांसारख्या घटना विश्लेषणासाठी नोंदवल्या जाऊ शकतात.</p><h3>UPI आणि पेमेंट संदर्भ</h3><p>UPI पेमेंट संदर्भ, सादर केलेला UTR, पेमेंट स्थिती आणि संबंधित ऑडिट नोंदी D1 मध्ये साठवल्या जातात आणि मालकाच्या पेमेंट पुनरावलोकन स्क्रीनवर दिसतात. UTR सादर केल्याने पेमेंट आपोआप निश्चित होत नाही; प्रत्यक्ष बँक क्रेडिट तपासल्यानंतरच मालक स्थिती बदलू शकतो.</p><h3>साठवण आणि सेवा पुरवठादार</h3><p>Cloudflare Pages, Workers आणि D1 या सेवा होस्टिंग व डेटाबेस प्रक्रियेसाठी वापरल्या जातात. ऑफर हटवल्यास संबंधित ऑफर, तयार केलेली SVG मालमत्ता आणि ऑफर विश्लेषण नोंदी हटतात; संबंधित पेमेंट आणि ऑडिट नोंदी आपोआप हटत नाहीत. सर्व डेटा प्रकारांसाठी निश्चित retention कालावधी अद्याप प्रकाशित केलेला नाही.</p>",
-    terms: "<h2>वापराच्या अटी</h2><p>तुम्ही तयार केलेल्या डिझाईन्स, दिलेली व्यवसाय माहिती, फोटो आणि प्रकाशित ऑफरची अचूकता व वापराचे अधिकार यांची जबाबदारी तुमची आहे. प्रकाशित ऑफर लिंक सार्वजनिकपणे उघडता येते.</p><p>UPI intent तयार होणे किंवा UTR सादर होणे म्हणजे पेमेंट पूर्ण झाले असे नाही. प्रत्यक्ष बँक क्रेडिट स्वतंत्रपणे तपासल्यानंतरच मालक पेमेंट मंजूर करतो. सध्याच्या आवृत्तीत परतावा अटी व डेटा retention कालावधी अंतिम स्वरूपात प्रकाशित केलेले नाहीत.</p>",
-    contact: "<h2>संपर्क</h2><p>सध्या या स्थिर आवृत्तीत थेट संपर्क फॉर्म किंवा सर्व्हर-साइड सबमिशन उपलब्ध नाही.</p>"
+    about: "<h2>आमच्याबद्दल</h2><p>मराठी डिझाईन स्टुडिओमध्ये सुविचार कार्ड, सणांच्या शुभेच्छा, लग्न बायोडाटा, आमंत्रण पत्रिका आणि व्यवसाय पोस्टर स्वतः तयार करा. तुमच्या आवडीचे रंग, अक्षरशैली आणि फोटो निवडून डिझाईन डाउनलोड करा.</p>",
+    privacy: "<h2>गोपनीयता धोरण</h2><h3>तुमची डिझाईन्स आणि फोटो</h3><p>तुमची अपूर्ण डिझाईन्स आणि संपादनासाठी निवडलेले फोटो तुमच्या डिव्हाइसवर जतन होतात. ते आमच्या सेवेकडे अपलोड केले जात नाहीत. अक्षरांचे स्वरूप दाखवण्यासाठी बाह्य फॉन्ट सेवा वापरली जाऊ शकते.</p><h3>सार्वजनिक व्यवसाय ऑफर</h3><p>ऑफर प्रकाशित करताना व्यवसायाचे नाव, मालकाचे नाव, फोन, पत्ता, व्यवसायाची वेळ, ऑफरचा मजकूर, मुदत आणि सार्वजनिक लिंक ऑनलाइन जतन केली जाते. ही माहिती सार्वजनिक लिंक उघडणाऱ्या कोणालाही दिसू शकते. व्यवसायाचे फोटो सार्वजनिक ऑफरवर अपलोड केले जात नाहीत. ऑफर पाहणे, WhatsApp वर जाणे, शेअर करणे आणि QR कोड वापरणे यांची नोंद सेवेत ठेवली जाऊ शकते.</p><h3>पेमेंटची माहिती</h3><p>पेमेंट संदर्भ क्रमांक, तुम्ही दिलेला UTR आणि पेमेंटची स्थिती नोंदवली जाते. ही माहिती पेमेंट तपासणीसाठी अधिकृत व्यवस्थापकाला दिसते. UTR दिल्याने पेमेंट आपोआप पूर्ण होत नाही; बँकेत रक्कम जमा झाल्याची खात्री झाल्यानंतरच पेमेंट मंजूर केले जाते.</p><h3>माहिती हटवणे आणि साठवण</h3><p>ऑफर हटवल्यावर संबंधित सार्वजनिक ऑफर आणि तिची पाहणीविषयक नोंद हटवली जाते. पेमेंट व तपासणीशी संबंधित नोंदी आवश्यक नोंद म्हणून कायम राहू शकतात. सर्व प्रकारची माहिती किती काळ जतन केली जाईल, याचा अंतिम कालावधी अद्याप निश्चित केलेला नाही.</p>",
+    terms: "<h2>वापराच्या अटी</h2><p>तुम्ही तयार केलेल्या डिझाईन्स, दिलेली व्यवसाय माहिती, फोटो आणि प्रकाशित ऑफरची अचूकता व वापराचे अधिकार यांची जबाबदारी तुमची आहे. प्रकाशित ऑफर लिंक सार्वजनिकपणे उघडता येते.</p><p>UPI अ‍ॅप उघडणे किंवा UTR क्रमांक देणे म्हणजे पेमेंट पूर्ण झाले असे नाही. बँकेत रक्कम जमा झाल्याची खात्री झाल्यानंतरच सदस्यता मंजूर केली जाईल. परतावा नियम आणि माहिती किती काळ जतन केली जाईल याचे अंतिम तपशील अद्याप निश्चित केलेले नाहीत. पेमेंट करण्यापूर्वी दाखवलेली रक्कम आणि अटी काळजीपूर्वक वाचा.</p>",
+    contact: "<h2>संपर्क</h2><p>सध्या या आवृत्तीत थेट संपर्क सुविधा उपलब्ध नाही. कृपया तुमच्या डिझाईनमधील माहिती आणि डाउनलोड करण्यापूर्वीचा नमुना काळजीपूर्वक तपासा.</p>"
   };
   $("#modalBody").innerHTML = content[type] || ""; $("#modal").classList.add("open");
 }
@@ -816,7 +815,7 @@ async function boot() {
   $("#siteHost").textContent = host;
   setupFestivalBanner(); setupInstallPrompt();
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);
-  if (storage.mode === "memory") setSaveStatus("IndexedDB उपलब्ध नाही · तात्पुरते सेव्ह", "warning");
+  if (storage.mode === "memory") setSaveStatus("या सत्रात बदल जतन होतील; ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत.", "warning");
   projects = await storage.listProjects();
   if (!projects.length) {
     const migrated = await migrateLegacyLocalStorage({ storage });
@@ -830,7 +829,7 @@ async function boot() {
   await setActiveProject(initial);
   bindStudioForms(); bindStudioDiscovery(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindOfferControls(); bindKeyboard();
   renderProjectSelect();
-  if (storage.warning) toast("ब्राउझर IndexedDB बंद आहे; सेव्ह केलेले बदल कायम राहणार नाहीत.", 5000);
+  if (storage.warning) toast("या ब्राउझरमध्ये डिझाईन्स कायमस्वरूपी जतन करता येत नाहीत. कृपया दुसऱ्या ब्राउझरमध्ये प्रयत्न करा.", 5000);
   if (activeProject.content?.template !== "starter") await saveActiveProject();
   registerServiceWorker();
 }

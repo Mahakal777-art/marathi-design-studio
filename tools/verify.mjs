@@ -74,6 +74,7 @@ async function run() {
   await checkManifest();
   await checkServiceWorker();
   await checkStudioDiscovery();
+  await checkCustomerFacingCopy();
   await checkModules();
   await checkHttpServer();
 
@@ -178,6 +179,28 @@ async function checkStudioDiscovery() {
   }
 
   console.log("✓ Mumbai landing experience and studio discovery checks passed");
+}
+
+
+async function checkCustomerFacingCopy() {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  const studio = await readFile(join(root, "js/core/studio-content.mjs"), "utf8");
+  const customerSources = [html, app, studio].join("\\n");
+  const forbidden = [
+    "Cloudflare Worker", "IndexedDB उपलब्ध नाही", "या MVP मध्ये", "R2 सक्रिय",
+    "Original Starter", "Modular Marathi Design Editor", "Layer Editor",
+    "Create Offer Link", "No layer selected", "Selected: ", "Status: PENDING",
+    "ब्राउझर IndexedDB बंद आहे"
+  ];
+  for (const phrase of forbidden) if (customerSources.includes(phrase)) throw new Error(`Developer-facing wording remains in customer source: ${phrase}`);
+  for (const marker of [
+    "डिझाईनमधील घटक बदला", "नमुना डिझाईन", "ऑफर लिंक तयार करा",
+    "तुमची अपूर्ण डिझाईन्स आणि निवडलेले फोटो तुमच्या डिव्हाइसवर जतन होतात",
+    "बँक व्यवहार क्रमांक नोंदवा"
+  ]) if (!customerSources.includes(marker)) throw new Error(`Customer-friendly Marathi copy is missing: ${marker}`);
+  if (html.includes('id="appStatus"')) throw new Error("Internal editor status must not be rendered in the customer interface.");
+  console.log("✓ Customer-facing Marathi copy and technical-content separation checks passed");
 }
 
 async function checkModules() {

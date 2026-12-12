@@ -45,9 +45,9 @@ function makeQuote(project) {
   const { width: w, height: h } = project.document.size;
   const story = h > 1400, state = project.content.state, form = project.content.form;
   const q = state.q, profile = state.profile;
-  const layers = [panel("quote-panel", "Quote panel", 90, story ? 480 : 330, w - 180, story ? 650 : 550, "rgba(40,12,36,.45)", "rgba(232,180,74,.85)", 30, 2)];
+  const layers = [panel("quote-panel", "सुविचाराची चौकट", 90, story ? 480 : 330, w - 180, story ? 650 : 550, "rgba(40,12,36,.45)", "rgba(232,180,74,.85)", 30, 2)];
   const photoY = story ? 210 : 130, photoSize = story ? 220 : 190;
-  layers.push(photoLayer(project, "p", { x: (w - photoSize) / 2, y: photoY, width: photoSize, height: photoSize }, { shape: "circle", zoomState: q, name: "Profile photograph" }));
+  layers.push(photoLayer(project, "p", { x: (w - photoSize) / 2, y: photoY, width: photoSize, height: photoSize }, { shape: "circle", zoomState: q, name: "तुमचा फोटो" }));
   const qText = q.text || "तुमचा सुविचार येथे लिहा...";
   layers.push(t("quote-text", "मुख्य सुविचार", qText, 140, story ? 560 : 390, w - 280, story ? 520 : 430,
     { contentKey: "state.q.text", fill: project.design.color || "#fff3d6", fontFamily: project.design.font, fontSize: story ? 60 : 58, fontWeight: 700, align: "center", lineHeight: 1.48, shadow: true }));
@@ -229,7 +229,7 @@ export function createStudioProject(studioId, { form = {}, state = {}, assetIds 
     bgDark: defaults.bgDark ?? true, bgOverlay: defaults.bgOverlay ?? .45, sizeKey
   };
   const project = createProject({
-    studioId, title: title || `${STUDIO_TITLES[studioId]} · ${template === "starter" ? "Original Starter" : "Marathi Design"}`,
+    studioId, title: title || `${STUDIO_TITLES[studioId]} · ${template === "starter" ? "नमुना डिझाईन" : "मराठी डिझाईन"}`,
     size, background: "#fff7ed", layers: [],
     content: { form: contentForm, state: defaults, assetIds: deepClone(assetIds), template }, design
   });
