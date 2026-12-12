@@ -133,6 +133,16 @@ def main():
             expect(page.locator("#qCats [data-category]")).to_have_count(12, timeout=30000)
         check("application shell and four studios render", app_shell, page)
 
+        def landing_visual_samples():
+            expect(page.locator(".hero-sample")).to_have_count(4)
+            for sample in page.locator(".hero-sample").all():
+                expect(sample).to_be_visible()
+            expect(page.locator(".hero-sample-quote")).to_contain_text("प्रयत्नांना यशाची जोड")
+            expect(page.locator(".hero-sample-biodata")).to_contain_text("विवाह परिचय")
+            expect(page.locator(".hero-sample-invite")).to_contain_text("शुभविवाह")
+            expect(page.locator(".hero-sample-business")).to_contain_text("२०% सूट")
+        check("landing page shows four real Marathi design previews", landing_visual_samples, page)
+
         def quote_workflow():
             page.locator("#qText").fill("मराठी मजकूर चाचणी")
             expect(page.locator("#qCount")).to_have_text(str(len("मराठी मजकूर चाचणी")))

@@ -160,7 +160,8 @@ async function checkStudioDiscovery() {
     'data-goto="quote"',
     'data-goto="biodata"',
     'data-goto="invite"',
-    'data-goto="business"'
+    'data-goto="business"',
+    'class="hero-sample-grid"'
   ];
 
   for (const marker of requiredMarkup) {
@@ -168,6 +169,9 @@ async function checkStudioDiscovery() {
       throw new Error(`Landing experience is missing required markup: ${marker}`);
     }
   }
+
+  const sampleCount = (html.match(/class="hero-sample hero-sample-/g) || []).length;
+  if (sampleCount !== 4) throw new Error(`Expected 4 visual sample cards, found ${sampleCount}.`);
 
   const cardCount = (html.match(/class="studio-discovery-card"/g) || []).length;
   if (cardCount !== 4) {
