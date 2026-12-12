@@ -803,20 +803,10 @@ function setupInstallPrompt() {
   $("#btnInstall").addEventListener("click", install); $("#btnInstallHdr").addEventListener("click", install);
   if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone && !parseLocal("installDismissed", false)) $("#installBanner").classList.add("show");
 }
-function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || !["https:", "http:"].includes(location.protocol)) return;
-  const register = () => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => console.warn("Service worker registration failed", error));
-  if (document.readyState === "complete") void register(); else window.addEventListener("load", register, { once: true });
-}
-
 async function boot() {
   if (booted) return; booted = true; bootStage = "DOM setup";
   $("#year").textContent = String(new Date().getFullYear());
   setupFestivalBanner(); setupInstallPrompt();
-  // Register early so a failed app boot cannot prevent a newer service worker
-  // from replacing stale cached modules on the next navigation.
-  bootStage = "registering offline support";
-  registerServiceWorker();
   bootStage = "storage initialization";
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);
   if (storage.mode === "memory") setSaveStatus("या सत्रात बदल जतन होतील; ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत.", "warning");

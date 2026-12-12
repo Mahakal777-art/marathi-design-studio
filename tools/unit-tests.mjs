@@ -429,11 +429,14 @@ test("Pages Functions routing invokes dynamic handlers only for API and public o
 });
 
 
-test("service worker registration is scheduled before storage and editor initialization", async () => {
-  const app = await readFile(join(root, "js/app.mjs"), "utf8");
-  const boot = app.indexOf("async function boot()");
-  const registration = app.indexOf("registerServiceWorker();", boot);
-  const storage = app.indexOf("storage = await new StudioStorage().init();", boot);
-  assert.ok(boot >= 0 && registration > boot && registration < storage, "offline module refresh must not depend on successful project initialization");
-  assert.equal(app.slice(boot).split("registerServiceWorker();").length - 1, 1, "service worker registration must have one startup call");
+
+
+test("service worker bootstrap runs independently of app module initialization", async () => {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const bootstrap = await readFile(join(root, "js/register-sw.js"), "utf8");
+  const sw = await readFile(join(root, "sw.js"), "utf8");
+  assert.match(html, /<script src="\\/js\\/register-sw\\.js" defer><\\/script>/);
+  assert.match(bootstrap, /navigator\\.serviceWorker\\.register\\(["']\\/sw\\.js["']\\)/);
+  assert.match(sw, /"\\/js\\/register-sw\\.js"/);
+  assert.doesNotMatch(await readFile(join(root, "js/app.mjs"), "utf8"), /registerServiceWorker\\(\\);/);
 });
