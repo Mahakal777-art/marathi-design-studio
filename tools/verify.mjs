@@ -13,6 +13,7 @@ const requiredFiles = [
   "_headers",
   "assets/icons/icon.svg",
   "css/app.css",
+  "css/experience.css",
   "js/app.mjs",
   "js/core/geometry.mjs",
   "js/core/project-model.mjs",
@@ -44,6 +45,7 @@ const httpPaths = [
   "/index.html",
   "/manifest.webmanifest",
   "/css/app.css",
+  "/css/experience.css",
   "/assets/icons/icon.svg",
   "/js/app.mjs",
   "/js/core/geometry.mjs",
@@ -71,6 +73,7 @@ async function run() {
   checkJavaScriptSyntax();
   await checkManifest();
   await checkServiceWorker();
+  await checkStudioDiscovery();
   await checkModules();
   await checkHttpServer();
 
@@ -125,6 +128,7 @@ async function checkServiceWorker() {
   const serviceWorkerText = await readFile(join(root, "sw.js"), "utf8");
 
   for (const asset of [
+    "/css/experience.css",
     "/js/core/canvas-renderer.mjs",
     "/js/core/geometry.mjs",
     "/js/studios/registry.mjs"
@@ -139,6 +143,41 @@ async function checkServiceWorker() {
   }
 
   console.log("✓ Service Worker checks passed");
+}
+
+async function checkStudioDiscovery() {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  const requiredMarkup = [
+    'href="/css/experience.css"',
+    'id="mumbaiHeroTitle"',
+    'id="studio-discovery"',
+    'id="studioSearch"',
+    'id="studioFilters"',
+    'id="studioCards"',
+    'data-studio-filter="business"',
+    'data-goto="quote"',
+    'data-goto="biodata"',
+    'data-goto="invite"',
+    'data-goto="business"'
+  ];
+
+  for (const marker of requiredMarkup) {
+    if (!html.includes(marker)) {
+      throw new Error(`Landing experience is missing required markup: ${marker}`);
+    }
+  }
+
+  const cardCount = (html.match(/class="studio-discovery-card"/g) || []).length;
+  if (cardCount !== 4) {
+    throw new Error(`Expected 4 studio discovery cards, found ${cardCount}.`);
+  }
+
+  if (!app.includes("function bindStudioDiscovery()") || !app.includes("bindStudioDiscovery();")) {
+    throw new Error("Studio discovery search and filters must be bound during application startup.");
+  }
+
+  console.log("✓ Mumbai landing experience and studio discovery checks passed");
 }
 
 async function checkModules() {
