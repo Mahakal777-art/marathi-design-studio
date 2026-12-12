@@ -121,6 +121,19 @@ jobs:
           set -o pipefail
           python tools/browser-tests.py 2>&1 | tee artifacts/browser-smoke.log
 
+      - name: Run deployed Worker API and asset smoke
+        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        env:
+          LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
+        run: python tools/live-worker-smoke.py
+
+      - name: Run deployed Worker Playwright smoke
+        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        env:
+          BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
+          PLAYWRIGHT_OUTPUT_DIR: artifacts/live-worker
+        run: python tools/browser-tests.py
+
       - name: Upload CI logs and any generated browser evidence
         if: always()
         uses: actions/upload-artifact@v4
