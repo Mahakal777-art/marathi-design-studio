@@ -169,6 +169,20 @@ async function adminPayment(req,env,ref,action){
  }
  return fail("Unknown admin action.",404);
 }
+function staticContentType(path){
+ const ext=String(path||"").toLowerCase().split(".").pop();
+ return ({html:"text/html; charset=utf-8",mjs:"text/javascript; charset=utf-8",js:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",svg:"image/svg+xml",webmanifest:"application/manifest+json",json:"application/json; charset=utf-8",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",ico:"image/x-icon"})[ext]||"application/octet-stream";
+}
+async function serveStaticAsset(req,env){
+ const assetUrl=new URL(req.url);
+ if(assetUrl.pathname==="/")assetUrl.pathname="/index.html";
+ const response=await env.ASSETS.fetch(new Request(assetUrl,req));
+ const headers=new Headers(response.headers);
+ if(!headers.get("content-type"))headers.set("content-type",staticContentType(assetUrl.pathname));
+ if(!headers.has("x-content-type-options"))headers.set("x-content-type-options","nosniff");
+ if(!headers.has("referrer-policy"))headers.set("referrer-policy","strict-origin-when-cross-origin");
+ return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
 async function routeApi(req,env,url){
  const p=url.pathname;
  if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
@@ -202,15 +216,7 @@ export default{
     return page(offerHtml(row,url),"text/html; charset=utf-8",{"cache-control":"no-store","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'","x-frame-options":"DENY"});
    }
    if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/o/"))return fail("Method not allowed.",405);
-   if(env.ASSETS){
-    // Workers Static Assets does not resolve the site-root request when HTML handling is disabled.
-    // Map only the canonical root to the actual uploaded entrypoint and keep serving through ASSETS.
-    if(url.pathname==="/"){
-     const assetUrl=new URL(req.url);assetUrl.pathname="/index.html";
-     return env.ASSETS.fetch(new Request(assetUrl,req));
-    }
-    return env.ASSETS.fetch(req);
-   }
+   if(env.ASSETS)return await serveStaticAsset(req,env);
    return fail("Static assets binding is unavailable.",503);
   }catch(error){const status=/Owner token|Owner authorization/.test(error.message)?403:/Too many requests/.test(error.message)?429:/not found/i.test(error.message)?404:400;return fail(error.message||"Unexpected server error.",status);}
  },
