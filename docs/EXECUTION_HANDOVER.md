@@ -1023,3 +1023,11 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - Committed fresh acceptance block: `docs/acceptance-reassessment/A076-A100.md` (25 requirements; 15 PASS, 10 NOT TESTED, 0 FAIL, 0 BLOCKED).
 - The evidence separates memory-adapter storage unit tests from actual IndexedDB assertions. Image export, Web Share, WhatsApp URL, caption copy and clipboard fallback are not marked PASS without matching execution evidence.
 - Next exact action: reassess A101–A127 using current renderer, PWA, accessibility, privacy, and sharing tests; commit the final 27-row block separately.
+
+
+## Acceptance reassessment checkpoint — block A101–A127 — 2026-12-13 Asia/Kolkata
+
+- Committed final acceptance block: `docs/acceptance-reassessment/A101-A127.md` (27 requirements; 11 PASS, 14 NOT TESTED, 2 BLOCKED, 0 FAIL).
+- The three blocks together cover all A001–A127 IDs, with the original traceability wording preserved. Current fresh reassessment totals: **78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL = 127**. The former 79-PASS figure was not reused.
+- Open evidence gaps include overflow warnings/export blocking, offline full module-graph/update/cache tests, network-egress capture, three-step/date-controlled festival/install/share API tests, actual physical-device checks, and the Pages-preview HTTP 403 restriction.
+- Next exact action: reconcile the four committed block totals and current CI/security runs, then resume GATE-8 live route/API audit after a tag-only preview deployment of the current tested SHA. Do not tag unless CI and Security are green on the exact same SHA.
