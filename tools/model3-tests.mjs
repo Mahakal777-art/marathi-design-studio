@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
-import { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr } from "../worker/src/index.mjs";
+import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr } from "../worker/src/index.mjs";
 
 test("six business template packs preserve business identity fields",()=>{
  assert.equal(BUSINESS_TEMPLATE_PACKS.length,6);
@@ -87,4 +87,18 @@ test("payment schema enforces globally unique normalized UTR values",()=>{
 test("Worker maps the canonical site root to the uploaded index asset through ASSETS",()=>{
  assert.match(workerSource,/if\(url\.pathname===\"\/\"\)\{\s*const assetUrl=new URL\(req\.url\);assetUrl\.pathname=\"\/index\.html\";\s*return env\.ASSETS\.fetch\(new Request\(assetUrl,req\)\);/);
  assert.match(workerSource,/return env\.ASSETS\.fetch\(req\);/);
+});
+
+
+test("static asset dispatch maps root to index and assigns strict MIME types",async()=>{
+ let requestedPath="";
+ const env={ASSETS:{fetch:async request=>{requestedPath=new URL(request.url).pathname;return new Response("asset-body",{status:200});}}};
+ const moduleResponse=await worker.fetch(new Request("https://studio.test/js/app.mjs"),env);
+ assert.equal(requestedPath,"/js/app.mjs");
+ assert.equal(moduleResponse.headers.get("content-type"),"text/javascript; charset=utf-8");
+ assert.equal(moduleResponse.headers.get("x-content-type-options"),"nosniff");
+ assert.equal(await moduleResponse.text(),"asset-body");
+ const rootResponse=await worker.fetch(new Request("https://studio.test/"),env);
+ assert.equal(requestedPath,"/index.html");
+ assert.equal(rootResponse.headers.get("content-type"),"text/html; charset=utf-8");
 });
