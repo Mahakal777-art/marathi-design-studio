@@ -1,0 +1,178 @@
+name: GATE6 Preview Idempotency and Session Verification
+
+on:
+  push:
+    branches:
+      - feature/model-3-local-business-offers
+    paths:
+      - 'tools/gate6-preview.py'
+      - 'tools/gate6-local-sessions.py'
+      - '.github/workflows/gate6-preview.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: mds-gate6-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: GATE6 read-only D1 preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Verify preview D1 access and collision-free synthetic keys
+        run: python tools/gate6-preview.py preflight
+
+  request_round_1:
+    name: GATE6 offer request round 1 participant ${{ matrix.participant }}
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        participant: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Wait for all 20 participants and send the same idempotent offer request
+        env:
+          GATE6_ACTIONS_TOKEN: ${{ github.token }}
+        run: python tools/gate6-preview.py request --round 1 --participant ${{ matrix.participant }}
+      - name: Upload participant response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-round-1-participant-${{ matrix.participant }}
+          path: artifacts/gate6-round-1-participant-${{ matrix.participant }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  request_round_2:
+    name: GATE6 offer request round 2 participant ${{ matrix.participant }}
+    needs: request_round_1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        participant: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Wait for all 20 participants and send the same idempotent offer request
+        env:
+          GATE6_ACTIONS_TOKEN: ${{ github.token }}
+        run: python tools/gate6-preview.py request --round 2 --participant ${{ matrix.participant }}
+      - name: Upload participant response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-round-2-participant-${{ matrix.participant }}
+          path: artifacts/gate6-round-2-participant-${{ matrix.participant }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  request_round_3:
+    name: GATE6 offer request round 3 participant ${{ matrix.participant }}
+    needs: request_round_2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        participant: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Wait for all 20 participants and send the same idempotent offer request
+        env:
+          GATE6_ACTIONS_TOKEN: ${{ github.token }}
+        run: python tools/gate6-preview.py request --round 3 --participant ${{ matrix.participant }}
+      - name: Upload participant response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-round-3-participant-${{ matrix.participant }}
+          path: artifacts/gate6-round-3-participant-${{ matrix.participant }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  local_session_tests:
+    name: GATE6 owner sessions — local Worker and isolated local D1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Run unauthorized, invalid, tampered, expired and logged-out session cases
+        run: python tools/gate6-local-sessions.py
+
+  finalize_and_cleanup:
+    name: GATE6 verify live D1 results and exact-ID cleanup
+    if: always()
+    needs:
+      - preflight
+      - request_round_1
+      - request_round_2
+      - request_round_3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Checkout
+        if: always()
+        uses: actions/checkout@v4
+      - name: Set up Python
+        if: always()
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Download all round response evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gate6-round-*
+          path: artifacts/gate6
+          merge-multiple: true
+      - name: Verify all rounds, payload mismatch and failed-request retry; always clean test data by exact ID
+        if: always()
+        run: python tools/gate6-preview.py finalize --artifact-dir artifacts/gate6
