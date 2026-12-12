@@ -151,7 +151,7 @@ def wait_for_concurrent_matrix(round_number: int) -> None:
     artifacts_endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}/artifacts?per_page=100"
     prefix = f"GATE6 offer request round {round_number} participant "
     ready_prefix = f"gate6-ready-round-{round_number}-participant-"
-    request_step = "Wait for all 20 participants and send the same idempotent offer request"
+    request_step = "Wait for the durable 20-runner rendezvous and send the idempotent offer request"
     deadline = time.monotonic() + 600
     ready_count = 0
     active_count = 0
