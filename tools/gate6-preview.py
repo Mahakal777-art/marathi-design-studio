@@ -168,7 +168,10 @@ def wait_for_concurrent_matrix(round_number: int) -> None:
         ]
         last_count = len(active)
         if last_count >= REQUESTERS_PER_ROUND:
-            print(f"PASS [GitHub-hosted independent runners] round {round_number}: all 20 participants reached the barrier")
+            # Keep every runner alive long enough for slower peers to observe the same
+            # 20-runner overlap before any request can finish and leave the barrier.
+            time.sleep(5)
+            print(f"PASS [GitHub-hosted independent runners] round {round_number}: all 20 participants reached the shared barrier")
             return
         time.sleep(2)
     raise RuntimeError(
