@@ -726,6 +726,7 @@ def main():
                 }""")
                 assert "सेव्ह" in label_before_reload, f"fresh-context photo upload did not reach saved UI state: label={label_before_reload}; debug={upload_debug}"
                 asset_saved = fresh_page.evaluate("""async (id) => {
+                  const task = (async () => {
                   const deadline = Date.now() + 15000;
                   while (Date.now() < deadline) {
                     const saved = await new Promise((resolve) => {
@@ -755,6 +756,8 @@ def main():
                     await new Promise(resolve => setTimeout(resolve, 100));
                   }
                   return false;
+                  })();
+                  return await Promise.race([task, new Promise(resolve => setTimeout(() => resolve(false), 12000))]);
                 }""", project_id)
                 assert asset_saved, "uploaded image asset or project metadata was not persisted"
                 fresh_page.reload(wait_until="domcontentloaded")
