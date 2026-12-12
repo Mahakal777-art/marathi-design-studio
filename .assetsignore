@@ -1,0 +1,12 @@
+*
+!index.html
+!owner.html
+!manifest.webmanifest
+!sw.js
+!_headers
+!css/
+!css/**
+!js/
+!js/**
+!assets/
+!assets/**
