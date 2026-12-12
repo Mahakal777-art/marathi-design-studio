@@ -45,6 +45,19 @@ class RouteAuditTests(unittest.TestCase):
         result, _ = MODULE.classify_result("pages-preview", 200, 0, "", b"timeout")
         self.assertEqual(result, "BLOCKED")
 
+    def test_homepage_and_owner_html_aliases_accept_only_same_origin_clean_redirects(self):
+        base = "https://studio.example.pages.dev"
+        self.assertTrue(MODULE.canonical_alias_redirect_ok(base, "/index.html", 308, "/"))
+        self.assertTrue(MODULE.canonical_alias_redirect_ok(base, "/owner.html", 307, "https://studio.example.pages.dev/owner"))
+        self.assertTrue(MODULE.canonical_alias_redirect_ok(base, "/index.html", 200, ""))
+        self.assertFalse(MODULE.canonical_alias_redirect_ok(base, "/index.html", 308, "https://evil.example/"))
+        self.assertFalse(MODULE.canonical_alias_redirect_ok(base, "/owner.html", 307, "/"))
+        self.assertFalse(MODULE.canonical_alias_redirect_ok(base, "/index.html", 301, "/"))
+
+    def test_404_document_is_allowlisted_as_a_static_asset(self):
+        self.assertIn("404.html", MODULE.static_assets())
+        self.assertIn(("/__route_audit_unknown__", "GET", 404, "unknown static path"), MODULE.route_rows())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,7 @@ import argparse, json, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 OPENER = build_opener(NoRedirect)
 
 def static_assets():
-    files = {"index.html", "owner.html", "manifest.webmanifest", "sw.js"}
+    files = {"404.html", "manifest.webmanifest", "sw.js"}
     dirs = set()
     for line in ASSET_RULES:
         line = line.strip()
@@ -33,6 +34,8 @@ def static_assets():
 def route_rows():
     rows = [
         ("/", "GET", 200, "homepage"),
+        ("/index.html", "GET", "200|307|308", "canonical homepage document alias"),
+        ("/owner.html", "GET", "200|307|308", "canonical owner document alias"),
         ("/owner", "GET", 200, "owner console"),
         ("/owner/", "GET", 308, "canonical owner path"),
         ("/owner", "POST", 405, "owner wrong method"),
@@ -80,12 +83,29 @@ def perform_http(base, path, method):
     try:
         with OPENER.open(request, timeout=20) as response:
             raw = response.read(2048)
-            return response.status, response.headers.get("Content-Type", ""), response.headers.get("Cache-Control", ""), raw
+            return response.status, response.headers.get("Content-Type", ""), response.headers.get("Cache-Control", ""), response.headers.get("Location", ""), raw
     except HTTPError as error:
         raw = error.read(2048)
-        return error.code, error.headers.get("Content-Type", ""), error.headers.get("Cache-Control", ""), raw
+        return error.code, error.headers.get("Content-Type", ""), error.headers.get("Cache-Control", ""), error.headers.get("Location", ""), raw
     except (URLError, TimeoutError, OSError) as error:
-        return 0, "", "", str(error).encode()[:2048]
+        return 0, "", "", "", str(error).encode()[:2048]
+
+def canonical_alias_redirect_ok(base_url, path, status, location):
+    if status == 200:
+        return True
+    if status not in (307, 308) or path not in ("/index.html", "/owner.html") or not location:
+        return False
+    expected_path = "/" if path == "/index.html" else "/owner"
+    base = urlsplit(base_url)
+    target = urlsplit(urljoin(base_url.rstrip("/") + "/", location))
+    return (
+        target.scheme == base.scheme
+        and target.netloc == base.netloc
+        and target.path == expected_path
+        and not target.query
+        and not target.fragment
+    )
+
 
 def classify_result(environment, expected, actual, content_type="", body=b""):
     accepted = [int(x) for x in expected.split("|")] if isinstance(expected, str) else [expected]
@@ -107,17 +127,22 @@ def classify_result(environment, expected, actual, content_type="", body=b""):
 def run(environment, base_url, expected_sha):
     records, failures, blockers, health_sha = [], [], [], None
     for path, method, expected, purpose in route_rows():
-        status, content_type, cache_control, body = perform_http(base_url, path, method)
+        status, content_type, cache_control, location, body = perform_http(base_url, path, method)
         if path == "/api/health" and method == "GET" and status == 200:
             try:
                 health_sha = json.loads(body).get("commit_sha")
             except Exception:
                 health_sha = None
         result, cause = classify_result(environment, expected, status, content_type, body)
+        if path in ("/index.html", "/owner.html") and method == "GET" and status != 200:
+            if canonical_alias_redirect_ok(base_url, path, status, location):
+                result, cause = "PASS", "none; same-origin clean URL redirect matched"
+            else:
+                result, cause = "FAIL", f"unexpected HTML alias redirect target/status: {status} {location!r}"
         records.append({
             "environment": environment, "url": base_url.rstrip("/") + path,
             "method": method, "expected": expected, "actual": status,
-            "content_type": content_type, "cache_control": cache_control,
+            "content_type": content_type, "cache_control": cache_control, "location": location,
             "result": result, "root_cause": cause, "purpose": purpose,
         })
         message = f"{environment} {method} {path}: expected {expected}, got {status}"

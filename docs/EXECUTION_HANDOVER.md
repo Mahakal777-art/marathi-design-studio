@@ -1107,3 +1107,12 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - The CI pre-deploy route artifact for SHA `59ea2de65d55d3e8836137ef138751f864c86a0e` confirmed `/sw.js` and all 31 enumerated static assets returned HTTP 200 during the later route matrix, after an earlier first-attempt 403 had caused the browser suite to be skipped.
 - Corrected both CI and tag Worker Deploy Pages probes to retry transient 403/propagation responses for up to eight attempts at five-second intervals. Persistent 403 remains explicitly BLOCKED and the Pages browser suite remains skipped; no success is inferred from an inaccessible response.
 - Next: require green CI and Security on this exact new SHA; inspect the refreshed route artifact. No Worker deploy, D1 migration or tag is made by this workflow-only correction.
+
+
+## GATE-8 route matrix correction — 2026-12-13 Asia/Kolkata
+
+- Added a Marathi customer-facing `404.html` and included it in the explicit Pages/Worker static asset allow-list. This prevents Pages' default SPA fallback from returning the editor homepage with HTTP 200 for arbitrary unknown static URLs.
+- Route audit now treats `/index.html` and `/owner.html` as clean-URL aliases: HTTP 200 is accepted directly, or HTTP 307/308 only when the Location is exactly the same-origin canonical path (`/` or `/owner`). External or unexpected redirects remain FAIL.
+- The Pages browser gate now runs after the route matrix and may use the actual `/sw.js` record from that matrix; a transient earlier 403 no longer wins over a later observed HTTP 200. If the post-matrix `/sw.js` is not PASS/200, the browser run stays BLOCKED/skipped.
+- Updated Worker Deploy path filters to dry-run when `.assetsignore` or `404.html` changes.
+- Next: validate route auditor tests and require CI/Security green on the resulting exact SHA. No tag, Worker version change or D1 migration is made by this commit.

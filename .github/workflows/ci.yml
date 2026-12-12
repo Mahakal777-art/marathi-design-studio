@@ -183,12 +183,6 @@ jobs:
               print(f"BLOCKED: {reason}")
           PY
 
-      - name: Run browser acceptance against the current Pages preview
-        if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && steps.pages_preview_probe.outputs.accessible == 'true'
-        env:
-          BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
-          PLAYWRIGHT_OUTPUT_DIR: artifacts/pages-preview
-        run: python tools/browser-tests.py
 
       - name: Audit Worker and Pages preview route and asset matrix (pre-deploy diagnostic)
         if: always() && github.ref == 'refs/heads/feature/model-3-local-business-offers'
@@ -198,6 +192,38 @@ jobs:
           PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
         run: |
           python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$GITHUB_SHA" --source-sha "$GITHUB_SHA" --output artifacts/route-audit.json
+
+      - name: Resolve Pages browser access from the route audit
+        id: pages_browser_gate
+        if: always() && github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        env:
+          INITIAL_ACCESSIBLE: ${{ steps.pages_preview_probe.outputs.accessible }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          accessible = os.environ.get("INITIAL_ACCESSIBLE") == "true"
+          reason = "initial Pages probe did not confirm access and route evidence is unavailable"
+          report = Path("artifacts/route-audit.json")
+          if report.is_file():
+              data = json.loads(report.read_text(encoding="utf-8"))
+              records = (data.get("pages_preview") or {}).get("records") or []
+              sw = next((item for item in records if item.get("url", "").split("?", 1)[0].endswith("/sw.js")), None)
+              if sw is not None:
+                  accessible = sw.get("result") == "PASS" and int(sw.get("actual") or 0) == 200
+                  reason = f"route audit observed /sw.js HTTP {sw.get('actual')} ({sw.get('result')})"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"accessible={'true' if accessible else 'false'}\n")
+          print(("PASS: " if accessible else "BLOCKED: ") + reason)
+          PY
+
+      - name: Run browser acceptance against the current Pages preview
+        if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && steps.pages_browser_gate.outputs.accessible == 'true'
+        env:
+          BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
+          PLAYWRIGHT_OUTPUT_DIR: artifacts/pages-preview
+        run: python tools/browser-tests.py
 
       - name: Upload CI logs and any generated browser evidence
         if: always()

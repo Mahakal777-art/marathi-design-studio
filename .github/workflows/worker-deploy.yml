@@ -8,6 +8,8 @@ on:
       - 'worker-preview-*'
     paths:
       - 'worker/**'
+      - '.assetsignore'
+      - '404.html'
       - 'tools/model3-tests.mjs'
       - 'tools/test-local-d1-migrations.py'
       - 'tools/gate6-payload-probe.py'
