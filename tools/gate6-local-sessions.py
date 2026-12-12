@@ -119,7 +119,7 @@ def main() -> None:
                             if response.status == 200 and health.get("db") is True:
                                 ready = True
                                 break
-                    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+                    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
                         time.sleep(1)
                 check(ready, "local Worker started with fresh local D1 and ASSETS binding")
                 if not ready:
