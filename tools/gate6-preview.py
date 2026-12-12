@@ -162,9 +162,12 @@ def wait_for_concurrent_matrix(round_number: int) -> None:
         )
         with urllib.request.urlopen(request, timeout=20) as response:
             jobs = json.loads(response.read().decode("utf-8")).get("jobs", [])
+        request_step = "Wait for all 20 participants and send the same idempotent offer request"
         active = [
             job for job in jobs
-            if job.get("name", "").startswith(prefix) and job.get("status") == "in_progress"
+            if job.get("name", "").startswith(prefix)
+            and any(step.get("name") == request_step and step.get("status") == "in_progress"
+                    for step in (job.get("steps") or []))
         ]
         last_count = len(active)
         if last_count >= REQUESTERS_PER_ROUND:
