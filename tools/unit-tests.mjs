@@ -435,16 +435,16 @@ test("service worker bootstrap runs independently of app module initialization",
   const html = await readFile(join(root, "index.html"), "utf8");
   const bootstrap = await readFile(join(root, "js/register-sw.js"), "utf8");
   const sw = await readFile(join(root, "sw.js"), "utf8");
-  assert.match(html, /<script src="\\/js\\/register-sw\\.js" defer><\\/script>/);
-  assert.match(bootstrap, /navigator\\.serviceWorker\\.register\\(["']\\/sw\\.js["']\\)/);
-  assert.match(sw, /"\\/js\\/register-sw\\.js"/);
-  assert.doesNotMatch(await readFile(join(root, "js/app.mjs"), "utf8"), /registerServiceWorker\\(\\);/);
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  assert.ok(html.includes('<script src="/js/register-sw.js" defer></script>'));
+  assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js")'));
+  assert.ok(sw.includes('"/js/register-sw.js"'));
+  assert.ok(!app.includes("registerServiceWorker();"));
 });
-
 
 test("boot diagnostic is hidden and records only non-sensitive failure stage", async () => {
   const html = await readFile(join(root, "index.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
-  assert.match(html, /id="appBootDiagnostic" hidden aria-hidden="true"/);
-  assert.match(app, /diagnostic\\.textContent = `boot:\\$\\{bootStage\\}:\\$\\{error instanceof Error \? error\\.name : "Error"\\}`/);
+  assert.ok(html.includes('id="appBootDiagnostic" hidden aria-hidden="true"'));
+  assert.ok(app.includes('diagnostic.textContent = `boot:${bootStage}:${error instanceof Error ? error.name : "Error"}`'));
 });
