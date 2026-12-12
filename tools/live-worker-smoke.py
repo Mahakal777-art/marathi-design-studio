@@ -29,6 +29,14 @@ require(health.get("assets") is True, "ASSETS binding is available at runtime")
 require(health.get("db") is True, "D1 binding is available at runtime")
 require(health.get("analytics") is True, "analytics queue binding is available at runtime")
 
+index_status, index_headers, index_body = get("/index.html")
+print("INDEX.HTML", index_status, index_headers.get("Content-Type"), index_body[:160].decode("utf-8", "replace"))
+require(index_status == 200, f"/index.html returns HTTP 200 (got {index_status})")
+
+root_status, root_headers, root_body = get("/")
+print("ROOT", root_status, root_headers.get("Content-Type"), root_body[:160].decode("utf-8", "replace"))
+require(root_status == 200, f"/ returns HTTP 200 (got {root_status}; body={root_body[:160]!r})")
+
 for path, expected in [
     ("/", "text/html"),
     ("/js/app.mjs", "javascript"),
