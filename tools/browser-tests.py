@@ -688,7 +688,7 @@ def main():
                 expect(fresh_page.locator("#projectSelect option")).to_have_count(before_count + 1, timeout=15000)
                 expect(fresh_page.locator("#projectSelect")).not_to_have_value(previous_project_id, timeout=15000)
                 project_id = fresh_page.locator("#projectSelect").input_value()
-                project_info = fresh_page.evaluate("""async (id) => await new Promise((resolve) => {
+                project_info = fresh_page.evaluate("""async (id) => await Promise.race([new Promise((resolve) => {
                   const request = indexedDB.open("marathi-design-studio");
                   request.onerror = () => resolve(null);
                   request.onsuccess = () => {
@@ -703,13 +703,13 @@ def main():
                     metaRequest.onsuccess = () => { meta = metaRequest.result; metaDone = true; finish(); };
                     metaRequest.onerror = () => { metaDone = true; finish(); };
                   };
-                })""", project_id)
+                }), new Promise(resolve => setTimeout(() => resolve(null), 12000))])""", project_id)
                 assert project_info and project_info["studioId"] == "quote" and project_info["template"] != "starter", f"fresh project is not an editable Quote project: {project_info}"
                 history_png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
                 fresh_page.locator("#pPhoto").set_input_files({"name": "reload-photo.png", "mimeType": "image/png", "buffer": history_png})
                 fresh_page.wait_for_timeout(500)
                 label_before_reload = fresh_page.locator("#pPhotoLbl").inner_text()
-                upload_debug = fresh_page.evaluate("""async () => {
+                upload_debug = fresh_page.evaluate("""async () => await Promise.race([(async () => {
                   const input = document.querySelector("#pPhoto");
                   const id = document.querySelector("#projectSelect")?.value;
                   const toast = document.querySelector("#toast")?.textContent || "";
@@ -724,7 +724,7 @@ def main():
                     };
                   });
                   return { projectId: id, disabled: input?.disabled, fileCount: input?.files?.length, label: document.querySelector("#pPhotoLbl")?.textContent, toast, record };
-                }""")
+                })(), new Promise(resolve => setTimeout(() => resolve({error: "indexeddb-read-timeout"}), 12000))])""")
                 assert "सेव्ह" in label_before_reload, f"fresh-context photo upload did not reach saved UI state: label={label_before_reload}; debug={upload_debug}"
                 asset_saved = fresh_page.evaluate("""async (id) => {
                   const task = (async () => {
