@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Replay every committed D1 migration in a fresh Wrangler-local D1 database."""
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKER = ROOT / "worker"
+DATABASE = "mds-model3-preview"
+WRANGLER = ["npx", "--yes", "wrangler@4.135.0"]
+
+
+def run(args: list[str]) -> str:
+    result = subprocess.run(
+        args,
+        cwd=WORKER,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+    print("$", " ".join(args))
+    print(result.stdout)
+    if result.returncode:
+        raise SystemExit(f"Local D1 command failed ({result.returncode})")
+    return result.stdout
+
+
+def expect(output: str, value: str, label: str) -> None:
+    if value not in output:
+        raise SystemExit(f"Local D1 verification failed: {label}; missing {value!r}")
+    print("PASS", label)
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="mds-fresh-local-d1-") as persist:
+        common = [
+            "--local",
+            "--persist-to",
+            persist,
+            "--config",
+            "wrangler.toml",
+        ]
+
+        # Local-only: never pass --remote and never address the remote D1.
+        apply_output = run(
+            WRANGLER + ["d1", "migrations", "apply", DATABASE] + common
+        )
+        for migration in (
+            "0001_model3.sql",
+            "0002_payment_event_idempotency.sql",
+            "0003_admin_sessions.sql",
+        ):
+            expect(apply_output, migration, f"{migration} applied to fresh local D1")
+
+        def query(sql: str) -> str:
+            return run(
+                WRANGLER
+                + ["d1", "execute", DATABASE]
+                + common
+                + ["--command", sql]
+            )
+
+        history = query(
+            "SELECT version || ':' || name AS migration "
+            "FROM schema_migrations ORDER BY version"
+        )
+        for expected in (
+            "1:model3-offers-payments-analytics",
+            "2:payment-event-idempotency",
+            "3:short-lived-admin-sessions",
+        ):
+            expect(history, expected, "complete ordered migration history")
+
+        table_count = query(
+            "SELECT COUNT(*) AS app_table_count FROM sqlite_master "
+            "WHERE type='table' AND name IN ("
+            "'schema_migrations','businesses','offers','offer_assets',"
+            "'offer_events','daily_offer_metrics','idempotency_keys',"
+            "'rate_limit_buckets','payment_orders','payment_events',"
+            "'payment_entitlements','audit_events','admin_sessions')"
+        )
+        expect(table_count, "13", "all 13 application tables present")
+
+        admin_columns = query(
+            "SELECT name FROM pragma_table_info('admin_sessions') ORDER BY cid"
+        )
+        for column in ("session_hash", "created_at", "expires_at", "revoked_at"):
+            expect(admin_columns, column, "admin_sessions column " + column)
+
+        admin_index = query(
+            "SELECT name FROM sqlite_master WHERE type='index' "
+            "AND name='idx_admin_sessions_expiry'"
+        )
+        expect(admin_index, "idx_admin_sessions_expiry", "admin session expiry index")
+
+        payment_unique_index = query(
+            "SELECT name FROM sqlite_master WHERE type='index' "
+            "AND name='idx_payment_events_order_type'"
+        )
+        expect(payment_unique_index, "idx_payment_events_order_type", "migration 0002 unique index")
+
+        integrity = query("PRAGMA integrity_check")
+        expect(integrity.lower(), "ok", "fresh local D1 integrity_check")
+
+        print("PASS fresh local D1 migration replay: versions 1, 2, 3; remote D1 untouched")
+
+
+if __name__ == "__main__":
+    main()
