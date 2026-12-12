@@ -1092,3 +1092,11 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - GATE-6 cleanup now preserves audit rows rather than deleting them.
 - No tag or remote D1 migration was created/applied in this source checkpoint.
 - Next exact action: wait for same-HEAD CI/Security; only after both are green, run the preview tag workflow, apply migration 4, execute live GATE-6 mismatch probe and GATE-8 disabled-offer fixture, then inspect the Worker/Pages route matrix. Pages 403 remains BLOCKED.
+
+
+## CI queue unblocking — 2026-12-13 Asia/Kolkata
+
+- The older CI run `49025408712` on SHA `aa77113d972a624fc12781b072f7d23484a95df4` was still running the obsolete 60×5-second Pages 403 retry loop, while exact-head CI on `62b235585c19f0997341550e36fffd45036a5756` remained queued.
+- Updated the CI concurrency group to `cancel-in-progress: true`, so a newer push on the same branch supersedes a stale older run. This does not change app or Worker code; it enables the current SHA’s CI to execute the new short Pages reachability check, which records 403 as BLOCKED and skips only the inaccessible Pages browser run.
+- Exact-head Security Audit on `62b2355` completed SUCCESS. Worker Deploy on the same SHA completed SUCCESS as a dry-run; no Worker traffic/deployment or remote D1 migration changed.
+- Next action: inspect CI result on the new commit and require CI + Security green on that exact same SHA before creating any preview tag.
