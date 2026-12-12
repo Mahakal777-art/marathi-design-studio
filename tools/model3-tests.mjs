@@ -149,3 +149,32 @@ test("owner payment transitions write events only after a conditional state chan
  assert.ok(workerSource.includes("WHERE id=? AND status='rejected' AND verified_at=?"));
  assert.ok(workerSource.includes("WHERE id=? AND status='reversed' AND reversed_at=?"));
 });
+
+
+test("owner payment list requires bearer authentication and validates status filters",async()=>{
+ const token="a".repeat(64);let queried=false;
+ const env={ADMIN_VERIFICATION_TOKEN:token,DB:{prepare(sql){return{bind(...values){return{all:async()=>{queried=true;assert.deepEqual(values,["pending","pending"]);return{results:[{payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",amount_paise:9900}]};}}};}}}};
+ const denied=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending"),env);
+ assert.equal(denied.status,403);
+ const allowed=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+token}}),env);
+ assert.equal(allowed.status,200);assert.equal((await allowed.json()).payments.length,1);assert.equal(queried,true);
+ const invalid=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=anything",{headers:{Authorization:"Bearer "+token}}),env);
+ assert.equal(invalid.status,400);
+});
+
+test("owner console is private, no-store and uses a per-response CSP nonce",async()=>{
+ const response=await worker.fetch(new Request("https://studio.test/owner"),{});
+ assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");
+ assert.match(response.headers.get("content-security-policy"),/script-src 'nonce-[a-f0-9]+'/);
+ const html=await response.text();assert.ok(html.includes("Owner Console"));assert.ok(html.includes("Verify bank credit"));assert.ok(html.includes("sessionStorage"));
+});
+
+test("manual verification rejects a concurrent state change without reporting success",async()=>{
+ const token="b".repeat(64),sqls=[];
+ const env={ADMIN_VERIFICATION_TOKEN:token,DB:{prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>({id:"22222222222222222222222222222222",status:"pending",utr:"SYNTHETICUTR123456",validity_days:30,amount_paise:9900})};}};},batch:async statements=>{sqls.push(...statements.map(x=>x.sql));return[{meta:{changes:0}}];}}};
+ const request=new Request("https://studio.test/api/admin/payments/MDS-0123456789ABCDEF01234567/verify",{method:"POST",headers:{Origin:"https://studio.test",Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({note:"synthetic test"})});
+ const response=await worker.fetch(request,env);assert.equal(response.status,409);
+ assert.ok(sqls[1].includes("status='verified' AND verified_at=?"));
+ assert.ok(sqls[2].includes("status='verified' AND verified_at=?"));
+ assert.ok(sqls[3].includes("status='verified' AND verified_at=?"));
+});
