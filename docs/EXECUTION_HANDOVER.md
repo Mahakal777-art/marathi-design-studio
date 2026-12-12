@@ -568,3 +568,46 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 ### OWNER ACTIONS
 
 - None for the validator or static-pattern dispositions. Dependabot, Code Scanning and Secret Scanning alert APIs remain inaccessible (401) through the current GitHub integration; enable/grant authenticated alert-read access if those alert inventories must be independently verified.
+
+
+## Prompt 3 — Worker deployment authority and configuration reconciliation
+
+### GATE-2 closure
+
+**GATE-2: PASS** on exact HEAD `b6045e55c2cdf98318bdac59fb306cec3e6d8f18`.
+- CI run `48998513747`: completed `success`; live CRUD/UPI smoke skipped and remains NOT TESTED.
+- Security run `48998513797`: completed `success` on the same SHA.
+- Security artifact `16627013832`, SHA-256 `227cd62e4f252d7cf7ff337c3f3db4d338f5efe35ac506cb355b3bb13acddd32`: 58 findings, 58 REVIEWED, 0 undispositioned; 50 SAFE, 8 ACCEPTED RISK. Negative test passed by removing one disposition in a temporary copy and verifying rejection.
+
+### Live Worker settings versus repository configuration
+
+Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-design-studio-platform`:
+- Active deployment `32827113-e1bf-4d96-a8e9-a811c9db3e34` routes 100% traffic to version 32 (`87eb8629-2908-4130-82ba-ab64a605a0b6`), source `wrangler`. Version 30 (`87a4618e-34d2-423c-a661-fc751c54207b`) is a historical dashboard-upload version, not the active version. Current active version 32 still has no Git SHA annotation, so it is not proven to match a repository commit.
+- `ASSETS`: live asset binding exists; matches `[assets]` binding `ASSETS`, directory `../`, run-worker-first true.
+- `DB`: live D1 binding points to `mds-model3-preview`, database ID `ad838324-4b62-46b8-af81-d500471cd72a`; exact match to `worker/wrangler.toml`.
+- `ANALYTICS_QUEUE`: live queue producer targets `mds-analytics`; exact match to Wrangler producer. Live consumer targets same queue with batch size 10, wait 5000 ms, max retries 5, max concurrency 10, DLQ `mds-analytics-dlq`; exact match to Wrangler consumer. The DLQ exists and is attached to the consumer.
+- Secrets: live secret binding names are `ADMIN_VERIFICATION_TOKEN`, `PAYMENT_UPI_VPA`, `RATE_LIMIT_SALT`; all three exist in live settings and are not printed. The Wrangler config intentionally does not define secret values. GitHub repository Actions secret names `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` were confirmed present in the repository settings UI; values were not opened or read.
+- Vars: no existing live plaintext vars were returned. Wrangler now declares one intentional new var, `BUILD_SHA = "unversioned"`; the deployment workflow overrides it with the exact checked-out SHA using `--var BUILD_SHA:<sha>`. This is the only intentional configuration addition.
+- Compatibility date `2026-12-12` and flag `nodejs_compat`: exact match.
+- Observability: live logs enabled, invocation logs enabled, log persistence enabled, sampling 1.0; matches Wrangler `[observability]` and `[observability.logs]`. Live traces are disabled; Wrangler does not enable traces, so this is consistent. Tail consumers empty.
+- Routes/domains: the Worker is enabled on its `workers.dev` hostname. Cloudflare's relationship scan reported complete route and custom-domain discovery; no explicit zone route or custom domain was present in the discovered relationships. Wrangler contains no route or custom-domain declaration.
+- Cloudflare queue inventory contains exactly `mds-analytics` and `mds-analytics-dlq`; Pages project `marathi-design-studio-preview` has a feature preview alias and `main` production branch. Preview service binding `MDS_PLATFORM` targets this same Worker.
+- **Settings diff:** no unexplained existing binding, queue, DLQ, secret name, compatibility, route, or observability setting was found. The one intentional diff is the new `BUILD_SHA` variable. Because there were no existing dashboard vars absent from Wrangler, no dashboard variable is expected to be dropped by this configuration. Existing secrets are separately managed and remain outside `vars`; no secret values are touched.
+
+### Deployment authority and environment map
+
+- GitHub branch `feature/model-3-local-business-offers` is the source for Pages preview deployments on `marathi-design-studio-preview`; preview alias `https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev`.
+- GitHub branch `main` is the Pages production branch for the same Pages project. The canonical production deployment remains the `main` deployment; no production Pages configuration or deployment was changed.
+- Worker source of truth is `worker/wrangler.toml` plus `worker/src/index.mjs` in Git. The configured D1 is explicitly the preview database `mds-model3-preview`; there is no separate production Worker config/database/queue environment in this branch. The current Worker is shared with the Pages preview service binding and its public `workers.dev` endpoint. Do not describe it as an isolated preview Worker or promote it to production until a separate production D1/queue configuration and routing boundary are defined.
+- `.github/workflows/worker-deploy.yml` is manual-only, serializes deployments with a concurrency group, checks out a caller-supplied exact 40-character SHA, verifies it is an ancestor of `feature/model-3-local-business-offers`, runs app and Model 3 tests, then performs a pinned Wrangler dry run. Live deployment is separately gated by `dry_run=false` and `confirm_deploy=YES`; any live run verifies `/api/health.commit_sha` equals the selected SHA and then runs the live Worker smoke suite. This prompt executes dry-run only.
+- Worker health now returns `commit_sha` from `env.BUILD_SHA`; the unit test asserts exact SHA reporting. The manual workflow's exact SHA overrides the config fallback.
+- Rollback command (replace with a previously verified retained version ID): `cd worker && npx --yes wrangler@4.135.0 rollback <VERSION_ID> --name marathi-design-studio-platform --message "Rollback to verified version <VERSION_ID>"`. A rollback changes active traffic immediately and does not roll back D1/queue data; inspect schema compatibility first. Cloudflare command reference: https://developers.cloudflare.com/workers/wrangler/commands/workers/#rollback.
+
+### Owner actions
+
+- None for GitHub deploy credentials: both required repository secret names exist.
+- Production Worker promotion remains intentionally unavailable until a distinct production D1 and queue set, plus an explicit routing/environment policy, are created and reviewed. No resource creation or deployment is authorized by this prompt.
+
+### GATE-3 status
+
+**GATE-3: BLOCKED / NOT YET RUN.** Configuration reconciliation found no unexplained existing settings and the workflow is committed, but the requested pinned Wrangler dry run has not yet completed on the final workflow/source SHA. No Worker deployment was performed.
