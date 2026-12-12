@@ -839,7 +839,8 @@ async function boot() {
 
 boot().catch((error) => {
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  document.documentElement.dataset.appBootError = error instanceof Error ? error.name : "Error";
+  const status = $("#saveStatus");
+  if (status) status.classList.add(`boot-stage-${bootStage.toLowerCase().replace(/[^a-z0-9-]+/g, "-")}`);
   console.error(`Marathi Design Studio initialization failed at ${bootStage}: ${detail}`, error?.stack || "");
   setSaveStatus("अ‍ॅप सुरू झाले नाही", "error");
   toast("अ‍ॅप सुरू करताना त्रुटी आली. पेज रीलोड करा.", 6000);
