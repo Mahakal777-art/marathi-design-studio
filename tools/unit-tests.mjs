@@ -335,7 +335,7 @@ test("all source-relative module imports and HTML production references resolve"
   const precache = new Set([...sw.matchAll(/"(\/(?:js|css|assets|index\.html|manifest\.webmanifest)[^" ]*)"/g)].map((m) => m[1]));
   for (const path of importedRuntimePaths) assert.ok(precache.has(path), `${path} is imported but not precached`);
   const html = await readFile(join(root, "index.html"), "utf8");
-  for (const path of [...html.matchAll(/(?:src|href)=["'](\/(?:css|js|assets|manifest)[^"']*)["']/g)].map((m) => m[1])) {
+  for (const path of [...html.matchAll(/(?:src|href)=["'](\/(?:css|js|assets|manifest)[^"']*)["']/g)].map((m) => m[1].split("?")[0])) {
     await readFile(join(root, path.slice(1)), "utf8");
   }
 });
