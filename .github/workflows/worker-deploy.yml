@@ -83,6 +83,9 @@ jobs:
       - name: Run Model 3 Worker regression tests
         run: npm run test:model3
 
+      - name: Validate live GATE6 probe and cleanup Python syntax
+        run: python3 -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py
+
       - name: Verify deployment credentials are present
         shell: bash
         run: |
