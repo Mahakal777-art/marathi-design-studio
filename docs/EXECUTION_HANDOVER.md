@@ -270,3 +270,40 @@ Artifact `marathi-design-studio-security-audit-48944940270` (ID `16604293113`, S
 - GitHub source files were re-fetched from the feature branch after writes and the checks above were run against the fetched contents.
 - Browser/Playwright and full Node test suite have NOT yet been run for this visual change. No visual screenshot/physical-device review has been performed. Do not claim responsive visual QA complete based on CSS source inspection alone.
 - Production deployment remains explicitly unauthorized and was not attempted.
+
+
+## 2026-12-12 — Customer-facing UI correction
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `feature/model-3-local-business-offers`  
+**Code checkpoint:** `835cb228ce3a2b108c1c7f798b73db82994a9b50`  
+**Preview:** https://9d9d0b64.marathi-design-studio-preview.pages.dev/
+
+### Completed
+
+- Removed the customer-page boot diagnostic element and its DOM dataset output. No hidden boot diagnostics are rendered in the customer markup.
+- Removed the preview-host footer element and runtime hostname watermark. The optional design mark now uses the studio brand.
+- Replaced Mumbai latitude/longitude coordinates with the customer-friendly label “मुंबई · महाराष्ट्र”.
+- Replaced remaining developer-facing editor, project, export and error wording with customer-friendly Marathi.
+- Added four clickable hero design previews: सुविचार, विवाह परिचय, आमंत्रण and व्यवसाय ऑफर. The preview links open the matching studio.
+- Updated responsive hero styling for the sample gallery.
+- Kept the legally relevant service-provider disclosure in the Privacy Policy (Cloudflare hosting and Google Fonts); internal Worker/D1 deployment architecture is not exposed.
+- Kept internal diagnostics out of normal navigation. No public admin route was added.
+- Added regression checks for customer copy, diagnostic removal, preview-host removal, hero previews and preview-only test scoping.
+
+### Verification
+
+- GitHub Actions CI run `48967143995`: **success** on the code checkpoint.
+- Source verifier and Node unit tests: passed.
+- Model 3 worker/template tests: passed.
+- Local Playwright browser smoke: **51 passed, 0 failed, 0 blocked**.
+- Mobile viewport check (390 × 844): passed; no horizontal overflow.
+- Landing sample cards: visible and clickable; selecting विवाह परिचय opens the matching studio.
+- Deployed Worker API/asset smoke: passed.
+- Deployed Worker Playwright smoke: **50 passed, 0 failed, 0 blocked**. The new hero-gallery assertion is intentionally scoped to the feature preview/local source because the deployed Worker was not updated.
+- One-time live Model 3 CRUD/UPI smoke: skipped; no live payment or CRUD action was authorized.
+- Security audit run `48967144050`: npm audit, Gitleaks and Semgrep completed successfully; OSV-Scanner installation was still pending at this checkpoint.
+
+### Deployment boundary
+
+The feature-branch Cloudflare Pages preview is available at the URL above. **No production deployment was performed.** The deployed Worker remains unchanged; its read-only smoke checks passed. Production release requires explicit authorization.
