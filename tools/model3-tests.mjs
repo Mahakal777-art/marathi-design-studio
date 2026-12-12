@@ -63,12 +63,12 @@ test("UTR submission is rate limited and its ledger writes are batched",()=>{
  assert.match(fn,/Customer-submitted UTR; not verified by bank statement/);
 });
 
-test("owner token is revealed once with a copy control and browser-local recovery warning",()=>{
+test("offer management code is revealed once with a copy control and recovery guidance",()=>{
  assert.match(htmlSource,/id="offerOwnerTokenPanel"/);
  assert.match(htmlSource,/id="btnCopyOfferOwnerToken"/);
  assert.match(editorSource,/navigator\.clipboard\.writeText\(token\)/);
  assert.match(editorSource,/offerOwnerTokenPanel.*hidden=true/);
- assert.match(htmlSource,/पुनर्प्राप्ती उपलब्ध नाही/);
+ assert.match(htmlSource,/व्यवस्थापन कोड[\\s\\S]*हरवल्यास या ब्राउझरमधून ऑफर व्यवस्थापित करता येणार नाही/);
 });
 
 test("UPI checkout displays and copies the configured receiving VPA",()=>{
