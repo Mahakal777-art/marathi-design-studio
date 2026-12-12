@@ -1,0 +1,77 @@
+const $=id=>document.getElementById(id);
+const STORAGE_KEY="mds_owner_admin_token";
+let token=sessionStorage.getItem(STORAGE_KEY)||"",activeStatus="pending",busy=false;
+function setStatus(id,message,kind=""){const el=$(id);el.textContent=message;el.className="status"+(kind?" "+kind:"");}
+async function request(path,options={}){
+ const headers={Authorization:"Bearer "+token,...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})};
+ const response=await fetch(path,{...options,headers});
+ let data={};try{data=await response.json();}catch{data={error:"Invalid server response."};}
+ return {response,data};
+}
+function fmtDate(value){if(!value)return "—";const d=new Date(Number(value));return Number.isNaN(d.getTime())?"—":d.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});}
+function money(paise){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(paise||0)/100);}
+function field(parent,label,value){const wrap=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";wrap.append(dt,dd);parent.append(wrap);}
+function addAction(parent,label,kind,handler){const button=document.createElement("button");button.type="button";button.className=kind;button.textContent=label;button.addEventListener("click",handler);parent.append(button);}
+async function loadPayments(){
+ if(!token||busy)return;busy=true;setStatus("dashboardStatus","Loading payments…");
+ const {response,data}=await request("/api/admin/payments?status="+encodeURIComponent(activeStatus));
+ busy=false;
+ if(!response.ok){if(response.status===403){sessionStorage.removeItem(STORAGE_KEY);token="";showLogin();}setStatus("dashboardStatus",data.error||"Unable to load payments.","error");return;}
+ const list=$("paymentList");list.replaceChildren();
+ const payments=Array.isArray(data.payments)?data.payments:[];
+ if(!payments.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="या filter मध्ये कोणतेही payment records नाहीत.";list.append(empty);}
+ for(const payment of payments){
+  const card=document.createElement("article");card.className="payment-card";
+  const top=document.createElement("div");top.className="payment-top";
+  const title=document.createElement("div"),heading=document.createElement("h3"),ref=document.createElement("div"),amount=document.createElement("div");
+  heading.textContent=payment.business_name||"Business deleted";ref.textContent=payment.payment_ref;ref.className="muted";amount.textContent=money(payment.amount_paise);amount.className="amount";
+  title.append(heading,ref);top.append(title,amount);card.append(top);
+  const status=document.createElement("span");status.className="status-pill";status.textContent=payment.status;card.append(status);
+  const meta=document.createElement("dl");meta.className="meta";
+  field(meta,"Plan",payment.plan_code);field(meta,"Offer",payment.headline);field(meta,"UTR / reference",payment.utr);field(meta,"Merchant phone",payment.phone_e164);field(meta,"Created",fmtDate(payment.created_at));field(meta,"UTR submitted",fmtDate(payment.utr_submitted_at));field(meta,"Verified",fmtDate(payment.verified_at));field(meta,"Reversed",fmtDate(payment.reversed_at));
+  if(payment.reversal_note)field(meta,"Reversal note",payment.reversal_note);
+  card.append(meta);
+  const actions=document.createElement("div");actions.className="actions";
+  if(payment.status==="pending"){
+   addAction(actions,"Verify bank credit","verify",async()=>{
+    const confirmed=window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Choose OK only after checking the bank statement. This does not initiate a refund or payment.");
+    if(!confirmed)return;
+    await transition(payment.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");
+   });
+   addAction(actions,"Reject","reject",async()=>{
+    const note=window.prompt("Enter the reason for rejecting this submitted UTR:");if(!note||!note.trim())return;
+    await transition(payment.payment_ref,"reject",note.trim());
+   });
+  }else if(payment.status==="verified"){
+   addAction(actions,"Reverse / revoke","reverse",async()=>{
+    const note=window.prompt("Enter the reversal/refund reference and reason. This will revoke the entitlement:");if(!note||!note.trim())return;
+    await transition(payment.payment_ref,"reverse",note.trim());
+   });
+  }
+  if(actions.childElementCount)card.append(actions);
+  list.append(card);
+ }
+ setStatus("dashboardStatus",payments.length+" record(s) loaded.","success");
+}
+async function transition(ref,action,note){
+ if(busy)return;busy=true;setStatus("dashboardStatus","Applying owner action…");
+ const {response,data}=await request("/api/admin/payments/"+encodeURIComponent(ref)+"/"+action,{method:"POST",body:JSON.stringify({note})});
+ busy=false;
+ if(!response.ok){setStatus("dashboardStatus",data.error||"Action failed.","error");return;}
+ setStatus("dashboardStatus","Status updated: "+data.status,"success");await loadPayments();
+}
+function showLogin(){ $("dashboard").hidden=true;$("loginPanel").hidden=false;$("adminToken").value=""; }
+async function login(){
+ const candidate=$("adminToken").value.trim();
+ if(!/^[a-f0-9]{64}$/i.test(candidate)){setStatus("loginStatus","Token must be exactly 64 hexadecimal characters.","error");return;}
+ token=candidate;
+ const {response,data}=await request("/api/admin/payments?status=pending");
+ if(!response.ok){token="";setStatus("loginStatus",data.error||"Authentication failed.","error");return;}
+ sessionStorage.setItem(STORAGE_KEY,token);$("loginPanel").hidden=true;$("dashboard").hidden=false;setStatus("loginStatus","");await loadPayments();
+}
+$("loginBtn").addEventListener("click",login);
+$("adminToken").addEventListener("keydown",event=>{if(event.key==="Enter")login();});
+$("logoutBtn").addEventListener("click",()=>{sessionStorage.removeItem(STORAGE_KEY);token="";showLogin();setStatus("loginStatus","Logged out.");});
+$("refreshBtn").addEventListener("click",loadPayments);
+$("filters").addEventListener("click",event=>{const button=event.target.closest("button[data-status]");if(!button)return;activeStatus=button.dataset.status;for(const item of $("filters").querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===button));loadPayments();});
+if(token){$("adminToken").value=token;login();}else showLogin();
