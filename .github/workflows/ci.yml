@@ -155,24 +155,24 @@ jobs:
           url = "https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/sw.js"
           expected = b"v22-versioned-app-module"
           state, reason = "BLOCKED", "Pages preview did not return the expected service-worker asset."
-          for attempt in range(30):
+          for attempt in range(8):
               try:
                   with urllib.request.urlopen(url, timeout=15) as response:
-                      if response.status == 200 and expected in response.read():
+                      body = response.read()
+                      if response.status == 200 and expected in body:
                           state, reason = "PASS", "expected service-worker version observed"
                           break
-                      if response.status == 403:
-                          reason = "Pages preview returned HTTP 403 before app runtime could be observed"
-                          break
+                      reason = f"HTTP {response.status}; service-worker version not yet visible"
               except urllib.error.HTTPError as error:
                   if error.code == 403:
-                      reason = "Pages preview returned HTTP 403 before app runtime could be observed"
-                      break
-                  reason = f"HTTP {error.code}"
+                      reason = "HTTP 403 during Pages deployment propagation; retrying"
+                  else:
+                      reason = f"HTTP {error.code}"
               except Exception as error:
                   reason = str(error)
-              print(f"Pages preview probe {attempt + 1}/30: {reason}")
-              time.sleep(5)
+              print(f"Pages preview probe {attempt + 1}/8: {reason}")
+              if attempt < 7:
+                  time.sleep(5)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"accessible={'true' if state == 'PASS' else 'false'}\n")
               output.write(f"result={state}\n")

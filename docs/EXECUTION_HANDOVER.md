@@ -1100,3 +1100,10 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Updated the CI concurrency group to `cancel-in-progress: true`, so a newer push on the same branch supersedes a stale older run. This does not change app or Worker code; it enables the current SHA’s CI to execute the new short Pages reachability check, which records 403 as BLOCKED and skips only the inaccessible Pages browser run.
 - Exact-head Security Audit on `62b2355` completed SUCCESS. Worker Deploy on the same SHA completed SUCCESS as a dry-run; no Worker traffic/deployment or remote D1 migration changed.
 - Next action: inspect CI result on the new commit and require CI + Security green on that exact same SHA before creating any preview tag.
+
+
+## Pages preview probe retry correction — 2026-12-13 Asia/Kolkata
+
+- The CI pre-deploy route artifact for SHA `59ea2de65d55d3e8836137ef138751f864c86a0e` confirmed `/sw.js` and all 31 enumerated static assets returned HTTP 200 during the later route matrix, after an earlier first-attempt 403 had caused the browser suite to be skipped.
+- Corrected both CI and tag Worker Deploy Pages probes to retry transient 403/propagation responses for up to eight attempts at five-second intervals. Persistent 403 remains explicitly BLOCKED and the Pages browser suite remains skipped; no success is inferred from an inaccessible response.
+- Next: require green CI and Security on this exact new SHA; inspect the refreshed route artifact. No Worker deploy, D1 migration or tag is made by this workflow-only correction.
