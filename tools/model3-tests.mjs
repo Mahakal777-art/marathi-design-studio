@@ -68,7 +68,7 @@ test("offer management code is revealed once with a copy control and recovery gu
  assert.match(htmlSource,/id="btnCopyOfferOwnerToken"/);
  assert.match(editorSource,/navigator\.clipboard\.writeText\(token\)/);
  assert.match(editorSource,/offerOwnerTokenPanel.*hidden=true/);
- assert.ok(htmlSource.includes("तो फक्त एकदाच दाखवला जाईल; तो हरवल्यास या ब्राउझरमधून ऑफर व्यवस्थापित करता येणार नाही"));
+ assert.ok(htmlSource.includes("कोड हरवल्यास पुनर्प्राप्ती उपलब्ध नाही; या ब्राउझरमधून ऑफर व्यवस्थापित करता येणार नाही"));
 });
 
 test("UPI checkout displays and copies the configured receiving VPA",()=>{
