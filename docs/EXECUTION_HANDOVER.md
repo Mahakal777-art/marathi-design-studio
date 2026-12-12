@@ -1009,3 +1009,10 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - Live owner-session login/expiry/logout remains a manual owner-only verification; do not share the real owner token.
 
 **Release boundary:** GATE-5 preview Worker remains version 33 at 100% traffic. No new Worker deployment, production resource, Pages change, tag, main-branch change or paid Cloudflare resource was created for this work.
+
+
+## Acceptance reassessment checkpoint — block A051–A075 — 2026-12-13 Asia/Kolkata
+
+- Committed fresh acceptance block: `docs/acceptance-reassessment/A051-A075.md` (25 requirements; 15 PASS, 9 NOT TESTED, 1 BLOCKED, 0 FAIL).
+- Layer/editor evidence distinguishes unit-level geometry/EditorController checks from live canvas and device behavior. The only physical touch requirement in this block, A068, remains BLOCKED pending a real Android/iOS device check.
+- Next exact action: reassess A076–A100 against current undo/redo, storage, image persistence and export tests; then commit that block separately.
