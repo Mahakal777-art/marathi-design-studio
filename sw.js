@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v17-controller-refresh`;
+const CACHE_VERSION = `${CACHE_PREFIX}v18-no-stale-module-cache`;
 const CORE_ASSETS = [
   "/", "/index.html", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/js/register-sw.js", "/js/app.mjs", "/js/data/legacy-data.mjs",
