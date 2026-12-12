@@ -9,6 +9,7 @@ the exact test-created IDs.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -144,7 +145,7 @@ def make_http_request(payload: dict[str, Any], key: str, round_number: int, part
     return status, parsed, hashlib.sha256(body).hexdigest()
 
 
-def wait_for_concurrent_matrix(round_number: int) -> None:
+def wait_for_concurrent_matrix(round_number: int) -> float:
     require(bool(ACTIONS_TOKEN), "GATE6_ACTIONS_TOKEN is missing; cannot synchronize the 20 independent runners")
     run = run_value()
     jobs_endpoint = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}/jobs?per_page=100"
@@ -189,11 +190,32 @@ def wait_for_concurrent_matrix(round_number: int) -> None:
             ]
             active_count = len(active)
             if active_count >= REQUESTERS_PER_ROUND:
+                step_starts = [
+                    datetime.fromisoformat(
+                        step["started_at"].replace("Z", "+00:00")
+                    ).timestamp()
+                    for job in active
+                    for step in (job.get("steps") or [])
+                    if step.get("name") == request_step
+                    and step.get("status") == "in_progress"
+                    and step.get("started_at")
+                ]
+                require(len(step_starts) == REQUESTERS_PER_ROUND,
+                        "GitHub did not return a start timestamp for every active request step")
+                # All 20 runners derive the same immutable release instant from
+                # the earliest request-step start. This removes polling jitter:
+                # no client sends until the common UTC timestamp is reached.
+                release_at = min(step_starts) + 300.0
+                remaining = release_at - time.time()
+                require(remaining > 5.0,
+                        f"20-runner rendezvous completed too late for the shared release instant (remaining={remaining:.3f}s)")
+                release_utc = datetime.fromtimestamp(release_at).astimezone().isoformat()
                 print(
                     f"PASS [GitHub Actions durable rendezvous] round {round_number}: "
-                    f"{ready_count}/20 ready artifacts and {active_count}/20 request steps active"
+                    f"{ready_count}/20 ready artifacts, {active_count}/20 request steps active; "
+                    f"common release at {release_utc}"
                 )
-                return
+                return release_at
         time.sleep(2)
     raise RuntimeError(
         f"Concurrency rendezvous timed out for round {round_number}: "
@@ -217,8 +239,15 @@ def request_round(round_number: int, participant: int) -> None:
         "error": None,
     }
     try:
-        wait_for_concurrent_matrix(round_number)
+        release_at = wait_for_concurrent_matrix(round_number)
         record["barrier"] = True
+        record["scheduled_release_at"] = datetime.fromtimestamp(release_at).astimezone().isoformat()
+        while True:
+            remaining = release_at - time.time()
+            if remaining <= 0:
+                break
+            time.sleep(min(remaining, 0.5))
+        record["actual_request_start_at"] = datetime.now().astimezone().isoformat()
         payload = payload_for(f"R{round_number}")
         body_sha = hashlib.sha256(
             json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
