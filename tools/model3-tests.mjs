@@ -91,7 +91,7 @@ test("Worker maps the canonical site root to the uploaded index asset through AS
  assert.ok(workerSource.includes('if(assetUrl.pathname==="/"){'));
  assert.ok(workerSource.includes('assetRequest=new Request(assetUrl.toString(),{method:req.method,headers});'));
  assert.ok(workerSource.includes("const response=await env.ASSETS.fetch(assetRequest);"));
- assert.ok(workerSource.includes("if(env.ASSETS)return await serveStaticAsset(req,env);"));
+ assert.ok(workerSource.includes('if(env.ASSETS&&typeof env.ASSETS.fetch==="function")return await serveStaticAsset(req,env);'));
 });
 
 
