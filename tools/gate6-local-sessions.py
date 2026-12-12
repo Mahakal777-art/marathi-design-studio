@@ -107,6 +107,11 @@ def main() -> None:
                 deadline = time.monotonic() + 90
                 while time.monotonic() < deadline:
                     if process.poll() is not None:
+                        details = log_path.read_text(encoding="utf-8", errors="replace")
+                        for secret in (fake_admin, fake_rate_salt):
+                            details = details.replace(secret, "[redacted]")
+                        print("Wrangler dev exited before readiness. Sanitized local log tail:")
+                        print(details[-7000:])
                         raise RuntimeError("Wrangler dev exited before local Worker became ready")
                     try:
                         with urllib.request.urlopen(BASE + "/api/health", timeout=3) as response:
@@ -118,6 +123,11 @@ def main() -> None:
                         time.sleep(1)
                 check(ready, "local Worker started with fresh local D1 and ASSETS binding")
                 if not ready:
+                    details = log_path.read_text(encoding="utf-8", errors="replace")
+                    for secret in (fake_admin, fake_rate_salt):
+                        details = details.replace(secret, "[redacted]")
+                    print("Wrangler dev readiness timeout. Sanitized local log tail:")
+                    print(details[-7000:])
                     raise RuntimeError("Local Worker readiness timeout")
 
                 status, _ = request("GET", "/api/admin/payments?status=pending")
