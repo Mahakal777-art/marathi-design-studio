@@ -691,7 +691,7 @@ Read-only Cloudflare API inspection at 2026-12-12 16:44 UTC, Worker `marathi-des
 - Updated `.github/workflows/worker-deploy.yml` on the feature branch to recognize refs beginning `refs/tags/worker-preview-`.
 - Tag jobs retain the same serialized concurrency group and run exact-SHA checkout, branch-ancestry SHA validation, local migration replay, npm tests, Model 3 tests, Wrangler configuration contract and dry-run build.
 - For a matching `worker-preview-*` tag, the path includes pre-deployment read-only live Worker smoke, exact-SHA Wrangler deployment to the existing PREVIEW Worker, then `/api/health.commit_sha` verification and post-deployment live smoke. Branch push events remain dry-run-only. Manual dispatch deployment still requires the explicit non-dry-run/YES confirmation.
-- The push event is intentionally unfiltered by branch/tag at event level because GitHub Actions cannot apply branch and tag filters together in one push filter; the job-level ref guard limits execution to the feature branch, matching preview tags, or manual dispatch. Existing path filters scope branch pushes to relevant Worker/config/test changes; tag ref execution is controlled by the explicit `startsWith(github.ref, 'refs/tags/worker-preview-')` condition.
+- The push event explicitly filters both `branches: [feature/model-3-local-business-offers]` and `tags: [worker-preview-*]`; GitHub Actions supports branch and tag filters together. The existing `paths` filter scopes branch pushes to relevant Worker/config/test changes; GitHub does not evaluate path filters for tag pushes, so matching preview tags still trigger. The job-level ref guard further limits execution to the feature branch, matching preview tags, or manual dispatch. Official syntax reference: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax.
 - This was prepared only. **No tag was created, no tag event was dispatched, no Worker deployment was performed, and `main` was not touched.** The tag branch has not been exercised yet; it must be tested in Step 5 when the owner authorizes creating a `worker-preview-*` tag.
 - No separate production Worker/D1/queue was created.
 
@@ -712,3 +712,9 @@ Evidence IDs:
 - No owner action for migration 0003 verification, remote D1 verification, fresh local replay, or preparation of the tag workflow.
 - Step 5 tag creation/deployment requires the later prompt's explicit release action; do not create a tag as part of this checkpoint.
 - Separate production Worker, D1 and queue resources remain a P0 pre-launch requirement. Do not create them until a production environment design is approved.
+
+
+### GATE-4 follow-up — tag filter syntax correction
+
+- Corrected `.github/workflows/worker-deploy.yml` in commit `a2623046ac7633b131e82f048ade66f2064b45b5`: the `push` event now explicitly declares both the feature branch and `worker-preview-*` tags, with the same relevant-path filter. GitHub documents that branch and tag filters may both be configured; tag pushes ignore path filters. A job-level ref guard remains as defence in depth.
+- Tag workflow behavior is prepared but deliberately **not exercised**: no tag was created. Exact-SHA validation, ancestor check, local migration replay, unit tests, pre-deploy smoke, concurrency group, deployment and post-deploy SHA smoke are unchanged.
