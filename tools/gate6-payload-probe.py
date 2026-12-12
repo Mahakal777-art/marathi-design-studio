@@ -13,14 +13,14 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise RuntimeError(message)
 
-def identity() -> dict[str, str]:
-    seed = f"marathi-design-studio-gate6-payload-probe:{RUN_ID}:{RUN_ATTEMPT}"
+def identity(kind: str) -> dict[str, str]:
+    seed = f"marathi-design-studio-gate6-payload-probe:{kind}:{RUN_ID}:{RUN_ATTEMPT}"
     digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()
     return {
         "key": hashlib.sha256(("idempotency:" + seed).encode("utf-8")).hexdigest()[:32],
         "owner_token": hashlib.sha256(("owner-token:" + seed).encode("utf-8")).hexdigest(),
         "phone": "9" + "".join(str(int(char, 16) % 10) for char in digest[:9]),
-        "business_name": f"MDS-GATE6-PAYLOAD-{RUN_ID}-{RUN_ATTEMPT}",
+        "business_name": f"MDS-GATE6-{kind}-{RUN_ID}-{RUN_ATTEMPT}",
     }
 
 def payload_for(item: dict[str, str], altered: bool = False) -> dict[str, Any]:
@@ -64,40 +64,119 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="artifacts/gate6-payload-probe.json")
     args = parser.parse_args()
-    item = identity()
-    original, changed = payload_for(item), payload_for(item, altered=True)
 
-    first_status, first_body = post(original, item["key"])
-    require(first_status == 201, f"baseline offer must be created once with HTTP 201; got {first_status}: {first_body}")
-    replay_status, replay_body = post(original, item["key"])
-    require(replay_status == 200 and replay_body == first_body, f"same-payload retry must exactly replay with HTTP 200; got {replay_status}: {replay_body}")
-    mismatch_status, mismatch_body = post(changed, item["key"])
-    require(mismatch_status in (409, 422), f"changed payload with the same key must return 409 or 422; got {mismatch_status}: {mismatch_body}")
-    final_status, final_body = post(original, item["key"])
-    require(final_status == 200 and final_body == first_body, "original request must continue to replay unchanged after mismatch")
-    require(re.fullmatch(r"[a-f0-9]{32}", str(first_body.get("slug", ""))) is not None, "baseline response must contain a 32-hex offer slug")
+    primary = identity("PAYLOAD")
+    retry_item = identity("FAILED-RETRY")
+    original = payload_for(primary)
+    changed = payload_for(primary, altered=True)
+    retry_valid = payload_for(retry_item)
+    retry_invalid = payload_for(retry_item)
+    retry_invalid["offer"]["headline"] = ""
 
-    evidence = {
-        "result": "PASS", "worker_base_url": BASE_URL, "github_run_id": RUN_ID,
-        "github_run_attempt": RUN_ATTEMPT, "idempotency_key": item["key"],
-        "business_name": item["business_name"], "phone_e164": "+" + item["phone"],
-        "baseline_status": first_status, "same_payload_replay_status": replay_status,
-        "same_payload_replay_identical": replay_body == first_body,
-        "changed_payload_status": mismatch_status, "changed_payload_response": mismatch_body,
-        "original_replay_after_mismatch_status": final_status,
-        "original_replay_after_mismatch_identical": final_body == first_body,
-        "slug": first_body["slug"], "offer_url": first_body.get("url"),
-        "poster_url": first_body.get("poster_url"),
-        "note": "Perform read-only D1 verification and exact-ID cleanup separately through the authorized Cloudflare connection.",
+    records = [
+        {
+            "test": "same-key-different-payload",
+            "idempotency_key": primary["key"],
+            "business_name": primary["business_name"],
+            "phone_e164": "+91" + primary["phone"],
+            "slug": None,
+        },
+        {
+            "test": "failed-request-retry",
+            "idempotency_key": retry_item["key"],
+            "business_name": retry_item["business_name"],
+            "phone_e164": "+91" + retry_item["phone"],
+            "slug": None,
+        },
+    ]
+    evidence: dict[str, Any] = {
+        "result": "IN_PROGRESS",
+        "worker_base_url": BASE_URL,
+        "github_run_id": RUN_ID,
+        "github_run_attempt": RUN_ATTEMPT,
+        "records": records,
+        "tests": {},
+        "cleanup_required": True,
+        "note": "A companion exact-ID D1 cleanup runs even when this probe fails.",
     }
-    output = Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(evidence, ensure_ascii=False, indent=2))
-    return 0
+    output = Path(args.output)
+
+    def save() -> None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    try:
+        first_status, first_body = post(original, primary["key"])
+        evidence["tests"]["baseline"] = {"status": first_status, "response": first_body}
+        if first_status in (200, 201) and re.fullmatch(r"[a-f0-9]{32}", str(first_body.get("slug", ""))):
+            records[0]["slug"] = first_body["slug"]
+        save()
+        require(first_status == 201, f"baseline request must create one offer with HTTP 201; got {first_status}: {first_body}")
+
+        replay_status, replay_body = post(original, primary["key"])
+        evidence["tests"]["same_payload_replay"] = {
+            "status": replay_status,
+            "response_identical": replay_body == first_body,
+        }
+        save()
+        require(replay_status == 200 and replay_body == first_body, f"same-payload retry must replay identically with HTTP 200; got {replay_status}")
+
+        mismatch_status, mismatch_body = post(changed, primary["key"])
+        evidence["tests"]["changed_payload_same_key"] = {
+            "status": mismatch_status,
+            "response": mismatch_body,
+        }
+        save()
+        require(mismatch_status in (409, 422), f"changed payload with the same key must return HTTP 409 or 422; got {mismatch_status}: {mismatch_body}")
+
+        final_status, final_body = post(original, primary["key"])
+        evidence["tests"]["original_replay_after_mismatch"] = {
+            "status": final_status,
+            "response_identical": final_body == first_body,
+        }
+        save()
+        require(final_status == 200 and final_body == first_body, "changed-payload rejection must leave original cached response unchanged")
+
+        invalid_status, invalid_body = post(retry_invalid, retry_item["key"])
+        evidence["tests"]["invalid_first_request"] = {
+            "status": invalid_status,
+            "response": invalid_body,
+        }
+        save()
+        require(invalid_status == 400, f"invalid request must fail with HTTP 400 before reserving the key; got {invalid_status}: {invalid_body}")
+
+        retry_status, retry_body = post(retry_valid, retry_item["key"])
+        evidence["tests"]["valid_retry_after_400"] = {
+            "status": retry_status,
+            "response": retry_body,
+        }
+        if retry_status in (200, 201) and re.fullmatch(r"[a-f0-9]{32}", str(retry_body.get("slug", ""))):
+            records[1]["slug"] = retry_body["slug"]
+        save()
+        require(retry_status == 201, f"corrected request with the same key must create one offer with HTTP 201; got {retry_status}: {retry_body}")
+
+        retry_replay_status, retry_replay_body = post(retry_valid, retry_item["key"])
+        evidence["tests"]["same_payload_replay_after_retry"] = {
+            "status": retry_replay_status,
+            "response_identical": retry_replay_body == retry_body,
+        }
+        save()
+        require(retry_replay_status == 200 and retry_replay_body == retry_body, "successful corrected request must subsequently replay identically with HTTP 200")
+
+        evidence["result"] = "PASS"
+        save()
+        print(json.dumps(evidence, ensure_ascii=False, indent=2))
+        return 0
+    except Exception as error:
+        evidence["result"] = "FAIL"
+        evidence["error"] = f"{type(error).__name__}: {str(error)[:1000]}"
+        save()
+        raise
+
 
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:
-        print(f"FAIL GATE-6 payload-binding probe: {type(error).__name__}: {error}", file=sys.stderr)
+        print(f"FAIL GATE6 live payload/retry probe: {type(error).__name__}: {str(error)[:1000]}", file=sys.stderr)
         raise SystemExit(1)

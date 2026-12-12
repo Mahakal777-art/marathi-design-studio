@@ -10,6 +10,8 @@ on:
       - 'worker/**'
       - 'tools/model3-tests.mjs'
       - 'tools/test-local-d1-migrations.py'
+      - 'tools/gate6-payload-probe.py'
+      - 'tools/cleanup-gate6-payload-probe.py'
       - '.github/workflows/worker-deploy.yml'
   workflow_dispatch:
     inputs:
@@ -212,6 +214,23 @@ jobs:
           PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
         run: |
           python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$EXPECTED_SHA" --output artifacts/route-audit.json
+
+      - name: Run GATE6 changed-payload and failed-request retry probe
+        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
+        run: python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
+
+      - name: Clean exact GATE6 probe records and verify zero residuals
+        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
+        run: python tools/cleanup-gate6-payload-probe.py --input artifacts/gate6-payload-probe.json --output artifacts/gate6-cleanup.json
+
+      - name: Upload GATE6 probe and cleanup evidence
+        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: marathi-design-studio-gate6-${{ github.sha }}
+          path: artifacts/gate6-*.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload route audit evidence
         if: always()
