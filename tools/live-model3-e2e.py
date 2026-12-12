@@ -20,6 +20,7 @@ BASE = os.environ.get("LIVE_BASE_URL", "https://marathi-design-studio-platform.p
 ORIGIN = BASE.rstrip("/")
 OWNER_TOKEN = secrets.token_hex(32)
 SLUG = None
+SLUGS = set()
 PAYMENT_REF = None
 IDEMPOTENCY_KEY = None
 
@@ -77,13 +78,18 @@ try:
         create_results = list(pool.map(lambda _: create_same_offer(), range(4)))
     create_statuses = [item[0] for item in create_results]
     successful = [(code, decode_json(body)) for code, _, body in create_results if code in (200, 201)]
-    if successful:
-        SLUG = successful[0][1].get("slug")
-    require(len(successful) == 4 and all(code in (200, 201) for code in create_statuses), f"four concurrent live retries return only 200/201 (got {create_statuses})")
-    create_slugs = {item.get("slug") for _, item in successful}
-    require(len(create_slugs) == 1 and None not in create_slugs, "concurrent idempotent retries resolve to exactly one offer slug")
+    SLUGS.update(item.get("slug") for _, item in successful if item.get("slug"))
+    require(all(code in (200, 201, 409) for code in create_statuses), f"concurrent retries return only 200/201/409 (got {create_statuses})")
     require(create_statuses.count(201) == 1, f"exactly one concurrent request creates the offer (got {create_statuses.count(201)})")
-    created = successful[0][1]
+    # A request arriving during the atomic reservation may receive 409; retry after the batch settles.
+    status, headers, body = request("POST", "/api/offers", payload, {"Idempotency-Key": IDEMPOTENCY_KEY})
+    require(status == 200, f"post-reservation retry returns cached HTTP 200 (got {status}: {body[:160]!r})")
+    created = decode_json(body)
+    SLUG = created["slug"]
+    SLUGS.add(SLUG)
+    create_slugs = {item.get("slug") for _, item in successful}
+    create_slugs.add(SLUG)
+    require(len(create_slugs) == 1 and None not in create_slugs, "concurrent idempotent retries resolve to exactly one offer slug")
     require(len(SLUG) == 32 and all(c in "0123456789abcdef" for c in SLUG), "offer has a valid public slug")
 
     status, headers, body = request("GET", f"/o/{SLUG}")
@@ -145,10 +151,10 @@ finally:
                 SLUG = decode_json(body).get("slug")
         except Exception as error:
             print("CLEANUP RECOVERY WARNING:", type(error).__name__)
-    if SLUG:
-        status, _, body = request("POST", f"/api/offers/{SLUG}/delete", {}, owner_headers())
+    for cleanup_slug in sorted(SLUGS | ({SLUG} if SLUG else set())):
+        status, _, body = request("POST", f"/api/offers/{cleanup_slug}/delete", {}, owner_headers())
         if status not in (200, 404):
-            print("CLEANUP WARNING: offer delete returned", status, body[:160])
+            print("CLEANUP WARNING: offer delete returned", cleanup_slug, status, body[:160])
     if SLUG:
         print("QA_OFFER_SLUG_FOR_D1_CLEANUP=" + SLUG)
     if PAYMENT_REF:
