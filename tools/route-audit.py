@@ -109,22 +109,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker-url", required=True)
     parser.add_argument("--pages-url", required=True)
-    parser.add_argument("--expected-sha", required=True, help="expected Worker SHA returned by /api/health")
-    parser.add_argument("--source-sha", default=None, help="Git SHA whose route/asset source is being audited")
+    parser.add_argument("--expected-sha", required=True)
     parser.add_argument("--output", default="artifacts/route-audit.json")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.expected_sha):
         raise SystemExit("expected-sha must be a 40-character lowercase Git SHA")
-    source_sha = args.source_sha or args.expected_sha
-    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
-        raise SystemExit("source-sha must be a 40-character lowercase Git SHA")
     worker = run("worker", args.worker_url, args.expected_sha)
     pages = run("pages-preview", args.pages_url, args.expected_sha)
     failures = worker["failures"] + pages["failures"]
     report = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_commit": source_sha,
-        "expected_worker_sha": args.expected_sha,
+        "source_commit": args.expected_sha,
         "source_method_route_count": len(METHOD_ROWS),
         "source_static_asset_count": len(static_assets()),
         "worker": worker, "pages_preview": pages,
@@ -135,8 +130,7 @@ def main():
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     markdown = [
         "# Worker and Pages Preview Route Audit", "",
-        "Route source SHA: " + source_sha, "",
-        "Expected deployed Worker SHA: " + args.expected_sha, "",
+        "Source SHA: " + args.expected_sha, "",
         "| Environment | URL | Method | Expected | Actual | Content-Type | Cache-Control | Result | Root cause |",
         "|---|---|---|---:|---:|---|---|---|---|",
     ]
