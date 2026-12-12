@@ -231,3 +231,12 @@ test("manual verification rejects a concurrent state change without reporting su
  assert.ok(sqls[2].includes("status='verified' AND verified_at=?"));
  assert.ok(sqls[3].includes("status='verified' AND verified_at=?"));
 });
+
+
+test("UTR submission remains pending and writes audit rows only for its winning update",()=>{
+ const source=workerSource.slice(workerSource.indexOf("async function submitUtr"),workerSource.indexOf("async function adminPayments"));
+ assert.ok(source.includes("status='pending' AND utr_normalized=? AND utr_submitted_at=?"));
+ assert.ok(source.includes("status='pending' AND utr_submitted_at=?"));
+ assert.ok(source.includes("Payment remains pending until the account owner verifies"));
+ assert.ok(!source.includes("payment_entitlements"));
+});
