@@ -92,7 +92,11 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@4.135.0 deploy --dry-run \
             --outdir "$RUNNER_TEMP/worker-dry-run" \
-            --var "BUILD_SHA:$BUILD_SHA"
+            --var "BUILD_SHA:$BUILD_SHA" 2>&1 | tee "$RUNNER_TEMP/wrangler-dry-run.log"
+          grep -F "env.ASSETS" "$RUNNER_TEMP/wrangler-dry-run.log"
+          grep -F "env.DB (mds-model3-preview)" "$RUNNER_TEMP/wrangler-dry-run.log"
+          grep -F "env.ANALYTICS_QUEUE (mds-analytics)" "$RUNNER_TEMP/wrangler-dry-run.log"
+          grep -F "env.BUILD_SHA" "$RUNNER_TEMP/wrangler-dry-run.log"
           test -s "$RUNNER_TEMP/worker-dry-run/index.js"
           echo "Dry-run bundle exists for $BUILD_SHA; no Worker deployment was performed."
 
