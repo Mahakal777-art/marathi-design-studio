@@ -40,6 +40,8 @@ const editorSource=readFileSync(new URL("../js/app.mjs",import.meta.url),"utf8")
 const offerPageSource=readFileSync(new URL("../js/offer-page.mjs",import.meta.url),"utf8");
 const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
+const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
+const ownerSource=readFileSync(new URL("../js/owner.mjs",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
 
 test("offer INSERT placeholder count matches its 15 bound values",()=>{
@@ -127,4 +129,23 @@ test("offer and UPI checkout expose QR links and record QR-origin visits",()=>{
 test("public offer QR panel uses a defined escaped QR asset URL",()=>{
  assert.ok(workerSource.includes("safeQr=escapeHtml(qr)"));
  assert.ok(workerSource.includes("src=\"'+safeQr+'\""));
+});
+
+
+test("owner console lists payments behind bearer auth and requires explicit manual verification",()=>{
+ assert.ok(workerSource.includes('if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);'));
+ assert.ok(workerSource.includes("if(!equal(bearer(req),env.ADMIN_VERIFICATION_TOKEN))return fail(\"Owner authorization required.\",403)"));
+ assert.ok(workerSource.includes("verified_at=?"));
+ assert.ok(ownerHtml.includes('id="adminToken"'));
+ assert.ok(ownerHtml.includes('id="paymentList"'));
+ assert.ok(ownerSource.includes("sessionStorage.setItem(STORAGE_KEY,token)"));
+ assert.ok(ownerSource.includes("independently confirm the exact credit"));
+ assert.ok(ownerSource.includes('"/api/admin/payments?status="'));
+});
+
+test("owner payment transitions write events only after a conditional state change",()=>{
+ assert.ok(workerSource.includes("if(Number(result[0]?.meta?.changes||0)!==1)return fail(\"Payment could not be verified"));
+ assert.ok(workerSource.includes("WHERE id=? AND status='verified' AND verified_at=?"));
+ assert.ok(workerSource.includes("WHERE id=? AND status='rejected' AND verified_at=?"));
+ assert.ok(workerSource.includes("WHERE id=? AND status='reversed' AND reversed_at=?"));
 });
