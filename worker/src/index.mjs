@@ -211,7 +211,7 @@ async function serveStaticAsset(req,env){
  if(!headers.has("permissions-policy"))headers.set("permissions-policy","camera=(), microphone=(), geolocation=()");
  if(!headers.has("x-frame-options"))headers.set("x-frame-options","DENY");
  if(!headers.has("strict-transport-security"))headers.set("strict-transport-security","max-age=31536000; includeSubDomains; preload");
- if(assetUrl.pathname.endsWith(".html")&&!headers.has("content-security-policy"))headers.set("content-security-policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
+ if(assetUrl.pathname.endsWith(".html"))headers.set("content-security-policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
  if((assetUrl.pathname.endsWith(".mjs")||assetUrl.pathname.endsWith(".css"))&&!headers.has("cache-control"))headers.set("cache-control","public, max-age=3600");
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
