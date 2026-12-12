@@ -269,18 +269,22 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import csv, sys
+          import csv, json, sys
           from pathlib import Path
           path = Path("evidence/security-audit/scanner-status.tsv")
           rows = list(csv.DictReader(path.open(), delimiter="\t"))
           failures = [(row["scanner"], row["exit_code"]) for row in rows if row["exit_code"] != "0"]
+          review = json.loads(Path("evidence/security-audit/static-pattern-review.json").read_text(encoding="utf-8"))
+          if review.get("undispositioned_count") != 0 or any(item.get("manual_validation") != "REVIEWED" for item in review.get("findings", [])):
+              failures.append(("static-pattern disposition review", "undispositioned"))
+          print("Static-pattern dispositions:", review.get("reviewed_count"), "reviewed;", review.get("undispositioned_count"), "undispositioned")
           print("Recorded checks:", len(rows))
           for name, code in failures:
               print(f"NONZERO: {name}: exit {code}")
           if failures:
               print("Audit is not clear. Inspect every report and disposition each finding.")
               sys.exit(1)
-          print("All recorded checks exited 0; manual review of scanner findings is still required.")
+          print("All recorded checks exited 0 and all current static-pattern matches have validated dispositions.")
           PY
 
       - name: Upload machine-readable audit evidence
