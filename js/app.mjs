@@ -648,10 +648,10 @@ function bindEditorControls() {
   $("#toggleLayerLock").addEventListener("click", () => setLayerAction("lock"));
   $("#deleteLayer").addEventListener("click", () => setLayerAction("delete"));
   $("#btnUndo").addEventListener("click", undo); $("#btnRedo").addEventListener("click", redo);
-  $("#btnNewProject").addEventListener("click", () => { void newProject(false).catch((error) => appError("नवीन प्रकल्प तयार करता आला नाही.", error)); });
+  $("#btnNewProject").addEventListener("click", () => { void newProject(false).catch((error) => appError("नवीन डिझाईन तयार करता आले नाही.", error)); });
   $("#btnStarter").addEventListener("click", () => { void newProject(true).catch((error) => appError("नमुना डिझाईन तयार करता आले नाही.", error)); });
-  $("#btnDeleteProject").addEventListener("click", () => { void deleteCurrentProject().catch((error) => appError("प्रकल्प हटवता आला नाही.", error)); });
-  $("#projectSelect").addEventListener("change", (event) => { void openProject(event.target.value).catch((error) => appError("प्रकल्प उघडता आला नाही.", error)); });
+  $("#btnDeleteProject").addEventListener("click", () => { void deleteCurrentProject().catch((error) => appError("डिझाईन हटवता आले नाही.", error)); });
+  $("#projectSelect").addEventListener("change", (event) => { void openProject(event.target.value).catch((error) => appError("डिझाईन उघडता आली नाही.", error)); });
   $("#projectTitle").addEventListener("change", (event) => { mutateProject(() => { activeProject.title = event.target.value.trim() || STUDIO_TITLES[currentStudio()]; }, { sync: false }); });
 }
 
@@ -720,8 +720,8 @@ function bindOfferControls(){
 }
 
 function bindActions() {
-  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const output = await exportProjectPng(renderer, activeProject); downloadBlob(output.blob, output.fileName); toast(`HD PNG तयार: ${output.width} × ${output.height}`); } catch (error) { appError(error.message, error); } });
-  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "PNG डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
+  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const output = await exportProjectPng(renderer, activeProject); downloadBlob(output.blob, output.fileName); toast(`HD इमेज तयार: ${output.width} × ${output.height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
+  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
   $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
   $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });
   $("#btnReset").addEventListener("click", async () => {

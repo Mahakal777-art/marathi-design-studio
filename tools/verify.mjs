@@ -199,7 +199,7 @@ async function checkCustomerFacingCopy() {
     "Cloudflare Worker", "IndexedDB उपलब्ध नाही", "या MVP मध्ये", "R2 सक्रिय",
     "Original Starter", "Modular Marathi Design Editor", "Layer Editor",
     "Create Offer Link", "No layer selected", "Selected: ", "Status: PENDING",
-    "ब्राउझर IndexedDB बंद आहे", "marathi-design-studio-preview.pages.dev", "siteHost"
+    "ब्राउझर IndexedDB बंद आहे", "marathi-design-studio-preview.pages.dev", "siteHost", "HD PNG तयार", "PNG डाउनलोड आणि WhatsApp संदेश उघडला", "प्रकल्प हटवता आला नाही", "प्रकल्प उघडता आला नाही"
   ];
   for (const phrase of forbidden) if (customerSources.includes(phrase)) throw new Error(`Developer-facing wording remains in customer source: ${phrase}`);
   for (const marker of [
