@@ -212,6 +212,83 @@ async function paymentQr(env,ref){
  const uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,Number(order.amount_paise),order.payment_ref,order.description);
  return page(createOfferQrSvg(uri),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="upi-payment-qr.svg"'});
 }
+function ownerConsolePage(){
+ const nonce=randomHex(16);
+ const script=`
+ const $=id=>document.getElementById(id);
+ const key="mds_owner_admin_token";
+ let token=sessionStorage.getItem(key)||"",filter="pending",busy=false;
+ const status=(message,error)=>{const el=$("status");el.textContent=message;el.className=error?"error":"";};
+ async function api(path,options={}){
+  const headers={Authorization:"Bearer "+token,...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})};
+  const response=await fetch(path,{...options,headers});
+  let data={};try{data=await response.json();}catch{data={error:"Invalid response"};}
+  return {response,data};
+ }
+ function addField(dl,label,value){const box=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";box.append(dt,dd);dl.append(box);}
+ function action(parent,label,cls,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls;b.addEventListener("click",fn);parent.append(b);}
+ async function transition(ref,kind,note){
+  if(busy)return;busy=true;status("Applying owner action…");
+  const result=await api("/api/admin/payments/"+encodeURIComponent(ref)+"/"+kind,{method:"POST",body:JSON.stringify({note})});
+  busy=false;
+  if(!result.response.ok){status(result.data.error||"Action failed.",true);return;}
+  status("Payment status: "+result.data.status);await load();
+ }
+ async function load(){
+  if(!token||busy)return;busy=true;status("Loading payment records…");
+  const result=await api("/api/admin/payments?status="+encodeURIComponent(filter));busy=false;
+  if(!result.response.ok){if(result.response.status===403){sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;}status(result.data.error||"Unable to load records.",true);return;}
+  const list=$("list");list.replaceChildren();const rows=Array.isArray(result.data.payments)?result.data.payments:[];
+  if(!rows.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="या filter मध्ये नोंदी नाहीत.";list.append(empty);}
+  for(const p of rows){
+   const card=document.createElement("article");card.className="card";
+   const title=document.createElement("h3");title.textContent=p.business_name||"Business deleted";
+   const ref=document.createElement("p");ref.className="ref";ref.textContent=p.payment_ref;
+   const amount=document.createElement("strong");amount.className="amount";amount.textContent=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(p.amount_paise||0)/100);
+   const badge=document.createElement("span");badge.className="badge";badge.textContent=p.status;
+   const dl=document.createElement("dl");addField(dl,"Plan",p.plan_code);addField(dl,"Offer",p.headline);addField(dl,"UTR",p.utr);addField(dl,"Merchant",p.phone_e164);addField(dl,"Created",p.created_at?new Date(Number(p.created_at)).toLocaleString("en-IN"):"—");addField(dl,"UTR submitted",p.utr_submitted_at?new Date(Number(p.utr_submitted_at)).toLocaleString("en-IN"):"—");addField(dl,"Reversal note",p.reversal_note);
+   const top=document.createElement("div");top.className="top";const left=document.createElement("div");left.append(title,ref,badge);top.append(left,amount);card.append(top,dl);
+   const actions=document.createElement("div");actions.className="actions";
+   if(p.status==="pending"){
+    action(actions,"Verify bank credit","verify",async()=>{if(!window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Continue only after checking the bank statement."))return;await transition(p.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");});
+    action(actions,"Reject","reject",async()=>{const note=window.prompt("Reason for rejecting this submitted UTR:");if(note&&note.trim())await transition(p.payment_ref,"reject",note.trim());});
+   }else if(p.status==="verified"){
+    action(actions,"Reverse / revoke","reverse",async()=>{const note=window.prompt("Enter reversal/refund reference and reason. This revokes the entitlement:");if(note&&note.trim())await transition(p.payment_ref,"reverse",note.trim());});
+   }
+   if(actions.childElementCount)card.append(actions);list.append(card);
+  }
+  status(rows.length+" record(s) loaded.");
+ }
+ function login(){
+  const candidate=$("token").value.trim();if(!/^[a-f0-9]{64}$/i.test(candidate)){status("Token must be 64 hexadecimal characters.",true);return;}
+  token=candidate;api("/api/admin/payments?status=pending").then(result=>{if(!result.response.ok){token="";status(result.data.error||"Authentication failed.",true);return;}sessionStorage.setItem(key,token);$("login").hidden=true;$("dashboard").hidden=false;load();});
+ }
+ $("loginButton").addEventListener("click",login);
+ $("token").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+ $("logout").addEventListener("click",()=>{sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;$("token").value="";status("Logged out.");});
+ $("refresh").addEventListener("click",load);
+ $("filters").addEventListener("click",e=>{const b=e.target.closest("button[data-filter]");if(!b)return;filter=b.dataset.filter;for(const x of $("filters").querySelectorAll("button"))x.setAttribute("aria-pressed",String(x===b));load();});
+ if(token){$("token").value=token;login();}
+ `;
+ const style=`
+ :root{color-scheme:light;--ink:#211c35;--muted:#706982;--line:#e8e2ef;--brand:#2b1e6b;--wash:#f6f3fa;--good:#167044;--bad:#a42c3d}
+ *{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+ header{background:var(--brand);color:#fff;padding:22px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;gap:16px;align-items:center}
+ h1{margin:0;font-size:30px}header p{margin:3px 0;color:#e3def7}header a{color:#fff}
+ main{max-width:1000px;margin:28px auto;padding:0 18px 50px}.panel,.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 24px #211c3508}
+ #login{max-width:560px;margin:50px auto}label{display:block;font-weight:700;margin:18px 0 7px}input{width:100%;padding:12px;border:1px solid #cfc7db;border-radius:10px;font:inherit}
+ button{border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;font:inherit;font-weight:750;cursor:pointer}
+ #loginButton{width:100%;margin-top:14px}.muted,.ref{color:var(--muted)}.error{color:var(--bad)}#status{min-height:24px;color:var(--muted)}
+ .head,.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.head p{max-width:650px;color:var(--muted)}
+ .filters,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters button{background:#eae6f2;color:var(--brand)}.filters button[aria-pressed=true]{background:var(--brand);color:#fff}
+ .list{display:grid;gap:12px}.card h3{margin:0 0 3px}.ref{margin:0 0 8px;font-size:13px}.amount{font-size:20px;white-space:nowrap}.badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#eeeaf5;font-size:12px;text-transform:uppercase;font-weight:800}
+ dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:16px 0}dt{font-size:12px;color:var(--muted)}dd{margin:2px 0 0;overflow-wrap:anywhere;font-weight:650}
+ .verify{background:var(--good)}.reject{background:#f7e9ec;color:var(--bad)}.reverse{background:#8b4d16}.empty{padding:24px;text-align:center;color:var(--muted)}
+ @media(max-width:600px){.head,.top{display:block}.amount{display:block;margin-top:8px}dl{grid-template-columns:1fr}}
+ `;
+ const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. It is stored in this browser tab only.</p><label for="token">Admin verification token</label><input id="token" type="password" autocomplete="current-password" spellcheck="false"><button id="loginButton" type="button">Unlock owner console</button></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
+ return page(html,"text/html; charset=utf-8",{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-frame-options":"DENY","content-security-policy":"default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
+}
 async function routeApi(req,env,url){
  const p=url.pathname;
  if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
@@ -238,6 +315,7 @@ export default{
  async fetch(req,env){
   const url=new URL(req.url);
   try{
+   if(url.pathname==="/owner"&&req.method==="GET")return ownerConsolePage();
    if(url.pathname.startsWith("/api/")){if(req.method!=="GET")sameOrigin(req,url);return await routeApi(req,env,url);}
    const m=url.pathname.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg|qr\.svg))?$/);
    if(m&&req.method==="GET"){
