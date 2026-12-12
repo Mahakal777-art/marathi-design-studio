@@ -189,6 +189,9 @@ test("owner console is private, no-store and uses a per-response CSP nonce",asyn
  const response=await worker.fetch(new Request("https://studio.test/owner"),{});
  assert.equal(response.status,200);
  assert.equal(response.headers.get("cache-control"),"no-store");
+ assert.equal(response.headers.get("x-frame-options"),"DENY");
+ assert.equal(response.headers.get("permissions-policy"),"camera=(), microphone=(), geolocation=()");
+ assert.equal(response.headers.get("strict-transport-security"),"max-age=31536000; includeSubDomains; preload");
  assert.match(response.headers.get("content-security-policy"),/script-src 'nonce-[a-f0-9]+'/);
  const html=await response.text();
  assert.ok(html.includes("Owner Console"));
