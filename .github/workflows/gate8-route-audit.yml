@@ -1,0 +1,55 @@
+name: GATE8 Read-only Worker and Pages Preview Route Audit
+on:
+  workflow_dispatch:
+    inputs:
+      expected_worker_sha:
+        description: SHA currently reported by the live Worker's /api/health endpoint
+        required: true
+        default: e2fe256630616e0e00c079f38db9859afd42fbaf
+        type: string
+permissions:
+  contents: read
+jobs:
+  route_audit:
+    name: Source-derived read-only route and asset matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout selected route source commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Validate source and expected runtime SHAs
+        shell: bash
+        env:
+          SOURCE_SHA: \${{ github.sha }}
+          EXPECTED_WORKER_SHA: \${{ inputs.expected_worker_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_WORKER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "Route source SHA: $SOURCE_SHA"
+          echo "Expected deployed Worker SHA: $EXPECTED_WORKER_SHA"
+      - name: Audit Worker and Pages preview routes, methods, assets and headers
+        env:
+          SOURCE_SHA: \${{ github.sha }}
+          EXPECTED_WORKER_SHA: \${{ inputs.expected_worker_sha }}
+          WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+          PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
+        run: |
+          python tools/route-audit.py \
+            --worker-url "$WORKER_BASE_URL" \
+            --pages-url "$PAGES_BASE_URL" \
+            --expected-sha "$EXPECTED_WORKER_SHA" \
+            --source-sha "$SOURCE_SHA" \
+            --output artifacts/route-audit.json
+      - name: Upload route audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mds-gate8-route-audit-\${{ github.run_id }}
+          path: artifacts/route-audit.*
+          if-no-files-found: warn
+          retention-days: 30
