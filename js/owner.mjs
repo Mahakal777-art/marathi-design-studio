@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const STORAGE_KEY="mds_owner_admin_token";
+const STORAGE_KEY="mds_owner_session_token";
 let token=sessionStorage.getItem(STORAGE_KEY)||"",activeStatus="pending",busy=false;
 function setStatus(id,message,kind=""){const el=$(id);el.textContent=message;el.className="status"+(kind?" "+kind:"");}
 async function request(path,options={}){
@@ -64,14 +64,14 @@ function showLogin(){ $("dashboard").hidden=true;$("loginPanel").hidden=false;$(
 async function login(){
  const candidate=$("adminToken").value.trim();
  if(!/^[a-f0-9]{64}$/i.test(candidate)){setStatus("loginStatus","Token must be exactly 64 hexadecimal characters.","error");return;}
- token=candidate;
- const {response,data}=await request("/api/admin/payments?status=pending");
+ const response=await fetch("/api/admin/session",{method:"POST",headers:{Authorization:"Bearer "+candidate,"Content-Type":"application/json"}});
+ const data=await response.json().catch(()=>({error:"Invalid server response."}));
  if(!response.ok){token="";setStatus("loginStatus",data.error||"Authentication failed.","error");return;}
- sessionStorage.setItem(STORAGE_KEY,token);$("loginPanel").hidden=true;$("dashboard").hidden=false;setStatus("loginStatus","");await loadPayments();
+ token=data.session_token;sessionStorage.setItem(STORAGE_KEY,token);$("adminToken").value="";$("loginPanel").hidden=true;$("dashboard").hidden=false;setStatus("loginStatus","");await loadPayments();
 }
 $("loginBtn").addEventListener("click",login);
 $("adminToken").addEventListener("keydown",event=>{if(event.key==="Enter")login();});
-$("logoutBtn").addEventListener("click",()=>{sessionStorage.removeItem(STORAGE_KEY);token="";showLogin();setStatus("loginStatus","Logged out.");});
+$("logoutBtn").addEventListener("click",async()=>{try{await request("/api/admin/session",{method:"DELETE",body:"{}"});}finally{sessionStorage.removeItem(STORAGE_KEY);token="";showLogin();setStatus("loginStatus","Logged out.");}});
 $("refreshBtn").addEventListener("click",loadPayments);
 $("filters").addEventListener("click",event=>{const button=event.target.closest("button[data-status]");if(!button)return;activeStatus=button.dataset.status;for(const item of $("filters").querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===button));loadPayments();});
-if(token){$("adminToken").value=token;login();}else showLogin();
+if(token){$("loginPanel").hidden=true;$("dashboard").hidden=false;loadPayments();}else showLogin();

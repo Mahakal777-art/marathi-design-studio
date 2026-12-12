@@ -15,7 +15,7 @@
 <main class="shell">
  <section id="loginPanel" class="panel login-panel">
   <h2>Owner authentication</h2>
-  <p>Enter the private admin verification token configured for this Worker. The token stays in this browser tab only.</p>
+  <p>Enter the private admin verification token configured for this Worker. A 15-minute session is issued after authentication. The admin token is not stored. A server-validated session expires after 15 minutes.</p>
   <label for="adminToken">Admin verification token</label>
   <input id="adminToken" type="password" autocomplete="current-password" spellcheck="false" placeholder="64-character token">
   <button id="loginBtn" type="button">Unlock owner console</button>

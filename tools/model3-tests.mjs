@@ -43,6 +43,7 @@ const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
 const ownerSource=readFileSync(new URL("../js/owner.mjs",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
+const adminSessionMigration=readFileSync(new URL("../worker/migrations/0003_admin_sessions.sql",import.meta.url),"utf8");
 
 test("offer INSERT placeholder count matches its 15 bound values",()=>{
  const sql=workerSource.match(/INSERT INTO offers[^"]+VALUES\(([^"]+)\)/)?.[1];
@@ -140,15 +141,19 @@ test("public offer QR panel uses a defined escaped QR asset URL",()=>{
 });
 
 
-test("owner console lists payments behind bearer auth and requires explicit manual verification",()=>{
- assert.ok(workerSource.includes('if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);'));
- assert.ok(workerSource.includes("if(!equal(bearer(req),env.ADMIN_VERIFICATION_TOKEN))return fail(\"Owner authorization required.\",403)"));
- assert.ok(workerSource.includes("verified_at=?"));
+test("owner console uses expiring server-side sessions instead of persisting the admin token",()=>{
+ assert.ok(workerSource.includes('if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);'));
+ assert.ok(workerSource.includes('if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);'));
+ assert.ok(workerSource.includes("async function requireAdminSession"));
+ assert.ok(workerSource.includes("expires_at>?"));
+ assert.ok(workerSource.includes("ADMIN_SESSION_TTL_MS=15*60*1000"));
+ assert.ok(adminSessionMigration.includes("CREATE TABLE IF NOT EXISTS admin_sessions"));
  assert.ok(ownerHtml.includes('id="adminToken"'));
  assert.ok(ownerHtml.includes('id="paymentList"'));
  assert.ok(ownerSource.includes("sessionStorage.setItem(STORAGE_KEY,token)"));
  assert.ok(ownerSource.includes("independently confirm the exact credit"));
  assert.ok(ownerSource.includes('"/api/admin/payments?status="'));
+ assert.ok(!ownerSource.includes("mds_owner_admin_token"));
 });
 
 test("owner payment transitions write events only after a conditional state change",()=>{
@@ -159,34 +164,16 @@ test("owner payment transitions write events only after a conditional state chan
 });
 
 
-test("owner payment list requires bearer authentication and validates status filters",async()=>{
- const token="a".repeat(64);let queried=false;
- const env={
-  ADMIN_VERIFICATION_TOKEN:token,
-  DB:{
-   prepare(sql){
-    return {
-     bind(...values){
-      return {
-       all:async()=>{
-        queried=true;
-        assert.deepEqual(values,["pending","pending"]);
-        return {results:[{payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",amount_paise:9900}]};
-       }
-      };
-     }
-    };
-   }
-  }
- };
- const denied=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending"),env);
- assert.equal(denied.status,403);
- const allowed=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+token}}),env);
- assert.equal(allowed.status,200);
- assert.equal((await allowed.json()).payments.length,1);
- assert.equal(queried,true);
- const invalid=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=anything",{headers:{Authorization:"Bearer "+token}}),env);
- assert.equal(invalid.status,400);
+test("owner payment list requires an active server session and validates status filters",async()=>{
+ const admin="a".repeat(64),session="b".repeat(64);let queried=false;
+ const env={ADMIN_VERIFICATION_TOKEN:admin,DB:{prepare(sql){return{bind(...values){return{
+  first:async()=>sql.includes("FROM admin_sessions")?{active:1}:null,
+  all:async()=>{queried=true;assert.deepEqual(values,["pending","pending"]);return{results:[{payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",amount_paise:9900}]};}
+ };}};}}};
+ const denied=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending"),env);assert.equal(denied.status,403);
+ const allowed=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+session}}),env);
+ assert.equal(allowed.status,200);assert.equal((await allowed.json()).payments.length,1);assert.equal(queried,true);
+ const invalid=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=anything",{headers:{Authorization:"Bearer "+session}}),env);assert.equal(invalid.status,400);
 });
 
 test("owner console is private, no-store and uses a per-response CSP nonce",async()=>{
@@ -201,11 +188,47 @@ test("owner console is private, no-store and uses a per-response CSP nonce",asyn
  assert.ok(html.includes("Owner Console"));
  assert.ok(html.includes("Verify bank credit"));
  assert.ok(html.includes("sessionStorage"));
+ assert.ok(html.includes("15-minute session"));
+ assert.ok(!html.includes("mds_owner_admin_token"));
  assert.ok(html.includes('id="loginStatus"'));
 });
 
+test("admin sessions expire, reject tampering and revoke on logout",async()=>{
+ const adminSecret="d".repeat(64),sessions=new Map(),auditRows=[];
+ const env={ADMIN_VERIFICATION_TOKEN:adminSecret,RATE_LIMIT_SALT:"session-test-salt",DB:{
+  prepare(sql){return{sql,bind(...values){return{sql,values,
+   first:async()=>{
+    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+    if(sql.includes("FROM admin_sessions")){const row=sessions.get(values[0]);return row&&!row.revoked_at&&row.expires_at>Date.now()?{active:1}:null;}
+    return null;
+   },
+   run:async()=>{
+    if(sql.startsWith("INSERT INTO admin_sessions"))sessions.set(values[0],{created_at:values[1],expires_at:values[2],revoked_at:null});
+    else if(sql.startsWith("UPDATE admin_sessions")){const row=sessions.get(values[1]);if(row&&!row.revoked_at&&row.expires_at>values[2])row.revoked_at=values[0];}
+    else if(sql.startsWith("INSERT INTO audit_events"))auditRows.push(values);
+    return{meta:{changes:1}};
+   },
+   all:async()=>({results:[]})
+  };}};}}
+ };
+ const login=await worker.fetch(new Request("https://studio.test/api/admin/session",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",Authorization:"Bearer "+adminSecret}}),env);
+ assert.equal(login.status,201);const data=await login.json();assert.match(data.session_token,/^[a-f0-9]{64}$/);assert.ok(data.expires_at>Date.now());assert.ok(data.expires_at<=Date.now()+15*60*1000+1000);
+ const auth={Authorization:"Bearer "+data.session_token};
+ const valid=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:auth}),env);assert.equal(valid.status,200);
+ const tampered=data.session_token.slice(0,-1)+(data.session_token.endsWith("0")?"1":"0");
+ const altered=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+tampered}}),env);assert.equal(altered.status,403);
+ const hash=await sha256Hex(data.session_token);sessions.get(hash).expires_at=Date.now()-1;
+ const expired=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:auth}),env);assert.equal(expired.status,403);
+ const login2=await worker.fetch(new Request("https://studio.test/api/admin/session",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",Authorization:"Bearer "+adminSecret}}),env);
+ const session2=await login2.json();
+ const logout=await worker.fetch(new Request("https://studio.test/api/admin/session",{method:"DELETE",headers:{Origin:"https://studio.test","Content-Type":"application/json",Authorization:"Bearer "+session2.session_token},body:"{}"}),env);
+ assert.equal(logout.status,200);
+ const revoked=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+session2.session_token}}),env);assert.equal(revoked.status,403);
+ assert.ok(auditRows.length>=3);
+});
+
 test("manual verification rejects a concurrent state change without reporting success",async()=>{
- const token="b".repeat(64),sqls=[];
+ const token="b".repeat(64),session="c".repeat(64),sqls=[];
  const env={
   ADMIN_VERIFICATION_TOKEN:token,
   DB:{
@@ -229,7 +252,7 @@ test("manual verification rejects a concurrent state change without reporting su
  };
  const request=new Request("https://studio.test/api/admin/payments/MDS-0123456789ABCDEF01234567/verify",{
   method:"POST",
-  headers:{Origin:"https://studio.test",Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  headers:{Origin:"https://studio.test",Authorization:"Bearer "+session,"Content-Type":"application/json"},
   body:JSON.stringify({note:"synthetic test"})
  });
  const response=await worker.fetch(request,env);
@@ -344,16 +367,16 @@ test("manual owner verification activates entitlement only after pending UTR and
  }};
  const request=(action,auth,body)=>new Request("https://studio.test/api/admin/payments/"+order.payment_ref+"/"+action,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(body||{})});
  const denied=await worker.fetch(request("verify","",{}),env);assert.equal(denied.status,403);assert.equal(sqlBatches.length,0);
- const missingUtr=await worker.fetch(request("verify",token,{}),env);assert.equal(missingUtr.status,409);assert.equal(sqlBatches.length,0);
+ const missingUtr=await worker.fetch(request("verify",session,{}),env);assert.equal(missingUtr.status,409);assert.equal(sqlBatches.length,0);
  order.utr="SYNTHETICUTR123456";
- const verified=await worker.fetch(request("verify",token,{note:"Synthetic unit-test bank-credit attestation"}),env);
+ const verified=await worker.fetch(request("verify",session,{note:"Synthetic unit-test bank-credit attestation"}),env);
  assert.equal(verified.status,200);assert.equal((await verified.json()).status,"verified");
  assert.ok(sqlBatches[0][1].includes("INSERT OR IGNORE INTO payment_entitlements"));
  assert.ok(sqlBatches[0][1].includes("status='verified' AND verified_at=?"));
  assert.ok(sqlBatches[0][2].includes("payment_events"));
  assert.ok(sqlBatches[0][3].includes("audit_events"));
  order.status="verified";
- const reversed=await worker.fetch(request("reverse",token,{note:"Synthetic unit-test reversal reference QA-1"}),env);
+ const reversed=await worker.fetch(request("reverse",session,{note:"Synthetic unit-test reversal reference QA-1"}),env);
  assert.equal(reversed.status,200);assert.equal((await reversed.json()).status,"reversed");
  assert.ok(sqlBatches[1][1].includes("UPDATE payment_entitlements SET status='revoked'"));
  assert.ok(sqlBatches[1][2].includes("payment_events"));

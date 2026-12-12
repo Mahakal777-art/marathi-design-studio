@@ -162,17 +162,40 @@ async function submitUtr(req,env,ref){
  if(Number(changed[0]?.meta?.changes||0)!==1)return fail("Payment order has already changed or this UTR was already used.",409);
  return json({payment_ref:ref,status:"pending",message:"UTR submitted. Payment remains pending until the account owner verifies the credit independently."},202);
 }
-async function adminPayments(req,env,url){
+const ADMIN_SESSION_TTL_MS=15*60*1000;
+async function adminSessionLogin(req,env){
  if(!env.ADMIN_VERIFICATION_TOKEN)return fail("Owner verification is not configured.",503);
+ await limit(req,env,"admin-login",5,15*60*1000);
  if(!equal(bearer(req),env.ADMIN_VERIFICATION_TOKEN))return fail("Owner authorization required.",403);
+ const now=Date.now(),sessionToken=randomHex(32),sessionHash=await sha256Hex(sessionToken),expiresAt=now+ADMIN_SESSION_TTL_MS;
+ await env.DB.prepare("INSERT INTO admin_sessions(session_hash,created_at,expires_at,revoked_at) VALUES(?,?,?,NULL)").bind(sessionHash,now,expiresAt).run();
+ await audit(env,"owner","admin.session.created","admin_session",sessionHash,{expires_at:expiresAt});
+ return json({session_token:sessionToken,expires_at:expiresAt},201);
+}
+async function requireAdminSession(req,env){
+ const sessionToken=bearer(req);
+ if(!/^[a-f0-9]{64}$/i.test(sessionToken))return fail("Owner session expired or invalid. Please sign in again.",403);
+ const sessionHash=await sha256Hex(sessionToken),now=Date.now();
+ const active=await env.DB.prepare("SELECT 1 AS active FROM admin_sessions WHERE session_hash=? AND revoked_at IS NULL AND expires_at>?").bind(sessionHash,now).first();
+ return active?null:fail("Owner session expired or invalid. Please sign in again.",403);
+}
+async function adminSessionLogout(req,env){
+ const denied=await requireAdminSession(req,env);if(denied)return denied;
+ const sessionHash=await sha256Hex(bearer(req)),now=Date.now();
+ const result=await env.DB.prepare("UPDATE admin_sessions SET revoked_at=? WHERE session_hash=? AND revoked_at IS NULL AND expires_at>?").bind(now,sessionHash,now).run();
+ if(Number(result.meta?.changes||0)!==1)return fail("Owner session is already expired or revoked.",403);
+ await audit(env,"owner","admin.session.revoked","admin_session",sessionHash);
+ return json({status:"logged_out"});
+}
+async function adminPayments(req,env,url){
+ const denied=await requireAdminSession(req,env);if(denied)return denied;
  const status=String(url.searchParams.get("status")||"pending");
  if(!["pending","verified","rejected","reversed","all"].includes(status))return fail("Invalid payment status filter.",400);
  const result=await env.DB.prepare("SELECT p.payment_ref,p.plan_code,p.amount_paise,p.currency,p.status,p.description,p.utr,p.utr_submitted_at,p.created_at,p.verified_at,p.reversed_at,p.reversal_note,p.validity_days,b.name AS business_name,b.phone_e164,o.slug,o.headline FROM payment_orders p LEFT JOIN businesses b ON b.id=p.business_id LEFT JOIN offers o ON o.id=p.offer_id WHERE (?='all' OR p.status=?) ORDER BY p.created_at DESC LIMIT 100").bind(status,status).all();
  return json({payments:result.results||[],filter:status});
 }
 async function adminPayment(req,env,ref,action){
- if(!env.ADMIN_VERIFICATION_TOKEN)return fail("Owner verification is not configured.",503);
- if(!equal(bearer(req),env.ADMIN_VERIFICATION_TOKEN))return fail("Owner authorization required.",403);
+ const denied=await requireAdminSession(req,env);if(denied)return denied;
  const order=await env.DB.prepare("SELECT * FROM payment_orders WHERE payment_ref=?").bind(ref).first();if(!order)return fail("Payment reference not found.",404);
  const now=Date.now(),input=await readBody(req,2048);
  if(action==="verify"){
@@ -249,7 +272,7 @@ function ownerConsolePage(){
  const nonce=randomHex(16);
  const script=`
  const $=id=>document.getElementById(id);
- const key="mds_owner_admin_token";
+ const key="mds_owner_session_token";
  let token=sessionStorage.getItem(key)||"",filter="pending",busy=false;
  const status=(message,error,target="status")=>{const el=$(target);el.textContent=message;el.className=error?"error":"";};
  async function api(path,options={}){
@@ -292,16 +315,19 @@ function ownerConsolePage(){
   }
   status(rows.length+" record(s) loaded.");
  }
- function login(){
+ async function login(){
   const candidate=$("token").value.trim();if(!/^[a-f0-9]{64}$/i.test(candidate)){status("Token must be 64 hexadecimal characters.",true,"loginStatus");return;}
-  token=candidate;api("/api/admin/payments?status=pending").then(result=>{if(!result.response.ok){token="";status(result.data.error||"Authentication failed.",true,"loginStatus");return;}sessionStorage.setItem(key,token);$("login").hidden=true;$("dashboard").hidden=false;status("",false,"loginStatus");load();});
+  const response=await fetch("/api/admin/session",{method:"POST",headers:{Authorization:"Bearer "+candidate,"Content-Type":"application/json"}});
+  const data=await response.json().catch(()=>({error:"Invalid response"}));
+  if(!response.ok){token="";status(data.error||"Authentication failed.",true,"loginStatus");return;}
+  token=data.session_token;sessionStorage.setItem(key,token);$("token").value="";$("login").hidden=true;$("dashboard").hidden=false;status("",false,"loginStatus");await load();
  }
  $("loginButton").addEventListener("click",login);
  $("token").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
- $("logout").addEventListener("click",()=>{sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;$("token").value="";status("Logged out.",false,"loginStatus");});
+ $("logout").addEventListener("click",async()=>{try{await api("/api/admin/session",{method:"DELETE",body:"{}"});}finally{sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;$("token").value="";status("Logged out.",false,"loginStatus");}});
  $("refresh").addEventListener("click",load);
  $("filters").addEventListener("click",e=>{const b=e.target.closest("button[data-filter]");if(!b)return;filter=b.dataset.filter;for(const x of $("filters").querySelectorAll("button"))x.setAttribute("aria-pressed",String(x===b));load();});
- if(token){$("token").value=token;login();}
+ if(token){$("login").hidden=true;$("dashboard").hidden=false;load();}
  `;
  const style=`
  :root{color-scheme:light;--ink:#211c35;--muted:#706982;--line:#e8e2ef;--brand:#2b1e6b;--wash:#f6f3fa;--good:#167044;--bad:#a42c3d}
@@ -319,12 +345,14 @@ function ownerConsolePage(){
  .verify{background:var(--good)}.reject{background:#f7e9ec;color:var(--bad)}.reverse{background:#8b4d16}.empty{padding:24px;text-align:center;color:var(--muted)}
  @media(max-width:600px){.head,.top{display:block}.amount{display:block;margin-top:8px}dl{grid-template-columns:1fr}}
  `;
- const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. It is stored in this browser tab only.</p><label for="token">Admin verification token</label><input id="token" type="password" autocomplete="current-password" spellcheck="false"><button id="loginButton" type="button">Unlock owner console</button><p id="loginStatus" role="status" aria-live="polite"></p></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
+ const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. A 15-minute session is stored in this browser tab; the admin token is not stored.</p><label for="token">Admin verification token</label><input id="token" type="password" autocomplete="current-password" spellcheck="false"><button id="loginButton" type="button">Unlock owner console</button><p id="loginStatus" role="status" aria-live="polite"></p></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement. Owner sessions expire after 15 minutes.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
  return page(html,"text/html; charset=utf-8",{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-frame-options":"DENY","content-security-policy":"default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
 }
 async function routeApi(req,env,url){
  const p=url.pathname;
  if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
+ if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
+ if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
  if(p==="/api/templates"&&req.method==="GET")return json({version:1,packs:[
  {id:"coaching-new-batch",category:"coaching",label:"नवीन बॅच",headline:"नवीन बॅच सुरू होत आहे",description:"प्रवेश सुरू आहेत. वेळ आणि अभ्यासक्रमासाठी संपर्क करा.",badge:"प्रवेश सुरू"},
