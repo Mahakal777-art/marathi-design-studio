@@ -739,3 +739,18 @@ This read-only refresh supersedes the earlier bookmark at 17:10:40Z; use this la
 - The workflow path correction explicitly filters feature branch and `worker-preview-*` tags and retains concurrency, exact SHA validation, local migrations/tests, pre-deploy smoke and post-deploy health/smoke protections. This branch's tag path is prepared only; no tag exists and no tag-triggered deployment was tested.
 
 **GATE-4 remains PASS.** Remote schema, migration history, local replay, live Worker smoke, current row counts and the latest restore bookmark are all verified. No remote D1 writes/migrations, Worker deployment, Pages production changes, tag creation or `main` changes were performed.
+
+
+### Final restore bookmark refresh — 2026-12-12 17:21:46Z
+
+Supersedes bookmark `00000028-00000000-0000513f-78e39707a55fe9a5b15671c5d08129e0` above.
+
+- Latest Time Travel bookmark read at `2026-12-12T17:21:37.456Z`: `00000029-00000000-0000513f-89bfe315ac494e159fed8165df254f43`.
+- A fresh read-only row-count query at `2026-12-12T17:21:46.025Z` returned the same counts as the earlier baseline and reported `rows_written=0` for all 13 count queries (total rows written: 0).
+- Migration history remains versions 1, 2 and 3 with the same names and applied timestamps.
+- Cloudflare deployment metadata still reports Worker version 32 (ID `87eb8629-2908-4130-82ba-ab64a605a0b6`) at 100% traffic under deployment `32827113-e1bf-4d96-a8e9-a811c9db3e34`. The active version did not change.
+
+### Documentation checkpoint CI/security
+
+- CI run `49002903628`: completed `success` on handover HEAD `4487473b4c09aaa166fc36363ae25d95201cc904`; deployed Worker API/assets smoke and 50-scenario deployed Worker Playwright smoke passed. Live CRUD/UPI smoke remained skipped.
+- Security run `49002903610`: completed `success` on the same handover HEAD.
