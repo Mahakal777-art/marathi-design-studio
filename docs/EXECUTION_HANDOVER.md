@@ -1040,3 +1040,18 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - Current fresh total: 78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL = 127.
 - The old 79-PASS report was not reused. Device-only evidence remains separate and is listed in `docs/acceptance-reassessment/PHYSICAL-DEVICE-CHECKLIST.md`.
 - Next exact action: finish GATE-8 live route/method/asset validation after the latest SHA is CI+Security green and a `worker-preview-*` tag can safely deploy only the preview Worker.
+
+
+## Phase D — GATE-10 decision and release checkpoint — 2026-12-13
+
+- Added docs/GATE10-OWNER-DECISIONS.md with source-backed application behavior, an owner decision register for refunds, retention, support and pricing, the gate table, release blockers and NO-GO conclusion.
+- No owner policy decisions were made. The customer-facing Privacy/Terms/Contact text was not silently rewritten.
+- Verified preview state at this checkpoint: Worker remains version 33 / 100% traffic / SHA e2fe256630616e0e00c079f38db9859afd42fbaf; preview D1 migrations 1–3 are applied and v4 is pending; Pages preview deployment is the current branch commit; usage model is standard.
+- GATE-6 source fix is committed, but live changed-payload behavior and exact cleanup remain unverified until the tag-only preview deployment.
+- GATE-7 remains blocked because no isolated Free-plan E2E resource set exists. The preview D1 and queues are not to be reused as E2E resources.
+- GATE-8 now writes a pre-deploy route/asset diagnostic artifact in branch CI, and a strict post-deploy matrix is part of the tag workflow. A route artifact for this SHA is still pending.
+- GATE-9 is complete: 127 exact source requirements reconciled; 78 PASS / 46 NOT TESTED / 3 BLOCKED / 0 FAIL. Physical-device items remain separate.
+
+GATE-10 decision: NO-GO for production. The separate production environment is not configured; this is a P0. Owner decisions for refunds, retention, support contact, pricing, public-data consent and external fonts remain pending in the decision sheet.
+
+- Next exact action: obtain green CI and Security results for one exact current branch SHA; inspect the pre-deploy GATE-8 route artifact; then, and only then, create a worker-preview-* tag for that exact SHA. After deployment, verify v4, Worker version/SHA, route matrix, run the single GATE-6 payload probe, verify and clean up its exact D1 records, then complete owner-approved E2E and production-isolation work.
