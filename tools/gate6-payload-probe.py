@@ -106,6 +106,9 @@ def main() -> int:
         output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     try:
+        # Persist exact identities before the first network request so cleanup
+        # evidence still exists if the request fails or its response is lost.
+        save()
         first_status, first_body = post(original, primary["key"])
         evidence["tests"]["baseline"] = {"status": first_status, "response": first_body}
         if first_status in (200, 201) and re.fullmatch(r"[a-f0-9]{32}", str(first_body.get("slug", ""))):
