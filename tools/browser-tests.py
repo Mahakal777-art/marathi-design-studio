@@ -143,6 +143,7 @@ def main():
             expect(page.locator(".hero-sample-business")).to_contain_text("२०% सूट")
             page.locator(".hero-sample-biodata").click()
             assert "active" in (page.locator('.tabs [data-tab="biodata"]').get_attribute("class") or "")
+            page.locator('.tabs [data-tab="quote"]').click()
         check("landing page previews and opens the selected design studio", landing_visual_samples, page)
 
         def quote_workflow():
