@@ -31,3 +31,52 @@ test("UPI intent encodes test VPA, INR amount and unique reference without payee
 test("UTR validation normalizes and rejects invalid references",()=>{
  assert.equal(validateUtr(" ab 123456 "),"AB123456");assert.throws(()=>validateUtr("123"),/UTR/);
 });
+
+import { readFileSync } from "node:fs";
+const workerSource=readFileSync(new URL("../worker/src/index.mjs",import.meta.url),"utf8");
+const editorSource=readFileSync(new URL("../js/app.mjs",import.meta.url),"utf8");
+const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
+const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
+
+test("offer INSERT placeholder count matches its 15 bound values",()=>{
+ const sql=workerSource.match(/INSERT INTO offers[^"]+VALUES\(([^"]+)\)/)?.[1];
+ assert.ok(sql,"Offer INSERT SQL must exist");
+ assert.equal((sql.match(/\?/g)||[]).length,15,sql);
+});
+
+test("offer pages, posters and unavailable responses are not cacheable",()=>{
+ assert.match(workerSource,/cache-control":"no-store"/);
+ assert.match(workerSource,/if\(!\(await isActive\(env,row\)\)\).*cache-control/);
+});
+
+test("UTR submission is rate limited and its ledger writes are batched",()=>{
+ const fn=workerSource.slice(workerSource.indexOf("async function submitUtr"),workerSource.indexOf("async function adminPayment"));
+ assert.match(fn,/await limit\(req,env,"utr-submit:/);
+ assert.match(fn,/env\.DB\.batch\(/);
+ assert.match(fn,/Customer-submitted UTR; not verified by bank statement/);
+});
+
+test("owner token is revealed once with a copy control and browser-local recovery warning",()=>{
+ assert.match(htmlSource,/id="offerOwnerTokenPanel"/);
+ assert.match(htmlSource,/id="btnCopyOfferOwnerToken"/);
+ assert.match(editorSource,/navigator\.clipboard\.writeText\(token\)/);
+ assert.match(editorSource,/offerOwnerTokenPanel.*hidden=true/);
+ assert.match(htmlSource,/पुनर्प्राप्ती उपलब्ध नाही/);
+});
+
+test("UPI checkout displays and copies the configured receiving VPA",()=>{
+ assert.match(workerSource,/upi_vpa:env\.PAYMENT_UPI_VPA/);
+ assert.match(htmlSource,/id="paymentVpa"/);
+ assert.match(htmlSource,/id="btnCopyPaymentVpa"/);
+ assert.match(editorSource,/navigator\.clipboard\.writeText\(\$\("#paymentVpa"\)\.textContent\)/);
+ assert.doesNotMatch(workerSource,/9284769061@ptaxis/);
+});
+
+test("service worker excludes API and offer pages from every cache strategy",()=>{
+ assert.match(serviceWorker,/url\.pathname\.startsWith\("\/api\/"\) \|\| url\.pathname\.startsWith\("\/o\/"\)/);
+});
+
+test("payment schema enforces globally unique normalized UTR values",()=>{
+ assert.match(migration,/utr_normalized TEXT UNIQUE/);
+});

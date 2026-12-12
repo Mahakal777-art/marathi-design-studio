@@ -66,7 +66,7 @@ async function createOffer(req,env,url){
  if(idem){if(!/^[a-f0-9-]{16,80}$/i.test(idem))throw new Error("Invalid Idempotency-Key.");const old=await env.DB.prepare("SELECT response_json FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=? AND expires_at>?").bind(idem,now).first();if(old)return json(JSON.parse(old.response_json));}
  await env.DB.batch([
   env.DB.prepare("INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(businessId,valid.business.name,valid.business.owner,valid.business.phone_e164,valid.business.address,valid.business.hours,now,now),
-  env.DB.prepare("INSERT INTO offers(id,business_id,slug,state,headline,description,price_text,discount_text,validity_text,template_id,template_version,schema_version,content_json,edit_token_hash,expires_at,published_at,updated_at,version) VALUES(?,?,?,'published',?,?,?,?,?,?,?,1,?,?,?,?,1)").bind(id,businessId,slug,valid.offer.headline,valid.offer.description,valid.offer.price,valid.offer.discount,valid.offer.validity,valid.offer.template_id,1,JSON.stringify(content),digest,valid.offer.expires_at,now,now),
+  env.DB.prepare("INSERT INTO offers(id,business_id,slug,state,headline,description,price_text,discount_text,validity_text,template_id,template_version,schema_version,content_json,edit_token_hash,expires_at,published_at,updated_at,version) VALUES(?,?,?,'published',?,?,?,?,?,?,?,1,?,?,?,?,?,1)").bind(id,businessId,slug,valid.offer.headline,valid.offer.description,valid.offer.price,valid.offer.discount,valid.offer.validity,valid.offer.template_id,1,JSON.stringify(content),digest,valid.offer.expires_at,now,now),
   env.DB.prepare("INSERT INTO offer_assets(id,offer_id,asset_type,storage_kind,mime_type,created_at) VALUES(?,?,?,'generated','image/svg+xml',?)").bind(randomHex(),id,"poster_svg",now),
   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"merchant","offer.published","offer",id,JSON.stringify({slug}),now),
   ...(idem?[env.DB.prepare("INSERT OR IGNORE INTO idempotency_keys(scope,idempotency_key,resource_id,response_json,created_at,expires_at) VALUES('offer.create',?,?,?,?,?)").bind(idem,id,JSON.stringify(result),now,now+86400000)]:[])
@@ -116,18 +116,19 @@ async function createPayment(req,env,slug){
   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'created','merchant','UPI intent created; awaiting customer payment and owner verification',? FROM payment_orders WHERE payment_ref=?").bind(randomHex(),now,reference),
   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"merchant","payment.created","payment_order",reference,JSON.stringify({plan_code:input.plan_code,amount_paise:plan.amount}),now)
  ]);
- return json({payment_ref:reference,amount_paise:plan.amount,currency:"INR",upi_uri:uri,status:"pending",validity_days:plan.days},201);
+ return json({payment_ref:reference,amount_paise:plan.amount,currency:"INR",upi_uri:uri,upi_vpa:env.PAYMENT_UPI_VPA,status:"pending",validity_days:plan.days},201);
 }
 async function submitUtr(req,env,ref){
+ await limit(req,env,"utr-submit:"+ref,5,3600000);
  const input=await readBody(req,2048),utr=validateUtr(input.utr),now=Date.now(),order=await env.DB.prepare("SELECT id,status,utr FROM payment_orders WHERE payment_ref=?").bind(ref).first();
  if(!order)return fail("Payment reference not found.",404);
  if(order.status!=="pending"||order.utr)return fail("UTR already submitted or order is not pending.",409);
- const changed=await env.DB.prepare("UPDATE payment_orders SET utr=?,utr_normalized=?,utr_submitted_at=? WHERE payment_ref=? AND status='pending' AND utr IS NULL").bind(String(input.utr).trim(),utr,now,ref).run();
- if(Number(changed.meta?.changes||0)!==1)return fail("Payment order has already changed.",409);
- await env.DB.batch([
-  env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) VALUES(?,?,?,?,?,?)").bind(randomHex(),order.id,"utr_submitted","merchant","Customer-submitted UTR; not verified by bank statement.",now),
-  env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"merchant","payment.utr_submitted","payment_order",ref,"{}",now)
+ const changed=await env.DB.batch([
+  env.DB.prepare("UPDATE payment_orders SET utr=?,utr_normalized=?,utr_submitted_at=? WHERE payment_ref=? AND status='pending' AND utr IS NULL").bind(String(input.utr).trim(),utr,now,ref),
+  env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'utr_submitted','merchant','Customer-submitted UTR; not verified by bank statement.',? FROM payment_orders WHERE payment_ref=? AND utr_normalized=?").bind(randomHex(),now,ref,utr),
+  env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'merchant','payment.utr_submitted','payment_order',?,'{}',? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE payment_ref=? AND utr_normalized=? AND status='pending')").bind(randomHex(),ref,now,ref,utr)
  ]);
+ if(Number(changed[0]?.meta?.changes||0)!==1)return fail("Payment order has already changed or this UTR was already used.",409);
  return json({payment_ref:ref,status:"pending",message:"UTR submitted. Payment remains pending until the account owner verifies the credit independently."},202);
 }
 async function adminPayment(req,env,ref,action){
@@ -196,9 +197,9 @@ export default{
    const m=url.pathname.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg))?$/);
    if(m&&req.method==="GET"){
     const row=await getOffer(env,m[1]);
-    if(!(await isActive(env,row)))return page('<!doctype html><html lang="mr"><meta charset="utf-8"><title>ऑफर उपलब्ध नाही</title><h1>ही ऑफर सध्या उपलब्ध नाही.</h1><p><a href="/">मराठी पोस्टर तयार करा</a></p></html>');
-    if(m[2])return page(posterSvg(row,url.origin),"image/svg+xml; charset=utf-8",{"content-disposition":'inline; filename="offer.svg"'});
-    return page(offerHtml(row,url),"text/html; charset=utf-8",{"content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'","x-frame-options":"DENY"});
+    if(!(await isActive(env,row)))return page('<!doctype html><html lang="mr"><meta charset="utf-8"><title>ऑफर उपलब्ध नाही</title><h1>ही ऑफर सध्या उपलब्ध नाही.</h1><p><a href="/">मराठी पोस्टर तयार करा</a></p></html>',"text/html; charset=utf-8",{"cache-control":"no-store"});
+    if(m[2])return page(posterSvg(row,url.origin),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer.svg"'});
+    return page(offerHtml(row,url),"text/html; charset=utf-8",{"cache-control":"no-store","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'","x-frame-options":"DENY"});
    }
    if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/o/"))return fail("Method not allowed.",405);
    if(env.ASSETS)return env.ASSETS.fetch(req);
