@@ -459,10 +459,10 @@ test("customer pages do not expose boot diagnostics", async () => {
 
 test("mutable app modules and styles are revalidated instead of held stale for an hour", async () => {
   const headers = await readFile(join(root, "_headers"), "utf8");
-  assert.ok(headers.includes("/*.mjs\\n  Cache-Control: no-cache, must-revalidate"));
-  assert.ok(headers.includes("/*.css\\n  Cache-Control: no-cache, must-revalidate"));
-  assert.ok(headers.includes("/js/*\\n  Cache-Control: no-cache, must-revalidate"));
-  assert.ok(headers.includes("/css/*\\n  Cache-Control: no-cache, must-revalidate"));
-  assert.ok(headers.includes("/js/register-sw.js\\n  Cache-Control: no-cache, must-revalidate"));
-  assert.ok(headers.includes("/sw.js\\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/*.mjs\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/*.css\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/js/*\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/css/*\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/js/register-sw.js\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/sw.js\n  Cache-Control: no-cache, must-revalidate"));
 });
