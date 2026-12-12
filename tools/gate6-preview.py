@@ -33,7 +33,6 @@ ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
 CF_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
 API_ROOT = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "Mahakal777-art/marathi-design-studio")
-ACTIONS_TOKEN = os.environ.get("GATE6_ACTIONS_TOKEN", "")
 REQUESTERS_PER_ROUND = 20
 
 
@@ -146,34 +145,17 @@ def make_http_request(payload: dict[str, Any], key: str, round_number: int, part
 
 
 def wait_for_concurrent_matrix(round_number: int) -> float:
-    require(bool(ACTIONS_TOKEN), "GATE6_ACTIONS_TOKEN is missing; cannot read the workflow start time")
-    run = run_value()
-    run_url = f"{API_ROOT}/repos/{REPOSITORY}/actions/runs/{run}"
-    request = urllib.request.Request(
-        run_url,
-        headers={
-            "Authorization": "Bearer " + ACTIONS_TOKEN,
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "MDS-GATE6-scheduled-release/1.0",
-        },
-    )
-    # One API read per participant, not repeated polling. The workflow start time
-    # is immutable and common to all matrix runners. Rounds have separated release
-    # windows so later matrices are not forced to wait against a near-past instant.
-    with urllib.request.urlopen(request, timeout=20) as response:
-        run_metadata = json.loads(response.read().decode("utf-8"))
-    started = run_metadata.get("run_started_at") or run_metadata.get("created_at")
-    require(bool(started), "GitHub Actions run metadata did not include run_started_at")
-    start_epoch = datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp()
-    release_offset = {1: 600.0, 2: 1200.0, 3: 1800.0}[round_number]
-    release_at = start_epoch + release_offset
+    raw = os.environ.get("GATE6_RELEASE_AT", "")
+    require(raw.isdigit(), "GATE6_RELEASE_AT must be supplied by the workflow's release coordinator")
+    release_at = float(raw)
     remaining = release_at - time.time()
-    require(remaining > 5.0,
-            f"Round {round_number} common release instant has passed or is imminent (remaining={remaining:.3f}s)")
+    require(
+        remaining > 5.0,
+        f"round {round_number} shared release instant is past or imminent (remaining={remaining:.3f}s)",
+    )
     print(
-        f"PASS [GitHub Actions single-read schedule] round {round_number}: "
-        f"shared release at {datetime.fromtimestamp(release_at).astimezone().isoformat()}"
+        f"PASS [GitHub Actions coordinator output] round {round_number}: "
+        f"shared UTC release at {datetime.fromtimestamp(release_at).astimezone().isoformat()}"
     )
     return release_at
 
