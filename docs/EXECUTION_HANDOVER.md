@@ -533,6 +533,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:391` | `fetch(` | SAFE | Root asset failure test invokes Worker directly with synthetic request; asserts fail-closed 503. | Info |
 | `tools/model3-tests.mjs:401` | `fetch(` | SAFE | Disabled-offer test invokes Worker directly with a mock D1 row; asserts no private offer content leaks. | Info |
 | `tools/model3-tests.mjs:409` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
+| `tools/model3-tests.mjs:432` | `fetch(` | SAFE | Route contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
+| `tools/model3-tests.mjs:459` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
 | `tools/verify.mjs:272` | `fetch(` | SAFE | CI verifier fetches only `http://127.0.0.1:<ephemeral-port>` from its own local static test server. | Info |
 | `worker/src/index.mjs:251` | `fetch(` | SAFE | Uses the configured Cloudflare `ASSETS` binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:281` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin `/api/admin/*` paths; response values rendered with textContent/DOM nodes. | Medium |
