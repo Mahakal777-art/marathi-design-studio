@@ -1,0 +1,36 @@
+name: GATE6 Single Payload-Binding Probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mds-gate6-payload-probe
+  cancel-in-progress: false
+
+jobs:
+  payload_binding:
+    name: One-off same-key/different-payload verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Verify payload fingerprint behavior on the preview Worker
+        env:
+          GATE6_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+        run: python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
+      - name: Upload exact test identifiers for D1 read-after-write and cleanup
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-payload-binding-\${{ github.run_id }}
+          path: artifacts/gate6-payload-probe.json
+          if-no-files-found: warn
+          retention-days: 7
