@@ -1,3 +1,4 @@
+import qrcode from "./qrcode.mjs";
 const PLANS=Object.freeze({pro_monthly:{amount:9900,days:30,label:"Pro monthly"},pro_yearly:{amount:49900,days:365,label:"Pro yearly"}});
 const EVENTS=new Set(["page_view","whatsapp_click","share","qr_scan"]);
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin"};
@@ -43,14 +44,22 @@ async function limit(req,env,scope,max,span=60000){
 async function getOffer(env,slug){return env.DB.prepare("SELECT o.*,b.name AS business_name,b.owner_name,b.phone_e164,b.address,b.operating_hours FROM offers o JOIN businesses b ON b.id=o.business_id WHERE o.slug=?").bind(slug).first();}
 async function isActive(env,row){if(!row||row.state!=="published")return false;if(Number(row.expires_at)<=Date.now()){await env.DB.prepare("UPDATE offers SET state='expired',updated_at=? WHERE id=? AND state='published'").bind(Date.now(),row.id).run();return false;}return true;}
 function wa(row,origin){const n=String(row.phone_e164||"").replace(/[^0-9]/g,"");return n?"https://wa.me/"+n+"?text="+encodeURIComponent("नमस्कार, "+row.business_name+" यांची ऑफर पाहिली: "+origin+"/o/"+row.slug):"";}
+export function createOfferQrSvg(value){
+ const data=String(value||"");
+ if(!data||data.length>2048)throw new Error("QR payload must contain 1–2048 characters.");
+ const code=qrcode(0,"M");
+ code.addData(data,"Byte");
+ code.make();
+ return code.createSvgTag({cellSize:5,margin:20,alt:"Scan to open this offer",title:"Marathi Design Studio offer QR"});
+}
 export function posterSvg(row,origin){
  const lines=String(row.description||"").split("\n").slice(0,4).map((v,i)=>'<text x="540" y="'+(570+i*54)+'" text-anchor="middle" font-size="34" fill="#302747" font-family="sans-serif">'+escapeHtml(v)+'</text>').join("");
  return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080"><defs><linearGradient id="g"><stop stop-color="#2b1e6b"/><stop offset="1" stop-color="#8a3d82"/></linearGradient></defs><rect width="1080" height="1080" rx="64" fill="url(#g)"/><rect x="65" y="65" width="950" height="950" rx="44" fill="#fffdf8"/><text x="540" y="185" text-anchor="middle" font-size="52" fill="#2b1e6b" font-family="sans-serif">'+escapeHtml(row.business_name)+'</text><text x="540" y="410" text-anchor="middle" font-size="76" font-weight="700" fill="#8b2448" font-family="sans-serif">'+escapeHtml(row.headline)+'</text>'+lines+'<text x="540" y="850" text-anchor="middle" font-size="68" fill="#b7791f" font-family="sans-serif">'+escapeHtml(row.price_text||row.discount_text||"")+'</text><text x="540" y="940" text-anchor="middle" font-size="25" fill="#55486d" font-family="sans-serif">'+escapeHtml(origin+"/o/"+row.slug)+'</text></svg>';
 }
 function offerHtml(row,url){
- const origin=url.origin,poster=origin+"/o/"+row.slug+"/poster.svg",whatsapp=wa(row,origin),expiry=escapeHtml(new Date(Number(row.expires_at)).toLocaleDateString("mr-IN",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}));
+ const origin=url.origin,poster=origin+"/o/"+row.slug+"/poster.svg",qr=origin+"/o/"+row.slug+"/qr.svg",whatsapp=wa(row,origin),expiry=escapeHtml(new Date(Number(row.expires_at)).toLocaleDateString("mr-IN",{day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}));
  const business=escapeHtml(row.business_name),headline=escapeHtml(row.headline),description=escapeHtml(row.description),address=escapeHtml(row.address),hours=escapeHtml(row.operating_hours),price=escapeHtml(row.price_text),discount=escapeHtml(row.discount_text),safeUrl=escapeHtml(url.href),safePoster=escapeHtml(poster);
- return '<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+headline+' | '+business+'</title><meta name="description" content="'+description.slice(0,240)+'"><meta property="og:type" content="website"><meta property="og:title" content="'+headline+'"><meta property="og:description" content="'+description.slice(0,240)+'"><meta property="og:url" content="'+safeUrl+'"><meta property="og:image" content="'+safePoster+'"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+headline+'"><meta name="twitter:image" content="'+safePoster+'"><style>body{margin:0;background:#f8f3e8;color:#211c35;font:16px system-ui,sans-serif}.wrap{max-width:720px;margin:auto;padding:20px}.card{background:white;border-radius:22px;overflow:hidden;box-shadow:0 10px 34px #2b1e6b18}.poster{width:100%;display:block}.body{padding:22px}.muted{color:#665d78;line-height:1.65}.price{font-size:24px;color:#8b2448;font-weight:800}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}.actions a,.actions button{border:0;border-radius:12px;padding:14px;text-align:center;text-decoration:none;font-weight:700;background:#2b1e6b;color:white;font-size:15px}.actions .wa{background:#16834a}.actions .light{background:#f0ebfa;color:#2b1e6b}.foot{text-align:center;color:#756d85;font-size:13px;padding:22px}</style></head><body><main class="wrap"><article class="card"><img class="poster" src="'+safePoster+'" alt="'+headline+'"><div class="body"><h1>'+business+'</h1><h2>'+headline+'</h2>'+(description?'<p class="muted">'+description.replace(/\n/g,"<br>")+'</p>':"")+(discount||price?'<p class="price">'+[discount,price].filter(Boolean).join(" · ")+'</p>':"")+'<p class="muted">वैधता: '+expiry+'</p>'+(address?'<p class="muted">पत्ता: '+address+'</p>':"")+(hours?'<p class="muted">वेळ: '+hours+'</p>':"")+'<div class="actions">'+(whatsapp?'<a class="wa" data-event="whatsapp_click" href="'+escapeHtml(whatsapp)+'" rel="noopener">WhatsApp चौकशी</a>':"")+'<button class="light" data-copy type="button">लिंक कॉपी</button><button class="light" data-share type="button">शेअर</button><a class="light" href="'+safePoster+'" download="marathi-offer-'+row.slug+'.svg">पोस्टर डाउनलोड</a></div></div></article><p class="foot">तुमच्या व्यवसायासाठी असे मराठी पोस्टर तयार करा · <a href="/">Marathi Design Studio</a></p></main><script type="module" src="/js/offer-page.mjs"></script></body></html>';
+ return '<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+headline+' | '+business+'</title><meta name="description" content="'+description.slice(0,240)+'"><meta property="og:type" content="website"><meta property="og:title" content="'+headline+'"><meta property="og:description" content="'+description.slice(0,240)+'"><meta property="og:url" content="'+safeUrl+'"><meta property="og:image" content="'+safePoster+'"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+headline+'"><meta name="twitter:image" content="'+safePoster+'"><style>body{margin:0;background:#f8f3e8;color:#211c35;font:16px system-ui,sans-serif}.wrap{max-width:720px;margin:auto;padding:20px}.card{background:white;border-radius:22px;overflow:hidden;box-shadow:0 10px 34px #2b1e6b18}.poster{width:100%;display:block}.body{padding:22px}.muted{color:#665d78;line-height:1.65}.price{font-size:24px;color:#8b2448;font-weight:800}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}.qr-panel{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;margin-top:18px;border-radius:14px;background:#f8f3e8}.qr-panel img{width:164px;height:164px;max-width:45%;background:#fff;border:8px solid #fff;border-radius:10px}.qr-panel strong{display:block;margin-bottom:6px}.qr-panel a{display:inline-block;margin-top:8px;padding:10px 14px;border-radius:10px;background:#2b1e6b;color:#fff;text-decoration:none;font-weight:700}.actions a,.actions button{border:0;border-radius:12px;padding:14px;text-align:center;text-decoration:none;font-weight:700;background:#2b1e6b;color:white;font-size:15px}.actions .wa{background:#16834a}.actions .light{background:#f0ebfa;color:#2b1e6b}.foot{text-align:center;color:#756d85;font-size:13px;padding:22px}</style></head><body><main class="wrap"><article class="card"><img class="poster" src="'+safePoster+'" alt="'+headline+'"><div class="body"><h1>'+business+'</h1><h2>'+headline+'</h2>'+(description?'<p class="muted">'+description.replace(/\n/g,"<br>")+'</p>':"")+(discount||price?'<p class="price">'+[discount,price].filter(Boolean).join(" · ")+'</p>':"")+'<p class="muted">वैधता: '+expiry+'</p>'+(address?'<p class="muted">पत्ता: '+address+'</p>':"")+(hours?'<p class="muted">वेळ: '+hours+'</p>':"")+'<div class="qr-panel"><img src="'+safeQr+'" alt="ऑफर उघडण्यासाठी QR कोड"><div><strong>QR स्कॅन करून ऑफर उघडा</strong><p class="muted">मोबाईल कॅमेऱ्याने स्कॅन करा किंवा QR डाउनलोड करा.</p><a href="'+safeQr+'" download="marathi-offer-'+row.slug+'-qr.svg">QR डाउनलोड</a></div></div><div class="actions">'+(whatsapp?'<a class="wa" data-event="whatsapp_click" href="'+escapeHtml(whatsapp)+'" rel="noopener">WhatsApp चौकशी</a>':"")+'<button class="light" data-copy type="button">लिंक कॉपी</button><button class="light" data-share type="button">शेअर</button><a class="light" href="'+safePoster+'" download="marathi-offer-'+row.slug+'.svg">पोस्टर डाउनलोड</a></div></div></article><p class="foot">तुमच्या व्यवसायासाठी असे मराठी पोस्टर तयार करा · <a href="/">Marathi Design Studio</a></p></main><script type="module" src="/js/offer-page.mjs"></script></body></html>';
 }
 async function createOffer(req,env,url){
  await limit(req,env,"offer-create",8,3600000);
@@ -183,6 +192,14 @@ async function serveStaticAsset(req,env){
  if(!headers.has("referrer-policy"))headers.set("referrer-policy","strict-origin-when-cross-origin");
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
+async function paymentQr(env,ref){
+ const order=await env.DB.prepare("SELECT payment_ref,amount_paise,description,status FROM payment_orders WHERE payment_ref=?").bind(ref).first();
+ if(!order)return fail("Payment reference not found.",404);
+ if(order.status!=="pending")return fail("Payment QR is available only while the order is pending.",410);
+ if(!env.PAYMENT_UPI_VPA)return fail("Direct UPI receiving VPA is not configured.",503);
+ const uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,Number(order.amount_paise),order.payment_ref,order.description);
+ return page(createOfferQrSvg(uri),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="upi-payment-qr.svg"'});
+}
 async function routeApi(req,env,url){
  const p=url.pathname;
  if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
@@ -199,6 +216,7 @@ async function routeApi(req,env,url){
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})$/);if(m&&req.method==="PUT")return updateOffer(req,env,m[1]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/(disable|delete)$/);if(m&&req.method==="POST")return ownerAction(req,env,m[1],m[2]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/payments$/);if(m&&req.method==="POST")return createPayment(req,env,m[1]);
+ m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})\/qr\.svg$/);if(m&&req.method==="GET")return paymentQr(env,m[1]);
  m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})\/utr$/);if(m&&req.method==="POST")return submitUtr(req,env,m[1]);
  m=p.match(/^\/api\/admin\/payments\/(MDS-[A-F0-9]{24})\/(verify|reject|reverse)$/);if(m&&req.method==="POST")return adminPayment(req,env,m[1],m[2]);
  return fail("API route not found.",404);
@@ -208,11 +226,12 @@ export default{
   const url=new URL(req.url);
   try{
    if(url.pathname.startsWith("/api/")){if(req.method!=="GET")sameOrigin(req,url);return await routeApi(req,env,url);}
-   const m=url.pathname.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg))?$/);
+   const m=url.pathname.match(/^\/o\/([a-f0-9]{32})(?:\/(poster\.svg|qr\.svg))?$/);
    if(m&&req.method==="GET"){
     const row=await getOffer(env,m[1]);
     if(!(await isActive(env,row)))return page('<!doctype html><html lang="mr"><meta charset="utf-8"><title>ऑफर उपलब्ध नाही</title><h1>ही ऑफर सध्या उपलब्ध नाही.</h1><p><a href="/">मराठी पोस्टर तयार करा</a></p></html>',"text/html; charset=utf-8",{"cache-control":"no-store"});
-    if(m[2])return page(posterSvg(row,url.origin),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer.svg"'});
+    if(m[2]==="poster.svg")return page(posterSvg(row,url.origin),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer.svg"'});
+    if(m[2]==="qr.svg")return page(createOfferQrSvg(url.origin+"/o/"+row.slug+"?src=qr"),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="offer-qr.svg"'});
     return page(offerHtml(row,url),"text/html; charset=utf-8",{"cache-control":"no-store","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'","x-frame-options":"DENY"});
    }
    if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/o/"))return fail("Method not allowed.",405);
