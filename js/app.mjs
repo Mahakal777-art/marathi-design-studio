@@ -568,7 +568,43 @@ function bindStudioForms() {
     toast("बायोडाटा माहिती रिकामी केली.");
   });
   $$(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
-  $$('[data-goto]').forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
+  $('[data-goto]').forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
+}
+function bindStudioDiscovery() {
+  const search = $("#studioSearch");
+  const filterRoot = $("#studioFilters");
+  const emptyState = $("#studioSearchEmpty");
+  const cards = $(".studio-discovery-card");
+  if (!search || !filterRoot || !emptyState || !cards.length) return;
+
+  let activeFilter = "all";
+  const normalize = (value) => String(value || "").toLocaleLowerCase("mr").normalize("NFC").trim();
+  const applyFilters = () => {
+    const query = normalize(search.value);
+    let visibleCount = 0;
+    for (const card of cards) {
+      const matchesFilter = activeFilter === "all" || card.dataset.kind === activeFilter;
+      const searchableText = normalize([card.dataset.search, card.textContent].join(" "));
+      const matchesSearch = !query || searchableText.includes(query);
+      const visible = matchesFilter && matchesSearch;
+      card.hidden = !visible;
+      if (visible) visibleCount += 1;
+    }
+    emptyState.hidden = visibleCount > 0;
+  };
+
+  search.addEventListener("input", applyFilters);
+  filterRoot.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-studio-filter]");
+    if (!button || !filterRoot.contains(button)) return;
+    activeFilter = button.dataset.studioFilter || "all";
+    for (const item of filterRoot.querySelectorAll("[data-studio-filter]")) {
+      const selected = item === button;
+      item.classList.toggle("active", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    }
+    applyFilters();
+  });
 }
 function bindSharedDesignControls() {
   $("#themes").addEventListener("click", (event) => { const button = event.target.closest("[data-t]"); if (button) selectTheme(button.dataset.t); });
@@ -792,7 +828,7 @@ async function boot() {
   const lastId = await storage.getMeta("last-active-project");
   const initial = projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
   await setActiveProject(initial);
-  bindStudioForms(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindOfferControls(); bindKeyboard();
+  bindStudioForms(); bindStudioDiscovery(); bindSharedDesignControls(); bindEditorControls(); bindActions(); bindOfferControls(); bindKeyboard();
   renderProjectSelect();
   if (storage.warning) toast("ब्राउझर IndexedDB बंद आहे; सेव्ह केलेले बदल कायम राहणार नाहीत.", 5000);
   if (activeProject.content?.template !== "starter") await saveActiveProject();
