@@ -302,7 +302,7 @@ function ownerConsolePage(){
 }
 async function routeApi(req,env,url){
  const p=url.pathname;
- if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",assets:!!env.ASSETS,db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
+ if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
  if(p==="/api/templates"&&req.method==="GET")return json({version:1,packs:[
  {id:"coaching-new-batch",category:"coaching",label:"नवीन बॅच",headline:"नवीन बॅच सुरू होत आहे",description:"प्रवेश सुरू आहेत. वेळ आणि अभ्यासक्रमासाठी संपर्क करा.",badge:"प्रवेश सुरू"},
