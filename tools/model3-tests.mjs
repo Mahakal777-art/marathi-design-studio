@@ -463,8 +463,8 @@ test("disabled offer route and poster/QR assets never expose disabled merchant c
 });
 
 test("API method inventory is declared once in Worker source",()=>{
- assert.match(workerSource,/const API_ROUTE_METHODS=Object\\.freeze\\(\\[/);
- assert.equal((workerSource.match(/\\["\\/api\\//g)||[]).length,12);
+ assert.ok(workerSource.includes("const API_ROUTE_METHODS=Object.freeze(["));
+ assert.equal(workerSource.split("\n").filter(line=>line.trim().startsWith('["/api/')).length,12);
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
