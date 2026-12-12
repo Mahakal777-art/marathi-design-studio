@@ -337,3 +337,29 @@ test("UPI order creation and UTR submission never activate an entitlement",async
  assert.equal(duplicate.status,409);assert.ok(!batchSql.some(sql=>sql.includes("payment_entitlements")));
  assert.ok(batchSql.some(sql=>sql.includes("utr_submitted")));
 });
+
+
+test("manual owner verification activates entitlement only after pending UTR and reversal revokes it",async()=>{
+ const token="f".repeat(64),sqlBatches=[];
+ const order={id:"33333333333333333333333333333333",payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",utr:null,amount_paise:9900,validity_days:30};
+ const env={ADMIN_VERIFICATION_TOKEN:token,DB:{
+  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>order,run:async()=>({meta:{changes:1}})};}};},
+  batch:async statements=>{sqlBatches.push(statements.map(x=>x.sql));return statements.map(()=>({meta:{changes:1}}));}
+ }};
+ const request=(action,auth,body)=>new Request("https://studio.test/api/admin/payments/"+order.payment_ref+"/"+action,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(body||{})});
+ const denied=await worker.fetch(request("verify","",{}),env);assert.equal(denied.status,403);assert.equal(sqlBatches.length,0);
+ const missingUtr=await worker.fetch(request("verify",token,{}),env);assert.equal(missingUtr.status,409);assert.equal(sqlBatches.length,0);
+ order.utr="SYNTHETICUTR123456";
+ const verified=await worker.fetch(request("verify",token,{note:"Synthetic unit-test bank-credit attestation"}),env);
+ assert.equal(verified.status,200);assert.equal((await verified.json()).status,"verified");
+ assert.ok(sqlBatches[0][1].includes("INSERT OR IGNORE INTO payment_entitlements"));
+ assert.ok(sqlBatches[0][1].includes("status='verified' AND verified_at=?"));
+ assert.ok(sqlBatches[0][2].includes("payment_events"));
+ assert.ok(sqlBatches[0][3].includes("audit_events"));
+ order.status="verified";
+ const reversed=await worker.fetch(request("reverse",token,{note:"Synthetic unit-test reversal reference QA-1"}),env);
+ assert.equal(reversed.status,200);assert.equal((await reversed.json()).status,"reversed");
+ assert.ok(sqlBatches[1][1].includes("UPDATE payment_entitlements SET status='revoked'"));
+ assert.ok(sqlBatches[1][2].includes("payment_events"));
+ assert.ok(sqlBatches[1][3].includes("payment.reversed"));
+});
