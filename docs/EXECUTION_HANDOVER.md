@@ -1009,12 +1009,3 @@ No lifecycle step below was run in a separate Cloudflare E2E environment:
 - Live owner-session login/expiry/logout remains a manual owner-only verification; do not share the real owner token.
 
 **Release boundary:** GATE-5 preview Worker remains version 33 at 100% traffic. No new Worker deployment, production resource, Pages change, tag, main-branch change or paid Cloudflare resource was created for this work.
-
-
-## Acceptance reassessment checkpoint — block A026–A050 — 2026-12-13 Asia/Kolkata
-
-- Committed fresh acceptance block: `docs/acceptance-reassessment/A026-A050.md` (25 requirements; 16 PASS, 9 NOT TESTED, 0 FAIL, 0 BLOCKED).
-- Requirements were copied verbatim from `docs/A001-A127-TRACEABILITY.md`; no wording or source register entries were changed.
-- The new report uses current executable test identities and records partial coverage as NOT TESTED; no previous 79-PASS total was reused.
-- Open evidence gaps in this block: PDF workflow, invitation image positioning, business image positioning, five theme golden-reference comparisons and a distinct Mumbai visual-renderer check.
-- Next exact action: reassess A051–A075 using the current test source and successful relevant CI steps; classify each assertion gap as NOT TESTED rather than inferring PASS from unit-only coverage.
