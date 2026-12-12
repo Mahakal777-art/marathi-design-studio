@@ -436,8 +436,8 @@ test("service worker bootstrap runs independently of app module initialization",
   const bootstrap = await readFile(join(root, "js/register-sw.js"), "utf8");
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
-  assert.ok(html.includes('<script src="/js/register-sw.js?v=19" defer></script>'));
-  assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js")'));
+  assert.ok(html.includes('<script src="/js/register-sw.js?v=20" defer></script>'));
+  assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })'));
   assert.ok(bootstrap.includes('sw-bootstrap-loaded'));
   assert.ok(bootstrap.includes('sw-register-complete'));
   assert.ok(bootstrap.includes('controllerchange'));
@@ -463,4 +463,5 @@ test("mutable app modules and styles are revalidated instead of held stale for a
   assert.ok(headers.includes("/js/*\\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/css/*\\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/js/register-sw.js\\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/sw.js\\n  Cache-Control: no-cache, must-revalidate"));
 });

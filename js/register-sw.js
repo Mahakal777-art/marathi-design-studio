@@ -16,7 +16,7 @@ if ("serviceWorker" in navigator) {
     window.location.reload();
   }, { once: true });
 
-  navigator.serviceWorker.register("/sw.js")
+  navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
     .then(async (registration) => {
       bootStatus?.classList.add("sw-register-complete");
       const installing = registration.installing;
