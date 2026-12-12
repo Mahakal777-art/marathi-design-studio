@@ -109,17 +109,26 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker-url", required=True)
     parser.add_argument("--pages-url", required=True)
-    parser.add_argument("--expected-sha", required=True)
+    parser.add_argument("--expected-sha", required=True, help="expected deployed Worker SHA")
+    parser.add_argument("--source-sha", default=None, help="Git SHA of the route/asset source under audit")
     parser.add_argument("--output", default="artifacts/route-audit.json")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.expected_sha):
         raise SystemExit("expected-sha must be a 40-character lowercase Git SHA")
+    source_sha = args.source_sha or args.expected_sha
+    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+        raise SystemExit("source-sha must be a 40-character lowercase Git SHA")
     worker = run("worker", args.worker_url, args.expected_sha)
     pages = run("pages-preview", args.pages_url, args.expected_sha)
     failures = worker["failures"] + pages["failures"]
+    sha_match = bool(worker["health_sha"] and pages["health_sha"] and worker["health_sha"] == pages["health_sha"])
+    if worker["health_sha"] and pages["health_sha"] and not sha_match:
+        failures.append("Pages/Worker proxy SHA mismatch: Worker=%s, Pages=%s" % (worker["health_sha"], pages["health_sha"]))
     report = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_commit": args.expected_sha,
+        "source_commit": source_sha,
+        "expected_worker_sha": args.expected_sha,
+        "pages_worker_sha_matches_worker": sha_match,
         "source_method_route_count": len(METHOD_ROWS),
         "source_static_asset_count": len(static_assets()),
         "worker": worker, "pages_preview": pages,
@@ -130,7 +139,10 @@ def main():
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     markdown = [
         "# Worker and Pages Preview Route Audit", "",
-        "Source SHA: " + args.expected_sha, "",
+        "Route source SHA: " + source_sha, "",
+        "Expected deployed Worker SHA: " + args.expected_sha, "",
+        "Worker SHA: " + str(worker["health_sha"]), "",
+        "Pages-proxied Worker SHA: " + str(pages["health_sha"]), "",
         "| Environment | URL | Method | Expected | Actual | Content-Type | Cache-Control | Result | Root cause |",
         "|---|---|---|---:|---:|---|---|---|---|",
     ]
@@ -143,6 +155,7 @@ def main():
         "status": report["status"], "failure_count": len(failures),
         "worker_sha": worker["health_sha"], "pages_worker_sha": pages["health_sha"],
         "assets": report["source_static_asset_count"], "method_routes": len(METHOD_ROWS),
+        "worker_pages_sha_match": report["pages_worker_sha_matches_worker"],
         "failures": failures,
     }, ensure_ascii=False, indent=2))
     return 1 if failures else 0
