@@ -36,6 +36,8 @@ require(index_status == 200, f"/index.html returns HTTP 200 (got {index_status})
 root_status, root_headers, root_body = get("/")
 print("ROOT", root_status, root_headers.get("Content-Type"), root_body[:160].decode("utf-8", "replace"))
 require(root_status == 200, f"/ returns HTTP 200 (got {root_status}; body={root_body[:160]!r})")
+require("connect-src 'self' blob:" in root_headers.get("Content-Security-Policy", ""), "root CSP allows editor blob exports")
+require(root_headers.get("X-Frame-Options") == "DENY", "root response denies framing")
 
 for path, expected in [
     ("/", "text/html"),
