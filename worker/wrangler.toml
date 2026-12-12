@@ -35,3 +35,6 @@ head_sampling_rate = 1.0
 [observability.logs]
 enabled = true
 invocation_logs = true
+
+[vars]
+BUILD_SHA = "unversioned"
