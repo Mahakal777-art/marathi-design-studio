@@ -931,11 +931,16 @@ def main():
 
         def pwa_offline_shell():
             offline_context = browser.new_context(viewport={"width": 1280, "height": 900})
+            # The production bootstrap reloads once on controllerchange; isolate this
+            # offline test from that deliberate reload to avoid overlapping navigations.
+            offline_context.add_init_script("sessionStorage.setItem('mds-sw-reload-v22', '1')")
             offline_page = offline_context.new_page()
             try:
                 offline_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
                 offline_page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration('/'))?.active", timeout=15000)
+                offline_page.wait_for_function("!!navigator.serviceWorker.controller", timeout=15000)
+                offline_page.wait_for_load_state("load", timeout=15000)
                 registration = offline_page.evaluate("""async () => {
                   const reg = await navigator.serviceWorker.ready;
                   return { scope: reg.scope, script: reg.active && reg.active.scriptURL };
