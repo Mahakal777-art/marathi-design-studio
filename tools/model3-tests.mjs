@@ -377,3 +377,13 @@ test("an ASSETS object without fetch fails closed and is reported unhealthy",asy
  assert.equal(root.status,503);
  assert.match((await root.json()).error,/Static assets binding is unavailable/);
 });
+
+
+test("disabled offer renders a noindex unavailable page without publishing offer content",async()=>{
+ const slug="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+ const row={id:"44444444444444444444444444444444",business_id:"55555555555555555555555555555555",slug,state:"disabled",headline:"Secret disabled offer",expires_at:Date.now()+86400000,business_name:"QA Merchant"};
+ const DB={prepare(sql){return{bind(){return{first:async()=>row,run:async()=>({meta:{changes:1}})}}}}};
+ const response=await worker.fetch(new Request("https://studio.test/o/"+slug),{DB});
+ assert.equal(response.status,200);assert.equal(response.headers.get("x-robots-tag"),"noindex, nofollow");
+ const html=await response.text();assert.match(html,/ऑफर उपलब्ध नाही/);assert.ok(!html.includes("Secret disabled offer"));
+});
