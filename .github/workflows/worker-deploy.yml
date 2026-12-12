@@ -1,12 +1,13 @@
 name: Marathi Design Studio Worker Deploy
 
 on:
+  # Keep one unfiltered push event because GitHub forbids combining branches and tags.
+  # Branch path filters apply to branch pushes; tag pushes are gated by the job ref condition.
   push:
-    branches:
-      - feature/model-3-local-business-offers
     paths:
       - 'worker/**'
       - 'tools/model3-tests.mjs'
+      - 'tools/test-local-d1-migrations.py'
       - '.github/workflows/worker-deploy.yml'
   workflow_dispatch:
     inputs:
@@ -37,6 +38,7 @@ concurrency:
 
 jobs:
   worker:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/model-3-local-business-offers' || startsWith(github.ref, 'refs/tags/worker-preview-') }}
     name: Exact-SHA Worker build, tests and deployment gate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -67,6 +69,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+
+      - name: Replay all D1 migrations on a fresh local database
+        run: python tools/test-local-d1-migrations.py
 
       - name: Run application verifier and unit tests
         run: npm test
@@ -106,15 +111,19 @@ jobs:
           echo "Refusing live deployment: confirm_deploy must be YES."
           exit 1
 
+      - name: Pre-deployment read-only Worker smoke
+        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+        run: python tools/live-worker-smoke.py
+
       - name: Deploy exact SHA to the configured Worker
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
+        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
         working-directory: worker
         run: |
           npx --yes wrangler@4.135.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
             --message "Git SHA $BUILD_SHA"
 
       - name: Verify deployed SHA and live Worker smoke
-        if: ${{ !inputs.dry_run && inputs.confirm_deploy == 'YES' }}
+        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
         shell: bash
         run: |
           set -euo pipefail
