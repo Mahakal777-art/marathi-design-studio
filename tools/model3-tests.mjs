@@ -273,9 +273,9 @@ test("UTR submission remains pending and writes audit rows only for its winning 
 
 
 test("health endpoint reports the actual ASSETS, D1 and queue bindings",async()=>{
- const response=await worker.fetch(new Request("https://studio.test/api/health"),{ASSETS:{fetch:async()=>new Response("ok")},DB:{},ANALYTICS_QUEUE:{send:async()=>{}}});
+ const response=await worker.fetch(new Request("https://studio.test/api/health"),{BUILD_SHA:"b".repeat(40),ASSETS:{fetch:async()=>new Response("ok")},DB:{},ANALYTICS_QUEUE:{send:async()=>{}}});
  assert.equal(response.status,200);
- const health=await response.json();assert.equal(health.assets,true);assert.equal(health.db,true);assert.equal(health.analytics,true);
+ const health=await response.json();assert.equal(health.commit_sha,"b".repeat(40));assert.equal(health.assets,true);assert.equal(health.db,true);assert.equal(health.analytics,true);
 });
 
 
