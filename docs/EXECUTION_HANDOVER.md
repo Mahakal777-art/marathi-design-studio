@@ -167,3 +167,28 @@ Source inspection confirms:
 8. Update this handover again with evidence and a precise commit/deployment relationship.
 
 **Audit disposition:** Repository continuity and the new handover commit are verified. Run #120 is still in progress at inspection time. Production certification remains NO-GO. No production resources were changed by this audit.
+
+
+## Checkpoint — 2026-12-12 after CI #127; follow-up docs/security commit pending CI
+
+Verified HEAD before the current docs/security commit: `1a0943041d5db43ca7b6dfa98265dc7cbf99d9ff`.
+CI #127 / `48944090291`: SUCCESS. Model #3 tests 31/31, core tests 21/21, local browser suite 50/50, deployed Worker Playwright 50/50. One-time live CRUD/payment smoke was skipped (`LIVE_SKIP_PAYMENT=1`); this does not prove live payment or live concurrency.
+Previous run #122 / `48940877432` failed its live concurrent test against the old Worker: four concurrent retries returned three HTTP 201 and one HTTP 200 with multiple slugs. Two remaining synthetic QA offers/businesses were identified by exact name and phone, removed, and verified absent; two audit rows were preserved.
+Atomic D1 offer idempotency code is in `7f8b971d9402affd0a4c424690df1eb6a87cc5e4`; local concurrent test passes. It has not yet been deployed or verified against live D1.
+Owner sessions are implemented in `2ccb724c0d8550e8dd802ee059cf10425a35e291` and `1a0943041d5db43ca7b6dfa98265dc7cbf99d9ff`. Tests verify 15-minute expiry, tamper rejection, logout revocation and owner-route session validation. Migration `0003_admin_sessions.sql` is not yet applied; Worker source is not yet deployed. Follow-up source change clears the old raw admin token from tab storage on page load; a one-time re-login is required after deployment.
+Pages preview currently tracks exact feature HEAD `1a094304...`; alias https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev. Pages production remains `main`, canonical commit `2f9425db45fa136d07fd5a4a194dc5541e1f97f8`.
+Worker still serves dashboard-uploaded version 30 `87a4618e-34d2-423c-a661-fc751c54207b`, deployment `a10953f8-0e67-4c73-a377-39fb05abcb1f`, 100% traffic. Deployed module hash matched older source at `31e078ca...`, not the new idempotency/session changes.
+D1 migrations 1 and 2 are applied; migration 3 pending. Analytics and DLQ metrics both reported zero backlog.
+Acceptance matrix contains 127 unique rows: 79 PASS, 48 BLOCKED, 0 FAIL, 0 NOT RUN. CI #127's 50 local and 50 deployed Worker browser assertions passed; the 48 blocked criteria remain blocked; certification is not granted.
+The current follow-up commit corrects customer privacy/terms copy, removes the legacy raw owner token from sessionStorage, wires the feature branch into the security audit workflow and points its preview verifier at the feature Pages alias. Its CI and security audit results must be checked before deployment.
+`docs/POLICY_REVIEW.md` records verified data flows and draft privacy wording. No refund policy is approved; retention periods, legal contact, final pricing/tax treatment and support channel require owner decisions. Commercial launch remains NO-GO.
+### Immediate next actions
+1. Verify CI and the feature-branch security audit triggered by the follow-up commit.
+2. Apply additive D1 migration 0003 and verify table/index/migration record.
+3. Upload a Worker version with strict inherited bindings, explicit commit SHA annotation, and existing ASSETS, D1, queue and secret bindings preserved. Inspect version metadata before traffic change.
+4. Smoke the version preview; then deploy 100% traffic while retaining the prior version for rollback.
+5. Verify owner login/session/expiry/tamper/logout against deployed D1.
+6. Run live concurrent offer test against newly deployed Worker and verify exactly one offer; clean all synthetic records.
+7. Inspect every security scanner artifact and disposition findings.
+8. Continue evidence-backed closure of the 48 blocked acceptance requirements.
+9. Do not enable paid customer onboarding until refund, retention, legal contact and pricing decisions are approved.
