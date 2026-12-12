@@ -114,8 +114,12 @@ def main():
         def record_request_failure(request):
             failure = request.failure or ""
             path = request.url.split("?", 1)[0]
-            if path.endswith("/assets/icons/icon.svg") and "ERR_ABORTED" in failure:
-                return  # Browser may cancel the decorative favicon request during navigation.
+            if "ERR_ABORTED" in failure and (
+                path.endswith("/assets/icons/icon.svg")
+                or "fonts.googleapis.com/" in request.url
+                or "fonts.gstatic.com/" in request.url
+            ):
+                return  # Navigation may cancel decorative icons and web-font downloads.
             browser_errors.append(f"requestfailed: {request.url} — {failure}")
         page.on("requestfailed", record_request_failure)
         try:
