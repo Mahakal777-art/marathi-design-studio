@@ -95,7 +95,7 @@ test("Worker maps the canonical site root to the uploaded index asset through AS
 
 test("static asset dispatch maps root to index and assigns strict MIME types",async()=>{
  let requestedPath="";
- const env={ASSETS:{fetch:async request=>{requestedPath=new URL(request.url).pathname;return new Response(new Uint8Array([97,115,115,101,116]),{status:200});}}};
+ const env={ASSETS:{fetch:async request=>{requestedPath=new URL(request.url).pathname;return new Response(new Uint8Array([97,115,115,101,116,45,98,111,100,121]),{status:200});}}};
  const moduleResponse=await worker.fetch(new Request("https://studio.test/js/app.mjs"),env);
  assert.equal(requestedPath,"/js/app.mjs");
  assert.equal(moduleResponse.headers.get("content-type"),"text/javascript; charset=utf-8");
