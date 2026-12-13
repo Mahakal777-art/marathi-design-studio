@@ -7,10 +7,7 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: mds-preview-release-feature-model-3
-  cancel-in-progress: false
+  actions: read
 
 jobs:
   ci:
@@ -78,6 +75,57 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
           echo "Cloudflare credential presence verified."
+
+      - name: Queue this push behind every earlier feature-branch release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, time, urllib.request
+          repo = os.environ["GITHUB_REPOSITORY"]
+          current = int(os.environ["CURRENT_RUN_ID"])
+          token = os.environ["GH_TOKEN"]
+          endpoint = f"https://api.github.com/repos/{repo}/actions/workflows/worker-deploy.yml/runs"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "MDS-preview-release-queue",
+          }
+          while True:
+              runs = []
+              page = 1
+              found_current = False
+              while True:
+                  url = endpoint + f"?branch=feature-model-3-local-business-offers&event=push&per_page=100&page={page}"
+                  request = urllib.request.Request(url, headers=headers)
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      batch = json.loads(response.read()).get("workflow_runs", [])
+                  runs.extend(batch)
+                  if any(int(item["id"]) == current for item in batch):
+                      found_current = True
+                      break
+                  if len(batch) < 100:
+                      break
+                  page += 1
+              if not found_current:
+                  raise RuntimeError("Current preview release run is not visible in the GitHub Actions queue.")
+              blockers = [
+                  item for item in runs
+                  if int(item["id"]) < current
+                  and item.get("head_branch") == "feature/model-3-local-business-offers"
+                  and item.get("status") != "completed"
+              ]
+              if not blockers:
+                  print(f"PASS: run {current} owns the next preview deployment slot.")
+                  break
+              oldest = min(blockers, key=lambda item: int(item["id"]))
+              print(f"Waiting for earlier run {oldest['id']} ({oldest['status']}) before deploying run {current}.")
+              time.sleep(15)
+          PY
 
       - name: Capture the currently serving Worker version for rollback
         id: previous_worker
