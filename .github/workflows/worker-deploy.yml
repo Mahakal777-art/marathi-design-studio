@@ -7,7 +7,10 @@ on:
 
 permissions:
   contents: read
-  actions: read
+
+concurrency:
+  group: mds-preview-release-feature-model-3
+  cancel-in-progress: false
 
 jobs:
   ci:
@@ -22,7 +25,7 @@ jobs:
     name: Deploy matching Worker and Pages preview
     needs: [ci, security]
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 45
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -56,14 +59,14 @@ jobs:
         with:
           python-version: '3.12.8'
 
-      - name: Install locked dependencies
-        run: npm ci
-
       - name: Reject every non-additive or unknown D1 migration
         run: python tools/check-additive-migrations.py
 
       - name: Replay migrations against an isolated local D1
         run: python tools/test-local-d1-migrations.py
+
+      - name: Validate GATE-6 probe and cleanup script syntax
+        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py
 
       - name: Verify preview Worker configuration
         run: python tools/verify-worker-config.py
@@ -76,57 +79,46 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           echo "Cloudflare credential presence verified."
 
-      - name: Queue this push behind every earlier feature-branch release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
+      - name: Record preview D1 Time Travel bookmark before migration
+        id: d1_bookmark
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p artifacts
+          grep -F 'database_id = "ad838324-4b62-46b8-af81-d500471cd72a"' worker/wrangler.toml
+          curl --fail --silent --show-error --retry 2 --retry-all-errors \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/ad838324-4b62-46b8-af81-d500471cd72a/time_travel/bookmark" \
+            --output "$RUNNER_TEMP/d1-time-travel-bookmark-response.json"
           python - <<'PY'
-          import json, os, time, urllib.request
-          repo = os.environ["GITHUB_REPOSITORY"]
-          current = int(os.environ["CURRENT_RUN_ID"])
-          token = os.environ["GH_TOKEN"]
-          endpoint = f"https://api.github.com/repos/{repo}/actions/workflows/worker-deploy.yml/runs"
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {token}",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "User-Agent": "MDS-preview-release-queue",
+          import datetime
+          import json
+          import os
+          from pathlib import Path
+
+          response_path = Path(os.environ["RUNNER_TEMP"]) / "d1-time-travel-bookmark-response.json"
+          envelope = json.loads(response_path.read_text(encoding="utf-8"))
+          if envelope.get("success") is not True:
+              raise SystemExit("Cloudflare did not return a successful D1 Time Travel bookmark response.")
+          bookmark = (envelope.get("result") or {}).get("bookmark")
+          if not isinstance(bookmark, str) or not bookmark:
+              raise SystemExit("Cloudflare returned no current D1 Time Travel bookmark.")
+          record = {
+              "database_name": "mds-model3-preview",
+              "database_id": "ad838324-4b62-46b8-af81-d500471cd72a",
+              "bookmark": bookmark,
+              "captured_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "commit_sha": os.environ["BUILD_SHA"],
           }
-          while True:
-              runs = []
-              page = 1
-              found_current = False
-              while True:
-                  from urllib.parse import urlencode
-                  query = urlencode({"branch": "feature/model-3-local-business-offers", "event": "push", "per_page": 100, "page": page})
-                  url = endpoint + "?" + query
-                  request = urllib.request.Request(url, headers=headers)
-                  with urllib.request.urlopen(request, timeout=30) as response:
-                      batch = json.loads(response.read()).get("workflow_runs", [])
-                  runs.extend(batch)
-                  if any(int(item["id"]) == current for item in batch):
-                      found_current = True
-                      break
-                  if len(batch) < 100:
-                      break
-                  page += 1
-              if not found_current:
-                  raise RuntimeError("Current preview release run is not visible in the GitHub Actions queue.")
-              blockers = [
-                  item for item in runs
-                  if int(item["id"]) < current
-                  and item.get("head_branch") == "feature/model-3-local-business-offers"
-                  and item.get("status") != "completed"
-              ]
-              if not blockers:
-                  print(f"PASS: run {current} owns the next preview deployment slot.")
-                  break
-              oldest = min(blockers, key=lambda item: int(item["id"]))
-              print(f"Waiting for earlier run {oldest['id']} ({oldest['status']}) before deploying run {current}.")
-              time.sleep(15)
+          Path("artifacts/d1-time-travel-bookmark.json").write_text(
+              json.dumps(record, indent=2) + "\n", encoding="utf-8"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Preview D1 Time Travel bookmark\n")
+              summary.write(f"- Database: {record['database_name']}\n")
+              summary.write(f"- Commit: {record['commit_sha']}\n")
+              summary.write("- Bookmark recorded before migration.\n")
+          print("PASS: preview D1 Time Travel bookmark recorded before migration; value stored in workflow artifact.")
           PY
 
       - name: Capture the currently serving Worker version for rollback
@@ -148,6 +140,8 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler@4.135.0 d1 migrations apply mds-model3-preview --remote
+          mkdir -p ../artifacts
+          npx --yes wrangler@4.135.0 d1 migrations list mds-model3-preview --remote | tee ../artifacts/d1-migrations-after.txt
 
       - name: Deploy Worker from the tested SHA
         id: worker_deploy
@@ -231,7 +225,47 @@ jobs:
       - name: Verify Worker and Pages route matrix against exact SHA
         run: python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$BUILD_SHA" --source-sha "$BUILD_SHA" --output artifacts/route-audit.json
 
-      - name: Roll back Worker if deployment or smoke verification fails
+      - name: Verify live GATE-6 changed-payload rejection and failed-request retry
+        id: gate6_probe
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
+
+      - name: Remove only exact GATE-6 probe records and verify zero residuals
+        id: gate6_cleanup
+        if: always()
+        run: |
+          set -euo pipefail
+          python tools/cleanup-gate6-payload-probe.py \
+            --input artifacts/gate6-payload-probe.json \
+            --output artifacts/gate6-cleanup.json
+
+      - name: Require GATE-6 probe and exact-ID cleanup to pass
+        if: always()
+        env:
+          GATE6_PROBE_OUTCOME: ${{ steps.gate6_probe.outcome }}
+          GATE6_CLEANUP_OUTCOME: ${{ steps.gate6_cleanup.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GATE6_PROBE_OUTCOME" = "success"
+          test "$GATE6_CLEANUP_OUTCOME" = "success"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          probe = json.loads(Path("artifacts/gate6-payload-probe.json").read_text(encoding="utf-8"))
+          cleanup = json.loads(Path("artifacts/gate6-cleanup.json").read_text(encoding="utf-8"))
+          if probe.get("result") != "PASS":
+              raise SystemExit("GATE-6 live payload/retry probe did not pass.")
+          if cleanup.get("result") != "PASS":
+              raise SystemExit("GATE-6 exact-ID cleanup did not pass.")
+          if any(cleanup.get(key, -1) != 0 for key in ("residual_businesses", "residual_offers", "residual_idempotency_keys")):
+              raise SystemExit("GATE-6 cleanup reported residual test records.")
+          print("PASS: GATE-6 mismatch=409/422, retry=400->201, and exact-ID cleanup is verified.")
+          PY
+
+      - name: Roll back Worker after any post-deploy acceptance failure
         if: failure() && steps.worker_deploy.outcome == 'success'
         shell: bash
         env:
@@ -255,4 +289,4 @@ jobs:
           name: mds-preview-release-${{ github.sha }}
           path: artifacts/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 7

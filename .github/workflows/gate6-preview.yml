@@ -1,13 +1,7 @@
 name: GATE6 Preview Idempotency and Session Verification
 
 on:
-  push:
-    branches:
-      - feature/model-3-local-business-offers
-    paths:
-      - 'tools/gate6-preview.py'
-      - 'tools/gate6-local-sessions.py'
-      - '.github/workflows/gate6-preview.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
