@@ -966,6 +966,13 @@ def main():
             assert page.locator("#preview").evaluate("canvas => canvas.width") >= 1080
             page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
             page.wait_for_timeout(220)
+            layout = page.evaluate("""async (value) => {
+              const { layoutText } = await import('/js/core/text-layout.mjs');
+              await document.fonts.ready;
+              const ctx = document.createElement('canvas').getContext('2d');
+              return layoutText(ctx, { text: value, width: 795, height: 142, fontSize: 48, minFontSize: 18, fontFamily: '"Noto Sans Devanagari", sans-serif', fontWeight: 600, lineHeight: 1.3 });
+            }""", "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
+            assert not layout["overflow"], f"long Marathi name must auto-fit: {layout}"
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "long Marathi name must not create horizontal clipping"
             page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स")
             image = solid_png(80, 60)

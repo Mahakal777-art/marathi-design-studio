@@ -28,7 +28,7 @@ function t(id, name, text, x, y, width, height, opts = {}) {
     fill: opts.fill || "#2a2238", fontSize: opts.fontSize || 38, fontFamily: opts.fontFamily || '"Noto Sans Devanagari", sans-serif',
     fontWeight: opts.fontWeight || 600, align: opts.align || "left", lineHeight: opts.lineHeight || 1.35,
     visible: opts.visible !== false && String(text ?? "").length > 0, locked: !!opts.locked, contentKey: opts.contentKey || null,
-    autoHeight: true, shadow: !!opts.shadow });
+    autoHeight: true, minFontSize: opts.minFontSize || 12, shadow: !!opts.shadow });
 }
 function panel(id, name, x, y, width, height, fill, stroke, radius = 24, zIndex = 1) {
   return createRectLayer({ id, name, x, y, width, height, fill, stroke, strokeWidth: stroke ? 5 : 0, radius, zIndex, locked: false });
@@ -154,25 +154,25 @@ function makeBusiness(project) {
   const form = project.content.form, state = project.content.state, bizType = state.biz.type;
   const category = BIZ[bizType] || BIZ["खास ऑफर"];
   const headerY = story ? 110 : 52, nameY = story ? 145 : 76;
-  const nameHeight = story ? 150 : 142, photoY = story ? 320 : 235;
-  const photoHeight = story ? 430 : 330, logoSize = story ? 132 : 112;
-  const contentY = photoY + photoHeight + (story ? 24 : 20);
-  const footerTop = h - (story ? 245 : 210);
+  const nameHeight = story ? 150 : 142, photoY = story ? 320 : 225;
+  const photoHeight = story ? 430 : 290, logoSize = story ? 132 : 112;
+  const contentY = photoY + photoHeight + (story ? 24 : 18);
+  const footerTop = h - (story ? 245 : 190);
   const layers = [
     panel("business-header-panel", "व्यवसाय शीर्षक पट्टी", 42, headerY, w - 84, nameHeight + 18, "rgba(255,250,241,.94)", "rgba(185,77,53,.45)", 26, 2),
     photoLayer(project, "logo", { x: 76, y: nameY + 8, width: logoSize, height: logoSize }, { shape: "circle", zoomState: state.logo || {}, name: "व्यवसायाचा लोगो" }),
     t("business-name", "दुकान / व्यवसायाचे नाव", form.bizName || "तुमच्या दुकानाचे नाव", 205, nameY, w - 285, nameHeight,
       { contentKey: "form.bizName", fill: "#26372e", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 48, minFontSize: 18, align: "center", shadow: false, lineHeight: 1.3 }),
     photoLayer(project, "biz", { x: 120, y: photoY, width: w - 240, height: photoHeight }, { shape: "rect", zoomState: state.biz || {}, name: "उत्पादन / दुकान फोटो" }),
-    t("business-headline", "मुख्य हेडलाइन", form.bizHead || "खास ऑफर!", 80, contentY, w - 160, story ? 150 : 132,
+    t("business-headline", "मुख्य हेडलाइन", form.bizHead || "खास ऑफर!", 80, contentY, w - 160, story ? 150 : 112,
       { contentKey: "form.bizHead", fill: category.accent, fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 68, minFontSize: 22, align: "center", shadow: true, lineHeight: 1.3 }),
-    t("business-description", "वर्णन / वस्तूंची यादी", form.bizDesc || "", 100, contentY + (story ? 165 : 145), w - 200, story ? 235 : 175,
+    t("business-description", "वर्णन / वस्तूंची यादी", form.bizDesc || "", 100, contentY + (story ? 165 : 122), w - 200, story ? 235 : 105,
       { contentKey: "form.bizDesc", fill: "#26372e", fontSize: 29, minFontSize: 16, align: "center", shadow: false, lineHeight: 1.45 }),
     t("business-badge", "ऑफर बॅज", form.bizBadge || category.badge, w - 270, photoY + 20, 170, 126,
       { contentKey: "form.bizBadge", fill: "#fffaf1", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 34, minFontSize: 16, align: "center", shadow: true }),
-    t("business-price", "किंमत", form.bizPrice || "", 100, h - (story ? 475 : 375), w - 200, 66,
+    t("business-price", "किंमत", form.bizPrice || "", 100, h - (story ? 475 : 310), w - 200, 54,
       { contentKey: "form.bizPrice", fill: "#b94d35", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 44, minFontSize: 20, align: "center" }),
-    t("business-validity", "वैधता", form.bizValid ? `⏳ ${form.bizValid}` : "", 100, h - (story ? 405 : 310), w - 200, 54,
+    t("business-validity", "वैधता", form.bizValid ? `⏳ ${form.bizValid}` : "", 100, h - (story ? 405 : 254), w - 200, 44,
       { contentKey: "form.bizValid", fill: "#26372e", fontSize: 24, minFontSize: 16, align: "center" }),
     panel("business-contact-strip", "संपर्क पट्टी", 42, footerTop, w - 84, story ? 195 : 170, category.accent, null, 24, 20),
     t("business-phone", "फोन / WhatsApp", form.bizPhone ? `📞 ${form.bizPhone}` : "📞 तुमचा फोन नंबर", 72, footerTop + 22, w - 144, 62,

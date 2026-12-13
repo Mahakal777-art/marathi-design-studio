@@ -38,9 +38,9 @@ export function createTextLayer({
   id = createId("text"), name = "Text", text = "", x = 0, y = 0, width = 300, height = 80,
   zIndex = 1, fill = "#1f1720", fontSize = 48, fontFamily = "Noto Sans Devanagari, sans-serif",
   fontWeight = 700, align = "left", lineHeight = 1.2, visible = true, locked = false,
-  opacity = 1, contentKey = null, autoHeight = true, rotation = 0, shadow = false
+  opacity = 1, contentKey = null, autoHeight = true, rotation = 0, shadow = false, minFontSize = 12
 }) {
-  return { id, type: "text", name, text, x, y, width, height, zIndex, fill, fontSize, fontFamily, fontWeight, align, lineHeight, visible, locked, opacity, contentKey, autoHeight, rotation, shadow };
+  return { id, type: "text", name, text, x, y, width, height, zIndex, fill, fontSize, minFontSize, fontFamily, fontWeight, align, lineHeight, visible, locked, opacity, contentKey, autoHeight, rotation, shadow };
 }
 
 export function createRectLayer({

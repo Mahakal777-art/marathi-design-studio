@@ -1233,3 +1233,5 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - GATE-6 probe, exact-ID cleanup and required closure gate all passed. Worker rollback was skipped because post-deploy acceptance passed. Production and `main` were not deployed or modified.
 - Run evidence artifact: `mds-preview-release-a05c83cbce3877909335883636376207f3fc83c8` (ID `16683594207`); run: `49132475875`.
 - Documentation-only follow-up: `docs/BACKLOG.md` records the transient first-attempt request-abort noise. The deployed application remains the verified tested SHA above; subsequent documentation commits do not change the deployed build.
+
+- Follow-up layout hardening: exposed per-layer minimum font size to the canvas text layout engine and adjusted the square poster's photo, description, price, validity and footer regions to avoid overlap. The browser flow now directly asserts that a 3× long Marathi business name has no text-layout overflow.
