@@ -482,3 +482,17 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 @media(max-width:520px){.business-editor-view .panel-h{padding:14px}.business-editor-view .panel-b{padding:14px}.business-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-media-grid{grid-template-columns:1fr}.business-crop-tools{grid-template-columns:1fr 1fr}.business-crop-tools button{grid-column:1/-1;width:100%}.business-editor-view .row,.business-editor-view .row3{display:grid;grid-template-columns:1fr;gap:0}.business-editor-view input:not([type=range]):not([type=file]),.business-editor-view textarea{max-width:100%;min-width:0}.business-step-heading small{font-size:11px}}
 
 .business-crop-tools .business-zoom-control{min-width:0;display:grid;gap:6px}.business-zoom-control label{font-size:11px;font-weight:800;color:#526052}.business-zoom-control input{width:100%;min-width:0}
+
+/* Business editor finishing pass: compact palette choices and Devanagari safety. */
+.business-theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.business-theme-chip{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--ds-line);border-radius:12px;background:#fffaf1;color:var(--ds-ink);font:700 12px/1.35 'Noto Sans Devanagari',sans-serif;cursor:pointer}
+.business-theme-chip.active{border-color:var(--ds-accent);background:#f8e9df;color:#963e2e;box-shadow:inset 0 0 0 1px var(--ds-accent)}
+.business-theme-dots{display:flex;gap:2px;flex:0 0 auto}.business-theme-dots i{display:block;width:8px;height:18px;border-radius:4px;background:#287b57}
+.business-theme-chip[data-biz-theme="paithani"] i:nth-child(1){background:#176b50}.business-theme-chip[data-biz-theme="paithani"] i:nth-child(2){background:#c89a32}.business-theme-chip[data-biz-theme="paithani"] i:nth-child(3){background:#a93c54}
+.business-theme-chip[data-biz-theme="peshwai"] i:nth-child(1){background:#33205e}.business-theme-chip[data-biz-theme="peshwai"] i:nth-child(2){background:#d4a64a}.business-theme-chip[data-biz-theme="peshwai"] i:nth-child(3){background:#f4e7c9}
+.business-theme-chip[data-biz-theme="warli"] i:nth-child(1){background:#a84b31}.business-theme-chip[data-biz-theme="warli"] i:nth-child(2){background:#f1d8a9}.business-theme-chip[data-biz-theme="warli"] i:nth-child(3){background:#343a2c}
+.business-theme-chip[data-biz-theme="bhakti"] i:nth-child(1){background:#a63e22}.business-theme-chip[data-biz-theme="bhakti"] i:nth-child(2){background:#e7b85b}.business-theme-chip[data-biz-theme="bhakti"] i:nth-child(3){background:#fff1d4}
+.business-theme-chip[data-biz-theme="sahyadri"] i:nth-child(1){background:#314f3d}.business-theme-chip[data-biz-theme="sahyadri"] i:nth-child(2){background:#b8a16a}.business-theme-chip[data-biz-theme="sahyadri"] i:nth-child(3){background:#e9e0c8}
+.business-theme-chip[data-biz-theme="mumbai"] i:nth-child(1){background:#245c76}.business-theme-chip[data-biz-theme="mumbai"] i:nth-child(2){background:#d1b17c}.business-theme-chip[data-biz-theme="mumbai"] i:nth-child(3){background:#e9f0e8}
+.business-editor-view .business-type-grid .chip{overflow-wrap:anywhere}
+@media(max-width:380px){.business-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-theme-chip{min-height:40px;padding:7px 8px}.business-editor-view .panel-b{padding:12px}}
