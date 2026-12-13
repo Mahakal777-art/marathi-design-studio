@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 from browser_evidence import build_report, write_report
+from browser_request_monitor import is_navigation_abort
 from playwright.sync_api import sync_playwright, expect
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/")
@@ -124,24 +125,11 @@ def main():
         page.on("console", lambda message: browser_errors.append(f"console: {message.text}") if message.type == "error" else None)
 
         def record_request_failure(request):
-            failure = request.failure or ""
-            path = request.url.split("?", 1)[0]
             if request.is_navigation_request():
                 navigation_state["pending"] = False
-            if "ERR_ABORTED" in failure and (
-                path.endswith("/assets/icons/icon.svg")
-                or "fonts.googleapis.com/" in request.url
-                or "fonts.gstatic.com/" in request.url
-            ):
-                return  # Navigation may cancel decorative icons and web-font downloads.
-            if (
-                "ERR_ABORTED" in failure
-                and navigation_state["pending"]
-                and not request.is_navigation_request()
-                and path.startswith("/js/")
-                and path.endswith(".mjs")
-            ):
-                return  # Pending navigation cancelled this previous-document module request.
+            if is_navigation_abort(request, navigation_state["pending"]):
+                return  # Suppress only ERR_ABORTED requests cancelled by a pending main-frame navigation.
+            failure = request.failure or ""
             browser_errors.append(f"requestfailed: {request.url} — {failure}")
 
         page.on("requestfailed", record_request_failure)

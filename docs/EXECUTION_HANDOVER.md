@@ -1235,3 +1235,11 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Documentation-only follow-up: `docs/BACKLOG.md` records the transient first-attempt request-abort noise. The deployed application remains the verified tested SHA above; subsequent documentation commits do not change the deployed build.
 
 - Follow-up layout hardening: exposed per-layer minimum font size to the canvas text layout engine and adjusted the square poster's photo, description, price, validity and footer regions to avoid overlap. The browser flow now directly asserts that a 3× long Marathi business name has no text-layout overflow.
+
+
+## Navigation-only browser request suppression correction — 2026-12-13 Asia/Kolkata
+
+- Reviewed commit 57f2e362af9590f6c7b6db492987a4169621c48f: its collector ignored icon and font ERR_ABORTED requests unconditionally, which exceeded the intended navigation-only exception. The /js/*.mjs branch was navigation-scoped, but no negative test proved a missing module remained fatal.
+- Corrected the collector to suppress only non-navigation requests whose failure is ERR_ABORTED while a main-frame navigation is pending. This condition applies consistently to modules, icons, fonts, and other resources; 404, ERR_FAILED, aborted requests outside navigation, and navigation-request failures remain recorded as test failures.
+- Added tools/browser_request_monitor.py and six unit tests in tools/test_browser_request_monitor.py, including an explicit /js/missing-module.mjs 404 case and ERR_FAILED module case. CI's existing unittest discovery (tools/test_*.py) executes these tests; no browser scenarios are removed or skipped.
+- Previous preview deploy run 49133033754 passed CI/security, D1 bookmark/migrations, Worker+Pages matching-SHA smoke, GATE-6 changed-payload/retry and exact-ID zero-residual cleanup. This correction requires its own CI/security and preview deployment before calling the final deploy current.
