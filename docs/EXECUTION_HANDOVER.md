@@ -1168,3 +1168,14 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - `.github/workflows/gate6-preview.yml` no longer starts the already-completed 20-way concurrency rounds on source pushes. The release workflow runs only the remaining one-off changed-payload and failed-request-retry probes, followed by exact-marker cleanup and zero-residual checks; audit rows are preserved.
 - The Worker rollback step runs if any post-deploy verification, including GATE-6 or cleanup, fails. Production, `main`, and concurrency rounds are not part of this release path.
 - **Status at source checkpoint:** live migration/deployment/GATE-6 closure are pending the resulting Actions run. Do not mark GATE-6 closed until the live probe and exact-ID cleanup artifact both pass.
+
+
+## Design A UI acceptance checkpoint — 2026-12-13
+
+- Source SHA tested by GitHub Actions: `80eadf40fe8d72aa054cdb558aafd015721faadf`.
+- Design A is the root home screen. `docs/DESIGN_SYSTEM.md` defines colors, Devanagari type, spacing, buttons, forms and loading/empty/error states. `css/experience.css` applies the system; existing editor and business features are preserved.
+- Prototype documents `design/a/index.html`, `design/b/index.html`, and `design/c/index.html` are removed.
+- Added Playwright coverage for all four hero sample links, home search, category filters, discovery navigation, primary/secondary CTAs and share; existing studio/editor controls remain covered by the browser suite.
+- GitHub Actions run `49089378810`: CI PASS, Security Audit PASS. Browser smoke: **53 PASS, 0 FAIL, 0 BLOCKED**. Chromium, Node unit tests, Model 3 unit tests and source verification passed.
+- Captured exact viewport screenshots: `test-results/screenshots/design-a-home-mobile-360.png` (360×800) and `test-results/screenshots/design-a-home-desktop-1440.png` (1440×1100). CI artifact: `marathi-design-studio-ci-49089378810` (artifact ID `16665617803`).
+- Preview release run `49089378810` passed CI and Security but stopped at `Record preview D1 Time Travel bookmark before migration`. D1 migrations, Worker deploy and Pages deploy were skipped. No production changes or D1 mutations occurred. Preview deployment remains blocked by the bookmark step, not by the UI or Playwright tests.
