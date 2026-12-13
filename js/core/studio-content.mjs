@@ -214,8 +214,8 @@ function legacyBusinessDefaultGeometry(project) {
     "business-address": { x: 80, y: h - (story ? 85 : 65), width: w - 160, height: 42 }
   };
 }
-function matchesLegacyDefaultBox(layer, box) {
-  return !!box && ["x", "y", "width", "height"].every((key) => Math.abs(Number(layer?.[key]) - box[key]) < 0.01);
+function matchingLegacyDefaultBoxProperties(layer, box) {
+  return box ? ["x", "y", "width", "height"].filter((key) => Math.abs(Number(layer?.[key]) - box[key]) < 0.01) : [];
 }
 
 export function syncStudioLayers(project) {
@@ -230,9 +230,13 @@ export function syncStudioLayers(project) {
     if (!old) return { ...fresh, templateLayer: true };
     const merged = { ...fresh, ...old, id: fresh.id, type: fresh.type, name: old.name || fresh.name,
       contentKey: fresh.contentKey || old.contentKey, templateLayer: true };
-    if (migrateBusinessLayout && matchesLegacyDefaultBox(old, legacyBoxes?.[fresh.id])) {
-      for (const key of ["x", "y", "width", "height", "fill", "fontSize", "minFontSize", "fontFamily", "fontWeight", "lineHeight", "align", "shadow", "radius", "stroke", "strokeWidth"]) {
-        if (fresh[key] !== undefined) merged[key] = fresh[key];
+    if (migrateBusinessLayout) {
+      const defaultBoxProperties = matchingLegacyDefaultBoxProperties(old, legacyBoxes?.[fresh.id]);
+      for (const key of defaultBoxProperties) merged[key] = fresh[key];
+      if (defaultBoxProperties.length >= 3) {
+        for (const key of ["fill", "fontSize", "minFontSize", "fontFamily", "fontWeight", "lineHeight", "align", "shadow", "radius", "stroke", "strokeWidth"]) {
+          if (fresh[key] !== undefined) merged[key] = fresh[key];
+        }
       }
     }
     if (fresh.type === "text") merged.text = fresh.text;
