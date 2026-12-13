@@ -160,7 +160,7 @@ async function checkStudioDiscovery() {
     'data-goto="biodata"',
     'data-goto="invite"',
     'data-goto="business"',
-    'class="hero-sample-grid"'
+    'class="hero-sample-grid design-a-sample-grid"'
   ];
 
   if (!/href="\/css\/experience\.css(?:\?[^"]*)?"/.test(html)) {
