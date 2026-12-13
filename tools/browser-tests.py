@@ -1074,7 +1074,6 @@ def main():
             page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-media-mobile-360.png"), full_page=False)
             page.locator("#preview").scroll_into_view_if_needed()
             page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-preview-mobile-360.png"), full_page=False)
-            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-mobile-360.png"), full_page=True)
         check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
 
         def studio_specific_file_names():
