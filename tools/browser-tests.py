@@ -580,7 +580,7 @@ def main():
             page.locator('.tabs [data-tab="business"]').click()
             page.locator("#btnNewProject").click()
             page.wait_for_timeout(700)
-            page.locator("#bizTypes [data-biz-type]").filter(has_text="किराणा").click()
+            page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]').click()
             long_name = "श्री लक्ष्मी नारायण सुपरमार्केट आणि जनरल स्टोअर्स परिवार सेवा केंद्र महाराष्ट्र"
             page.locator("#bizName").fill(long_name)
             page.locator("#bizOwner").fill("संचालक · देशमुख परिवार")
