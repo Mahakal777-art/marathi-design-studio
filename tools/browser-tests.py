@@ -573,6 +573,55 @@ def main():
             expect(page.locator("#invPhotoLbl")).not_to_contain_text("सेव्ह")
         check("A033 invitation photo upload zoom and removal work", invitation_photo_upload_zoom_remove, page)
 
+
+        def business_mobile_full_flow():
+            page.set_viewport_size({"width": 360, "height": 800})
+            page.locator('.tabs [data-tab="business"]').click()
+            page.locator("#btnNewProject").click()
+            page.wait_for_timeout(700)
+            page.locator("#bizTypes [data-biz-type]").filter(has_text="किराणा").click()
+            long_name = "श्री लक्ष्मी नारायण सुपरमार्केट आणि जनरल स्टोअर्स परिवार सेवा केंद्र महाराष्ट्र"
+            page.locator("#bizName").fill(long_name)
+            page.locator("#bizOwner").fill("संचालक · देशमुख परिवार")
+            page.locator("#bizHead").fill("सणासुदीची खास ऑफर")
+            page.locator("#bizDesc").fill("दर्जेदार किराणा, ताजे धान्य आणि घरपोच सेवा")
+            page.locator("#bizBadge").fill("२५% सूट")
+            page.locator("#bizPrice").fill("फक्त ₹९९")
+            page.locator("#bizPhone").fill("9876543210")
+            page.locator("#bizAddress").fill("मुख्य बाजारपेठ, पुणे")
+            page.locator('#bizThemes [data-biz-theme="sahyadri"]').click()
+            expect(page.locator('#bizThemes [data-biz-theme="sahyadri"]')).to_have_attribute("aria-pressed", "true")
+            page.locator("#bizPhoto").set_input_files({"name":"business-product.png","mimeType":"image/png","buffer":solid_png(128,96,(30,130,90,255))})
+            expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#logoPhoto").set_input_files({"name":"business-logo.png","mimeType":"image/png","buffer":solid_png(96,96,(180,80,40,255))})
+            expect(page.locator("#logoPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#bizZoom").evaluate("(el) => { el.value='1.6'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            page.locator("#logoZoom").evaluate("(el) => { el.value='1.4'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
+            page.locator("#bizCropModeToggle").click()
+            expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "true")
+            page.locator("#bizCropModeToggle").click()
+            expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "false")
+            page.wait_for_timeout(650)
+            page.locator("#btnUndo").click()
+            page.locator("#btnRedo").click()
+            page.wait_for_timeout(900)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            expect(page.locator("#bizName")).to_have_value(long_name)
+            expect(page.locator("#bizHead")).to_have_value("सणासुदीची खास ऑफर")
+            expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह")
+            expect(page.locator("#logoPhotoLbl")).to_contain_text("सेव्ह")
+            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "business editor clips horizontally at 360px"
+            page.evaluate("() => document.fonts.ready")
+            page.wait_for_timeout(350)
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-mobile-360.png"), full_page=True)
+            with page.expect_download(timeout=15000) as download_info:
+                page.locator("#btnDownload").click()
+            assert download_info.value.suggested_filename.lower().endswith(".png"), "business poster download is not PNG"
+            print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-mobile-360.png'}")
+        check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
+
         def business_workflow():
             page.locator('.tabs [data-tab="business"]').click()
             assert page.locator("#bizTypes [data-biz-type]").count() == 8
