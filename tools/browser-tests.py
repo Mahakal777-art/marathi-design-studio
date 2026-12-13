@@ -168,9 +168,14 @@ def main():
             expect(page.locator(".hero-sample-biodata")).to_contain_text("विवाह परिचय")
             expect(page.locator(".hero-sample-invite")).to_contain_text("शुभविवाह")
             expect(page.locator(".hero-sample-business")).to_contain_text("२०% सूट")
-            page.locator(".hero-sample-biodata").click()
-            assert "active" in (page.locator('.tabs [data-tab="biodata"]').get_attribute("class") or "")
-            page.locator('.tabs [data-tab="quote"]').click()
+            for selector, studio in [
+                (".hero-sample-business", "business"),
+                (".hero-sample-quote", "quote"),
+                (".hero-sample-biodata", "biodata"),
+                (".hero-sample-invite", "invite"),
+            ]:
+                page.locator(selector).click()
+                expect(page.locator(f'.tabs [data-tab="{studio}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
         if BASE_URL.startswith(("http://127.0.0.1", "http://localhost")) or ".marathi-design-studio-preview.pages.dev" in BASE_URL:
             check("landing page previews and opens the selected design studio", landing_visual_samples, page)
         else:
