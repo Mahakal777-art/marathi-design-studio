@@ -18,7 +18,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const TAB_BY_STUDIO = { quote: "quote", biodata: "biodata", invitation: "invite", business: "business" };
 const STUDIO_BY_TAB = { quote: "quote", biodata: "biodata", invite: "invitation", business: "business" };
-const PHOTO_CONFIG = { p: { input: "pPhoto", label: "pPhotoLbl", remove: "pPhotoRemove", field: "zoomField", zoom: "pZoom", max: 900 }, bd: { input: "bdPhoto", label: "bdPhotoLbl", remove: "bdPhotoRemove", field: "bdZoomField", zoom: "bdZoom", max: 1000 }, inv: { input: "invPhoto", label: "invPhotoLbl", remove: "invPhotoRemove", field: "invZoomField", zoom: "invZoom", max: 1000 }, biz: { input: "bizPhoto", label: "bizPhotoLbl", remove: "bizPhotoRemove", field: "bizZoomField", zoom: "bizZoom", max: 1400 }, bg: { input: "bgPhoto", label: "bgPhotoLbl", max: 1920 } };
+const PHOTO_CONFIG = { p: { input: "pPhoto", label: "pPhotoLbl", remove: "pPhotoRemove", field: "zoomField", zoom: "pZoom", max: 900 }, bd: { input: "bdPhoto", label: "bdPhotoLbl", remove: "bdPhotoRemove", field: "bdZoomField", zoom: "bdZoom", max: 1000 }, inv: { input: "invPhoto", label: "invPhotoLbl", remove: "invPhotoRemove", field: "invZoomField", zoom: "invZoom", max: 1000 }, biz: { input: "bizPhoto", label: "bizPhotoLbl", remove: "bizPhotoRemove", field: "bizZoomField", zoom: "bizZoom", max: 1400 }, logo: { input: "logoPhoto", label: "logoPhotoLbl", remove: "logoPhotoRemove", field: null, zoom: "logoZoom", max: 700 }, bg: { input: "bgPhoto", label: "bgPhotoLbl", max: 1920 } };
 const FORM_IDS = [...BD_IDS, ...INV_IDS, ...BIZ_IDS];
 const SIZE_KEYS = Object.keys(CANVAS_PRESETS);
 
@@ -620,7 +620,9 @@ function bindSharedDesignControls() {
   $("#watermark").addEventListener("click", () => setSwitch("watermark", "watermark"));
   $("#sizeSeg").addEventListener("click", (event) => { const button = event.target.closest("[data-s]"); if (button) selectFormat(button.dataset.s); });
   $("#advancedSizeSelect").addEventListener("change", (event) => selectFormat(event.target.value));
-  $("#cropModeToggle").addEventListener("click", () => { const on = !renderer.cropMode; renderer.setCropMode(on); $("#cropModeToggle").setAttribute("aria-pressed", String(on)); $("#cropModeToggle").classList.toggle("active", on); toast(on ? "फोटोची जागा बदलण्यासाठी फोटो हलवा; आकार बदलण्यासाठी स्क्रोल करा." : "फोटोची जागा बदलणे बंद केले."); });
+  const toggleCropMode = () => { const on = !renderer.cropMode; renderer.setCropMode(on); for (const button of [$("#cropModeToggle"), $("#bizCropModeToggle")]) { button?.setAttribute("aria-pressed", String(on)); button?.classList.toggle("active", on); } toast(on ? "फोटोची जागा बदलण्यासाठी फोटो हलवा; आकार बदलण्यासाठी स्क्रोल करा." : "फोटोची जागा बदलणे बंद केले."); };
+  $("#cropModeToggle").addEventListener("click", toggleCropMode);
+  $("#bizCropModeToggle")?.addEventListener("click", toggleCropMode);
   for (const [slot, config] of Object.entries(PHOTO_CONFIG)) {
     if (config.input) $("#" + config.input).addEventListener("change", (event) => uploadImage(slot, event.target.files?.[0]));
     if (config.remove) $("#" + config.remove).addEventListener("click", () => removeImage(slot));

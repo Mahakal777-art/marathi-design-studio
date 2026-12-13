@@ -1211,3 +1211,12 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - The failing browser error collector recorded six /js/*.mjs requests cancelled with net::ERR_ABORTED during navigation/reload. Chromium did not classify these module requests as resource_type=script, so the previous broad script filter did not suppress them.
 - The corrected collector tracks main-frame navigation requests and clears the pending flag at DOMContentLoaded. It ignores only /js/*.mjs requests aborted during that pending navigation window; unrelated request failures, page errors and console errors remain fatal. No tests were removed or skipped.
 - Exact corrected commit: this checkpoint. Verify its CI/security and the complete preview release chain before GATE-6 closure. GATE-6 remains OPEN; production untouched.
+
+
+## Design A business editor rebuild — 2026-12-13
+
+- Implemented on `feature/model-3-local-business-offers` from inspected HEAD `57f2e362af9590f6c7b6db492987a4169621c48f`; no `main` or production changes requested or made.
+- Reworked the business editor into Design A sections for business/poster type, business details, product photo and business logo, crop mode and independent zoom, live preview, existing color themes, undo/redo and existing local auto-save.
+- Added a separate `logo` image asset slot while preserving the existing `biz` product-photo slot and all Worker/API contracts. Business poster rendering now includes a circular logo and auto-fitting Marathi business-name/headline boxes.
+- Added a 360px Playwright end-to-end scenario for type selection, live text, long Marathi names, photo/logo upload, crop/zoom, theme selection, undo, save status and PNG download. Existing scenarios remain intact.
+- Exact commit, CI, preview and screenshot evidence remain pending; do not report the preview live until release workflow and same-SHA smoke checks pass.

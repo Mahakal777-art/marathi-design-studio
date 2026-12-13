@@ -952,6 +952,46 @@ def main():
                 assert download.suggested_filename.endswith(".png")
         check("A088 and A089 square/story PNG files have valid bytes and exact dimensions", png_integrity, page)
 
+        def business_editor_full_flow():
+            page.set_viewport_size({"width": 360, "height": 800})
+            page.locator('.tabs [data-tab="business"]').click()
+            expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
+            page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]').click()
+            expect(page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+            page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी")
+            page.locator("#bizHead").fill("आजच खास सवलत")
+            page.locator("#bizDesc").fill("ताजा माल · घरपोच सेवा · उत्तम गुणवत्ता")
+            expect(page.locator("#preview")).to_be_visible()
+            page.wait_for_timeout(180)
+            assert page.locator("#preview").evaluate("canvas => canvas.width") >= 1080
+            page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
+            page.wait_for_timeout(220)
+            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "long Marathi name must not create horizontal clipping"
+            page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स")
+            image = solid_png(80, 60)
+            page.locator("#bizPhoto").set_input_files({"name": "shop.png", "mimeType": "image/png", "buffer": image})
+            expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            page.locator("#logoPhoto").set_input_files({"name": "logo.png", "mimeType": "image/png", "buffer": image})
+            expect(page.locator("#logoPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+            expect(page.locator("#logoPhotoRemove")).to_be_visible()
+            page.locator("#bizCropModeToggle").click()
+            expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "true")
+            page.locator("#bizZoom").fill("1.6")
+            page.locator("#logoZoom").fill("1.3")
+            page.locator("#themes [data-t='sahyadri']").click()
+            expect(page.locator("#themes [data-t='sahyadri']")).to_have_class(__import__("re").compile(r"\bactive\b"))
+            page.locator("#btnUndo").click()
+            page.wait_for_timeout(700)
+            expect(page.locator("#saveStatus")).to_contain_text("जतन")
+            page.locator("#bizCropModeToggle").click()
+            with page.expect_download(timeout=15000) as download_info:
+                page.locator("#btnDownload").click()
+            png_idat(Path(download_info.value.path()).read_bytes())
+            assert download_info.value.suggested_filename.startswith("business-poster-")
+            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
+            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-mobile-360.png"), full_page=True)
+        check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
+
         def studio_specific_file_names():
             expected = {
                 "quote": "suvichar-card",

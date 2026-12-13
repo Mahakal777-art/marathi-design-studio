@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Rozha+One&family=Yatra+One&family=Tiro+Devanagari+Marathi:ital@0;1&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/app.css?v=23">
-  <link rel="stylesheet" href="/css/experience.css?v=23">
+  <link rel="stylesheet" href="/css/app.css?v=24">
+  <link rel="stylesheet" href="/css/experience.css?v=24">
 </head>
 <body>
 
@@ -249,11 +249,12 @@
       </div>
 
       <!-- BUSINESS TAB -->
-      <div class="view" id="view-business">
+      <div class="view business-editor-view" id="view-business">
         <div class="panel">
           <div class="panel-h"><h2>१. दुकान / व्यवसायाची माहिती</h2></div>
           <div class="panel-b">
-            <div class="field"><label>पोस्टर प्रकार</label><div class="chips" id="bizTypes"></div></div>
+            <div class="business-step-heading"><span>१</span><div><strong>तुमचा व्यवसाय निवडा</strong><small>तुमच्या कामानुसार पोस्टरची सुरुवात करा</small></div></div>
+            <div class="field"><label>व्यवसाय / पोस्टर प्रकार</label><div class="chips business-type-grid" id="bizTypes"></div></div>
             <div class="row">
               <div class="field"><label>दुकान / व्यवसायाचे नाव *</label><input type="text" id="bizName" placeholder="श्री गणेश किराणा स्टोअर्स"></div>
               <div class="field"><label>मालकाचे नाव</label><input type="text" id="bizOwner" placeholder="प्रो. प्रा. सचिन मोरे"></div>
@@ -269,11 +270,17 @@
               <div class="field"><label>फोन / WhatsApp *</label><input type="tel" id="bizPhone" placeholder="98xxxxxx00"></div>
               <div class="field"><label>पत्ता</label><input type="text" id="bizAddress" placeholder="मेन रोड, बारामती"></div>
             </div>
-            <div class="field"><label>उत्पादन / दुकानाचा फोटो</label>
-              <div class="upload" id="bizPhotoBox"><input type="file" accept="image/*" id="bizPhoto"><span id="bizPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
-              <div class="up-actions"><button class="btn btn-outline btn-sm" id="bizPhotoRemove" style="display:none">फोटो काढा</button></div>
+            <div class="business-step-heading"><span>२</span><div><strong>तुमची माहिती भरा</strong><small>बदल करताच पोस्टरची झलक अपडेट होते</small></div></div>
+            <div class="business-media-grid">
+              <div class="field"><label>उत्पादन / दुकानाचा फोटो</label><div class="upload business-upload" id="bizPhotoBox"><input type="file" accept="image/*" id="bizPhoto"><span id="bizPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div><div class="up-actions"><button class="btn btn-outline btn-sm" id="bizPhotoRemove" style="display:none">फोटो काढा</button></div></div>
+              <div class="field"><label>व्यवसायाचा लोगो</label><div class="upload business-upload" id="logoPhotoBox"><input type="file" accept="image/*" id="logoPhoto"><span id="logoPhotoLbl">✦ लोगो निवडा (ऐच्छिक)</span></div><div class="up-actions"><button class="btn btn-outline btn-sm" id="logoPhotoRemove" style="display:none">लोगो काढा</button></div></div>
             </div>
-            <div class="field" id="bizZoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="bizZoom" min="1" max="3" step="0.05" value="1"></div>
+            <div class="business-crop-tools">
+              <button class="btn btn-outline btn-sm" id="bizCropModeToggle" type="button" aria-pressed="false">फोटो क्रॉप / जागा बदला</button>
+              <label for="bizZoom">फोटो झूम</label><input type="range" class="range" id="bizZoom" min="1" max="3" step="0.05" value="1">
+              <label for="logoZoom">लोगो झूम</label><input type="range" class="range" id="logoZoom" min="1" max="3" step="0.05" value="1">
+            </div>
+            <p class="business-live-hint" role="status">थेट झलक सुरू आहे · फोटो निवडा आणि क्रॉप मोडमध्ये हलवून मांडणी करा.</p>
           </div>
         </div>
             <div class="offer-publish" id="offerPublishPanel">
@@ -422,6 +429,6 @@
 
 
 <script src="/js/register-sw.js?v=22" defer></script>
-<script type="module" src="/js/app.mjs?v=22"></script>
+<script type="module" src="/js/app.mjs?v=24"></script>
 </body>
 </html>
