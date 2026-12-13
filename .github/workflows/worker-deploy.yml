@@ -27,9 +27,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      BUILD_SHA: \${{ github.sha }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BUILD_SHA: ${{ github.sha }}
       WORKER_NAME: marathi-design-studio-platform
       PAGES_PROJECT: marathi-design-studio-preview
       WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
@@ -38,7 +38,7 @@ jobs:
       - name: Checkout the exact tested commit
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Require the authorized feature branch and exact SHA
@@ -176,8 +176,6 @@ jobs:
         run: python tools/deployment-verification.py --base-url "$PAGES_BASE_URL" --commit "$BUILD_SHA" --output artifacts/pages-deployment-verification.json
 
       - name: Run live Worker API and asset smoke
-        env:
-          LIVE_BASE_URL: \${{ env.WORKER_BASE_URL }}
         run: python tools/live-worker-smoke.py
 
       - name: Verify Worker and Pages route matrix against exact SHA
@@ -187,7 +185,7 @@ jobs:
         if: failure() && steps.worker_deploy.outcome == 'success'
         shell: bash
         env:
-          PREVIOUS_VERSION_ID: \${{ steps.previous_worker.outputs.version_id }}
+          PREVIOUS_VERSION_ID: ${{ steps.previous_worker.outputs.version_id }}
         run: |
           set -euo pipefail
           test -n "$PREVIOUS_VERSION_ID"
@@ -204,7 +202,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mds-preview-release-\${{ github.sha }}
+          name: mds-preview-release-${{ github.sha }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 30

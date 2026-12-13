@@ -1,6 +1,7 @@
 name: Marathi Design Studio Security Audit
 
 on:
+  workflow_call:
   push:
     branches:
       - 'release/**'
