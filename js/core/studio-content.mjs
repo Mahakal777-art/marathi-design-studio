@@ -202,7 +202,7 @@ function legacyBusinessDefaultGeometry(project) {
   return {
     "business-header-panel": { x: 50, y: story ? 115 : 55, width: w - 100, height: 135 },
     "business-name": { x: 90, y: story ? 150 : 80, width: w - 180, height: 92 },
-    "biz": { x: 145, y, width: w - 290, height: story ? 440 : 340 },
+    "photo-biz": { x: 145, y, width: w - 290, height: story ? 440 : 340 },
     "business-headline": { x: 90, y: y + (story ? 460 : 365), width: w - 180, height: 140 },
     "business-description": { x: 105, y: y + (story ? 620 : 520), width: w - 210, height: story ? 230 : 180 },
     "business-badge": { x: w - 285, y: story ? 255 : 170, width: 190, height: 150 },
