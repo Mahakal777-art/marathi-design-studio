@@ -143,6 +143,23 @@ def main():
             expect(page.locator("#qCats [data-category]")).to_have_count(12, timeout=30000)
         check("application shell and four studios render", app_shell, page)
 
+        def capture_design_a_home_screenshots():
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            page.evaluate("() => window.scrollTo(0, 0)")
+            page.evaluate("() => Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))])")
+            desktop_path = OUTPUT_DIR / "screenshots" / "design-a-home-desktop-1440.png"
+            page.set_viewport_size({"width": 1440, "height": 1100})
+            page.screenshot(path=str(desktop_path), full_page=True)
+            page.set_viewport_size({"width": 360, "height": 800})
+            page.evaluate("() => window.scrollTo(0, 0)")
+            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "Design A home overflows at 360px"
+            mobile_path = OUTPUT_DIR / "screenshots" / "design-a-home-mobile-360.png"
+            page.screenshot(path=str(mobile_path), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 1100})
+            print(f"DESIGN A SCREENSHOT: {desktop_path}")
+            print(f"DESIGN A SCREENSHOT: {mobile_path}")
+        check("Design A home screenshots at 360px and desktop", capture_design_a_home_screenshots, page)
+
         def landing_visual_samples():
             expect(page.locator(".hero-sample")).to_have_count(4)
             for sample in page.locator(".hero-sample").all():
@@ -158,6 +175,42 @@ def main():
             check("landing page previews and opens the selected design studio", landing_visual_samples, page)
         else:
             print("SKIP  landing sample gallery check: deployed Worker remains unchanged until production deployment is authorized")
+
+        def landing_discovery_controls():
+            cards = page.locator("#studioCards .studio-discovery-card")
+            expect(cards).to_have_count(4)
+            filter_expectations = [("creative", 1), ("family", 2), ("business", 1), ("all", 4)]
+            for kind, count in filter_expectations:
+                button = page.locator(f'#studioFilters [data-studio-filter="{kind}"]')
+                button.click()
+                expect(button).to_have_attribute("aria-pressed", "true")
+                expect(page.locator("#studioCards .studio-discovery-card:visible")).to_have_count(count)
+            search = page.locator("#studioSearch")
+            search.fill("सलून")
+            expect(page.locator('#studioCards [data-kind="business"]')).to_be_visible()
+            expect(page.locator('#studioCards [data-kind="creative"]')).to_be_hidden()
+            search.fill("अशी कोणतीही सेवा नाही")
+            expect(page.locator("#studioSearchEmpty")).to_be_visible()
+            search.fill("")
+            expect(page.locator("#studioSearchEmpty")).to_be_hidden()
+            page.locator('#studioFilters [data-studio-filter="all"]').click()
+            page.locator(".design-a-secondary").click()
+            assert page.evaluate("location.hash") == "#studio-discovery"
+            page.locator(".design-a-primary").click()
+            expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            for studio in ["quote", "biodata", "invite", "business"]:
+                page.locator(f'#studioCards [data-goto="{studio}"]').click()
+                expect(page.locator(f'.tabs [data-tab="{studio}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            shared = page.evaluate("""() => {
+              window.__designAShared = null;
+              Object.defineProperty(navigator, "share", { configurable: true, value: async payload => { window.__designAShared = payload; } });
+              return true;
+            }""")
+            assert shared
+            page.locator("#btnShareSite").click()
+            page.wait_for_function("!!window.__designAShared?.url")
+            assert page.evaluate("window.__designAShared.url") == BASE_URL
+        check("Design A home search, filters, navigation and share controls", landing_discovery_controls, page)
 
         def quote_workflow():
             page.locator("#qText").fill("मराठी मजकूर चाचणी")
@@ -885,11 +938,11 @@ def main():
         check("A093 PNG filenames are specific to each of the four studios", studio_specific_file_names, page)
 
         def mobile_layout():
-            page.set_viewport_size({"width": 390, "height": 844})
+            page.set_viewport_size({"width": 360, "height": 800})
             expect(page.locator(".tabs")).to_be_visible()
             expect(page.locator("#preview")).to_be_visible()
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
-        check("mobile viewport layout remains within screen width", mobile_layout, page)
+        check("360px mobile viewport layout remains within screen width", mobile_layout, page)
 
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
