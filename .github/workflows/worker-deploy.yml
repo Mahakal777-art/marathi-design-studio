@@ -158,10 +158,11 @@ jobs:
           set -euo pipefail
           output="$RUNNER_TEMP/pages-output"
           mkdir -p "$output"
-          rsync -a --exclude='.git/' --exclude='.github/' --exclude='node_modules/' ./ "$output/"
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='node_modules/' --exclude='legacy/' ./ "$output/"
           printf '{"commit_sha":"%s"}\n' "$BUILD_SHA" > "$output/build-info.json"
           test -s "$output/index.html"
           test -d "$output/functions"
+          test ! -e "$output/legacy/index.legacy.html"
 
       - name: Deploy Pages preview from the same tested SHA
         id: pages_deploy
