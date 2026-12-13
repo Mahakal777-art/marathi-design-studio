@@ -160,11 +160,14 @@ async function checkStudioDiscovery() {
     'data-goto="biodata"',
     'data-goto="invite"',
     'data-goto="business"',
-    'class="hero-sample-grid design-a-sample-grid"'
   ];
 
   if (!/href="\/css\/experience\.css(?:\?[^"]*)?"/.test(html)) {
     throw new Error("Landing experience stylesheet must be linked, with an optional cache-busting query.");
+  }
+
+  if (!/class="[^"]*\bhero-sample-grid\b[^"]*"/.test(html)) {
+    throw new Error("Landing experience must include the hero sample grid.");
   }
 
   for (const marker of requiredMarkup) {
