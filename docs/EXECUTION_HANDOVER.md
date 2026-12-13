@@ -486,8 +486,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `js/app.mjs:690` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
 | `js/app.mjs:697` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
 | `js/app.mjs:703` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
-| `js/app.mjs:754` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
-| `js/app.mjs:787` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
+| `js/app.mjs:756` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
+| `js/app.mjs:789` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/offer-page.mjs:2` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against EVENTS. | Low |
 | `js/owner.mjs:8` | `fetch(` | SAFE | Request helper receives only fixed internal admin API paths from its two call sites; response values are rendered using textContent/DOM nodes. | Medium |
 | `js/owner.mjs:68` | `fetch(` | SAFE | Fixed same-origin admin-session endpoint; token format checked before sending; token is held in memory and session token in sessionStorage. | Medium |
@@ -1245,3 +1245,6 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Previous preview deploy run 49133033754 passed CI/security, D1 bookmark/migrations, Worker+Pages matching-SHA smoke, GATE-6 changed-payload/retry and exact-ID zero-residual cleanup. This correction requires its own CI/security and preview deployment before calling the final deploy current.
 
 - CI correction after first implementation run: retained the existing `bizZoomField` DOM contract used by legacy-ID compatibility tests and updated the unit-test expectation to the intentional app-module cache-buster v24. Existing service-worker bootstrap version remains unchanged.
+
+
+- Security-audit run 49134131980 on SHA a416c492d15bdd94cb2102cb4d590f038e8fd2cf found the two `js/app.mjs` `.innerHTML` dispositions had shifted by two source lines after the app changes. The current static-pattern report identifies them at lines 756 and 789; updated only those exact references, preserving their existing reviewed rationale. All other 62 dispositions matched the current report.
