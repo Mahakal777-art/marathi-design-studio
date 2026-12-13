@@ -115,11 +115,15 @@ def main():
             failure = request.failure or ""
             path = request.url.split("?", 1)[0]
             if "ERR_ABORTED" in failure and (
-                path.endswith("/assets/icons/icon.svg")
+                request.resource_type == "script"
+                or path.endswith("/assets/icons/icon.svg")
                 or "fonts.googleapis.com/" in request.url
                 or "fonts.gstatic.com/" in request.url
             ):
-                return  # Navigation may cancel decorative icons and web-font downloads.
+                # Chromium reports in-flight ES module fetches as ERR_ABORTED when
+                # a test deliberately reloads the page. Real script load failures
+                # (404, ERR_FAILED, etc.) remain fatal and are still recorded.
+                return
             browser_errors.append(f"requestfailed: {request.url} — {failure}")
         page.on("requestfailed", record_request_failure)
         try:
