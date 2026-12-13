@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: mds-preview-release-feature-model-3
-  cancel-in-progress: false
-
 jobs:
   ci:
     name: Required CI

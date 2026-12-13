@@ -1273,3 +1273,12 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Live preview: https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev
 - GATE-6 remains closed; no live GATE-6 acceptance probe or cleanup was run as part of this editor release. The release workflow no longer invokes those live steps.
 - 360px screenshot evidence is in CI artifact `marathi-design-studio-ci-49134734022` (artifact ID `16684902110`): `business-editor-mobile-360.png` and `design-a-home-mobile-360.png`.
+
+ 
+## Preview release queue correction — 2026-12-13 Asia/Kolkata
+
+- Removed the workflow-wide concurrency lock after repeated feature pushes were leaving the newest run pending behind obsolete CI/browser checks. Reusable CI and Security jobs already use branch-scoped `cancel-in-progress: true`, so newer pushes now supersede stale checks.
+- Kept `mds-preview-worker-pages` concurrency on the deploy job with `cancel-in-progress: false`; this protects any active Worker/Pages deployment and only serializes the deploy stage.
+- Cloudflare D1 migration 4 is already applied on `mds-model3-preview`. The D1 bookmark step succeeded in release run `49135993280`; Worker and Pages were both deployed and SHA-smoke-verified at `9af45fca95af3f75ad6f47c3a71128900f275fb6`.
+- GATE-6 was closed by run `49133033754`: changed-payload rejection 409/422, failed-request retry 400→201, exact-ID cleanup with zero residuals, audit history preserved. Editor releases must not rerun the already-closed probe or concurrency rounds.
+- The latest feature push receives one fresh CI/Security evaluation; deployment remains gated on both jobs and uses the tested commit SHA. Production and `main` remain out of scope.
