@@ -258,10 +258,10 @@ test("legacy default business poster geometry migrates to Design A without movin
   syncStudioLayers(project);
   const byId = new Map(project.document.layers.map((layer) => [layer.id, layer]));
   assert.equal(byId.get("business-name").x, 108, "user-moved layer position is preserved");
-  assert.equal(byId.get("business-name").height, 142, "unchanged default dimensions migrate while the customized x position remains");
-  assert.equal(byId.get("business-description").y, 655, "default description moves to the new layout");
-  assert.equal(byId.get("business-headline").y, 533, "default headline moves to the new layout");
-  assert.equal(byId.get("photo-biz").y, 225, "default product photo moves to the new layout");
+  assert.equal(byId.get("business-name").height, 172, "updated Design A name height migrates while the customized x position remains");
+  assert.equal(byId.get("business-description").y, 680, "default description moves to the new layout");
+  assert.equal(byId.get("business-headline").y, 558, "default headline moves to the new layout");
+  assert.equal(byId.get("photo-biz").y, 250, "default product photo moves to the new layout");
   assert.equal(project.content.state.biz.layoutVersion, 2);
   assert.ok(byId.has("photo-logo"), "new business logo layer is added during sync");
 });
