@@ -1248,3 +1248,11 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 
 
 - Security-audit run 49134131980 on SHA a416c492d15bdd94cb2102cb4d590f038e8fd2cf found the two `js/app.mjs` `.innerHTML` dispositions had shifted by two source lines after the app changes. The current static-pattern report identifies them at lines 756 and 789; updated only those exact references, preserving their existing reviewed rationale. All other 62 dispositions matched the current report.
+## Latest preview deployment verification — 2026-12-13 Asia/Kolkata
+
+- Latest completed release run `49134734022` passed CI, Security, additive-only migration validation, isolated D1 replay, Worker/Pages deployment, same-SHA health smoke, complete Pages runtime/security-header checks and Worker/Pages route matrix. Tested SHA and branch HEAD: `3dc2afb48e72526c19552f33a9ab456746ccdb78`.
+- Browser smoke: **54 PASS, 0 FAIL, 0 BLOCKED**. Design A desktop (1440×1100) and mobile (360×800) screenshots were generated and uploaded in the CI artifact.
+- Preview D1 bookmark was recorded before the migration check. Isolated replay verified migration versions 1–4, including `4:offer-create-request-fingerprint`; remote Wrangler reported `No migrations to apply` (no pending migration).
+- Worker health and Pages `/build-info.json` exposed the exact same SHA. Runtime and security verification checked 25 Pages paths. Exact Pages preview: `https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev`.
+- GATE-6 was already closed by run `49133033754`: changed-payload mismatch rejection and failed-request retry passed; exact-ID cleanup deleted only the test-owned records and verified residual businesses/offers/idempotency keys = 0. No Worker or migration files changed between that closure and SHA `3dc2afb48e72526c19552f33a9ab456746ccdb78`; the release workflow now correctly omits the already-closed live probe.
+- Production and `main` remain untouched. Worker rollback was skipped because all post-deploy acceptance checks passed.
