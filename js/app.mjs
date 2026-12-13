@@ -22,33 +22,36 @@ const PHOTO_CONFIG = { p: { input: "pPhoto", label: "pPhotoLbl", remove: "pPhoto
 const FORM_IDS = [...BD_IDS, ...INV_IDS, ...BIZ_IDS];
 const SIZE_KEYS = Object.keys(CANVAS_PRESETS);
 
-async function loadFontFamily(family, sampleText = "मराठी", weight = 700) {
+async function loadFontFamily(family, sampleText = "मराठी") {
   if (!document.fonts?.load) return false;
   await document.fonts.ready;
-  const faces = await document.fonts.load(`${weight} 24px "${family}"`, sampleText || "मराठी");
+  // Load the declared regular face; the canvas can synthesize bold weights where needed.
+  const faces = await document.fonts.load(`400 24px "${family}"`, sampleText || "मराठी");
   return faces.some((face) => face.status === "loaded");
 }
 async function loadProjectFonts(project) {
   const available = new Set(FONT_OPTIONS.map((font) => font.id));
   const required = new Map();
-  const addFontText = (family, weight, text) => {
+  const addFontText = (family, text) => {
     if (!family || !available.has(family)) return;
-    const key = `${family}|${weight}`;
-    if (!required.has(key)) required.set(key, { family, weight, texts: new Set(["मराठी"]) });
-    if (text) required.get(key).texts.add(String(text));
+    if (!required.has(family)) required.set(family, new Set(["मराठी"]));
+    if (text) for (const glyph of String(text)) required.get(family).add(glyph);
   };
-  addFontText(project.design?.font, 700, "मराठी");
+  addFontText(project.design?.font, "मराठी");
   for (const layer of project.document?.layers || []) {
     if (layer.type !== "text") continue;
     const family = [...available].find((candidate) => layer.fontFamily?.includes(candidate)) || project.design?.font;
-    addFontText(family, Number(layer.fontWeight) || 700, layer.text);
+    addFontText(family, layer.text);
   }
-  const failed = [];
-  for (const { family, weight, texts } of required.values()) {
-    try { if (!(await loadFontFamily(family, [...texts].join(" "), weight))) failed.push(family); }
-    catch (error) { failed.push(family); console.warn(`Font load failed: ${family}`, error); }
-  }
-  return failed;
+  const results = await Promise.all([...required.entries()].map(async ([family, glyphs]) => {
+    try {
+      return await loadFontFamily(family, [...glyphs].join("")) ? null : family;
+    } catch (error) {
+      console.warn(`Font load failed: ${family}`, error);
+      return family;
+    }
+  }));
+  return results.filter(Boolean);
 }
 
 let storage, assetCache, renderer, editor, history;
