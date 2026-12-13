@@ -1188,3 +1188,10 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - The same account/database bookmark endpoint succeeded through the connected Cloudflare account, confirming the database ID and endpoint: database `ad838324-4b62-46b8-af81-d500471cd72a`, current bookmark `00000059-00000000-00005140-4d9eaed875e812acd7702f8198bb9959`. No D1 writes occurred after this bookmark.
 - Required credential action: ensure GitHub Actions secret `CLOUDFLARE_API_TOKEN` is an active token scoped to the account containing this database and includes **Account > D1 > Edit (D1 Write)**. Cloudflare's bookmark endpoint accepts D1 Read or D1 Write; remote migrations require D1 Write. Preserve the existing Workers Scripts Edit and Cloudflare Pages Edit permissions needed by the later deployment steps.
 - Retry with a new feature-branch push after the secret is corrected. No production resources were touched.
+
+
+## Preview credential correction reported — 2026-12-13 Asia/Kolkata
+
+- User confirmed the GitHub Actions `CLOUDFLARE_API_TOKEN` secret was updated after the 401 bookmark failure on tested SHA `36c6a950b50b1e21ff217b77398f71c9bbd477bb`.
+- Secret contents were not accessed or logged. The next feature-branch push is the verification trigger; require CI and security gates, additive-only migration gate, D1 bookmark, Worker then Pages deployment, matching deployed SHA, smoke tests, and Worker rollback on post-deploy failure.
+- Previous run `49090268329` stopped before any remote migration or deployment. Retry must independently verify that the updated Actions credential now authorizes the bookmark request.
