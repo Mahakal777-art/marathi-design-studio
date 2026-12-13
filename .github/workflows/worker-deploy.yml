@@ -162,11 +162,31 @@ jobs:
           set -euo pipefail
           output="$RUNNER_TEMP/pages-output"
           mkdir -p "$output"
-          rsync -a --exclude='.git/' --exclude='.github/' --exclude='node_modules/' --exclude='legacy/' ./ "$output/"
+          rsync -a --prune-empty-dirs \
+            --include='/index.html' \
+            --include='/owner.html' \
+            --include='/404.html' \
+            --include='/manifest.webmanifest' \
+            --include='/sw.js' \
+            --include='/_headers' \
+            --include='/_routes.json' \
+            --include='/css/' --include='/css/***' \
+            --include='/js/' --include='/js/***' \
+            --include='/assets/' --include='/assets/***' \
+            --include='/functions/' --include='/functions/***' \
+            --exclude='*' ./ "$output/"
           printf '{"commit_sha":"%s"}\n' "$BUILD_SHA" > "$output/build-info.json"
-          test -s "$output/index.html"
-          test -d "$output/functions"
-          test ! -e "$output/legacy/index.legacy.html"
+          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json; do
+            test -s "$output/$file"
+          done
+          for directory in css js assets functions; do
+            test -d "$output/$directory"
+          done
+          for forbidden in docs tools worker evidence release legacy; do
+            test ! -e "$output/$forbidden"
+          done
+          test ! -e "$output/package.json"
+          test -s "$output/build-info.json"
 
       - name: Deploy Pages preview from the same tested SHA
         id: pages_deploy
