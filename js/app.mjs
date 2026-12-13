@@ -22,22 +22,30 @@ const PHOTO_CONFIG = { p: { input: "pPhoto", label: "pPhotoLbl", remove: "pPhoto
 const FORM_IDS = [...BD_IDS, ...INV_IDS, ...BIZ_IDS];
 const SIZE_KEYS = Object.keys(CANVAS_PRESETS);
 
-async function loadFontFamily(family) {
+async function loadFontFamily(family, sampleText = "मराठी", weight = 700) {
   if (!document.fonts?.load) return false;
   await document.fonts.ready;
-  const faces = await document.fonts.load(`24px "${family}"`, "मराठी");
+  const faces = await document.fonts.load(`${weight} 24px "${family}"`, sampleText || "मराठी");
   return faces.some((face) => face.status === "loaded");
 }
 async function loadProjectFonts(project) {
-  const required = new Set();
   const available = new Set(FONT_OPTIONS.map((font) => font.id));
-  if (available.has(project.design?.font)) required.add(project.design.font);
+  const required = new Map();
+  const addFontText = (family, weight, text) => {
+    if (!family || !available.has(family)) return;
+    const key = `${family}|${weight}`;
+    if (!required.has(key)) required.set(key, { family, weight, texts: new Set(["मराठी"]) });
+    if (text) required.get(key).texts.add(String(text));
+  };
+  addFontText(project.design?.font, 700, "मराठी");
   for (const layer of project.document?.layers || []) {
-    for (const family of available) if (layer.fontFamily?.includes(family)) required.add(family);
+    if (layer.type !== "text") continue;
+    const family = [...available].find((candidate) => layer.fontFamily?.includes(candidate)) || project.design?.font;
+    addFontText(family, Number(layer.fontWeight) || 700, layer.text);
   }
   const failed = [];
-  for (const family of required) {
-    try { if (!(await loadFontFamily(family))) failed.push(family); }
+  for (const { family, weight, texts } of required.values()) {
+    try { if (!(await loadFontFamily(family, [...texts].join(" "), weight))) failed.push(family); }
     catch (error) { failed.push(family); console.warn(`Font load failed: ${family}`, error); }
   }
   return failed;
