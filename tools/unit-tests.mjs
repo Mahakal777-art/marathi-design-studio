@@ -214,7 +214,7 @@ test("Marathi wrapping preserves grapheme clusters and reports overflow", () => 
     save() { this.stack.push(this.font); },
     restore() { this.font = this.stack.pop(); },
     measureText(value) {
-      const size = Number(this.font.match(/([\\d.]+)px/)?.[1] || 10);
+      const size = Number(this.font.match(/(\d+(?:\.\d+)?)px/)?.[1] || 10);
       return { width: [...String(value)].length * size };
     }
   };
