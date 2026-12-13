@@ -1220,3 +1220,16 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Added a separate `logo` image asset slot while preserving the existing `biz` product-photo slot and all Worker/API contracts. Business poster rendering now includes a circular logo and auto-fitting Marathi business-name/headline boxes.
 - Added a 360px Playwright end-to-end scenario for type selection, live text, long Marathi names, photo/logo upload, crop/zoom, theme selection, undo, save status and PNG download. Existing scenarios remain intact.
 - Exact commit, CI, preview and screenshot evidence remain pending; do not report the preview live until release workflow and same-SHA smoke checks pass.
+
+
+## Preview release and GATE-6 closure — 2026-12-13 Asia/Kolkata
+
+- Release workflow `49132475875`, attempt 2, deployed tested source SHA `a05c83cbce3877909335883636376207f3fc83c8`. CI and Security Audit both passed. Playwright: **53 PASS, 0 FAIL, 0 BLOCKED**; the strict uncaught browser console/page/request-error assertion passed on retry.
+- Attempt 1 on the same SHA had six transient `net::ERR_ABORTED` module requests and one browser-suite failure. Recorded as flaky in `docs/BACKLOG.md`; no test was weakened, skipped, or suppressed.
+- Additive-only gate passed; isolated D1 replay confirmed migration history 1–4 including `4:offer-create-request-fingerprint`. Preview D1 Time Travel bookmark was recorded before remote migration. Remote `wrangler d1 migrations apply` reported `No migrations to apply` (all migrations already applied; no pending migrations).
+- Worker `marathi-design-studio-platform` deployed with D1, Assets, and analytics queue producer/consumer bindings. Worker health and Pages `/build-info.json` exposed the exact same tested SHA `a05c83cbce3877909335883636376207f3fc83c8`.
+- Pages preview URL: `https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev`. Health, root/index, app JS, CSS, manifest, service worker and owner-console route smoke checks returned HTTP 200; complete route/runtime/security-header checks passed.
+- Live GATE-6 changed-payload mismatch returned the expected 409/422 rejection; failed-request retry verified 400→201. Exact-ID cleanup passed: 2 businesses, 2 offers, 2 assets and 2 idempotency keys deleted; residual businesses/offers/idempotency keys = 0; audit events preserved.
+- GATE-6 probe, exact-ID cleanup and required closure gate all passed. Worker rollback was skipped because post-deploy acceptance passed. Production and `main` were not deployed or modified.
+- Run evidence artifact: `mds-preview-release-a05c83cbce3877909335883636376207f3fc83c8` (ID `16683594207`); run: `49132475875`.
+- Documentation-only follow-up: `docs/BACKLOG.md` records the transient first-attempt request-abort noise. The deployed application remains the verified tested SHA above; subsequent documentation commits do not change the deployed build.
