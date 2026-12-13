@@ -208,6 +208,30 @@ test("Marathi wrapping preserves grapheme clusters and reports overflow", () => 
   assert.ok(wrapText(ctx, long, 60, "24px sans-serif").length > 1);
   const result = layoutText(ctx, { text: "हा खूप मोठा मराठी मजकूर आहे आणि त्याला योग्य प्रकारे मांडले पाहिजे", width: 60, height: 40, fontSize: 40, fontFamily: "sans-serif", autoFit: false }, { minFontSize: 12 });
   assert.equal(result.overflow, true);
+
+  const fontAwareContext = {
+    font: "10px sans-serif", stack: [],
+    save() { this.stack.push(this.font); },
+    restore() { this.font = this.stack.pop(); },
+    measureText(value) {
+      const size = Number(this.font.match(/([\\d.]+)px/)?.[1] || 10);
+      return { width: [...String(value)].length * size };
+    }
+  };
+  const measured = layoutText(fontAwareContext, {
+    text: "SHOP", width: 200, height: 80, fontSize: 30,
+    fontFamily: "sans-serif", autoFit: false
+  });
+  assert.equal(measured.widestLine, 120, "line width must use the final 30px font");
+  assert.equal(measured.overflowWidth, false);
+
+  const longMarathiName = "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी ".repeat(3);
+  const fitted = layoutText(ctx, {
+    text: longMarathiName, width: 795, height: 142, fontSize: 48,
+    minFontSize: 18, fontFamily: '"Noto Sans Devanagari", sans-serif',
+    fontWeight: 600, lineHeight: 1.3
+  });
+  assert.equal(fitted.overflow, false, "long Marathi business names must wrap and fit");
 });
 
 test("all advertised themes execute their rendering paths without runtime exceptions", () => {

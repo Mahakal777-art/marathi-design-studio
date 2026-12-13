@@ -57,7 +57,11 @@ export function layoutText(ctx, layer, { minFontSize = 16, maxFontSize = layer.f
   if (layer.autoFit !== false) {
     while (required > maxHeight && fontSize > minFontSize) { fontSize = Math.max(minFontSize, fontSize - 1); required = measure(fontSize); }
   }
+  // Measure with the final layout font; wrapText restores the caller canvas state.
+  ctx.save();
+  ctx.font = `${weight} ${fontSize}px ${family}`;
   const widestLine = lines.reduce((max, line) => Math.max(max, ctx.measureText(line).width), 0);
+  ctx.restore();
   const overflowWidth = widestLine > maxWidth + 1;
   const overflowHeight = required > maxHeight + 1;
   const overflow = overflowHeight || overflowWidth;
