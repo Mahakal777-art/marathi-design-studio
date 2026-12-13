@@ -149,12 +149,12 @@ def main():
             page.evaluate("() => Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 5000))])")
             desktop_path = OUTPUT_DIR / "screenshots" / "design-a-home-desktop-1440.png"
             page.set_viewport_size({"width": 1440, "height": 1100})
-            page.screenshot(path=str(desktop_path), full_page=True)
+            page.screenshot(path=str(desktop_path), full_page=False)
             page.set_viewport_size({"width": 360, "height": 800})
             page.evaluate("() => window.scrollTo(0, 0)")
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "Design A home overflows at 360px"
             mobile_path = OUTPUT_DIR / "screenshots" / "design-a-home-mobile-360.png"
-            page.screenshot(path=str(mobile_path), full_page=True)
+            page.screenshot(path=str(mobile_path), full_page=False)
             page.set_viewport_size({"width": 1440, "height": 1100})
             print(f"DESIGN A SCREENSHOT: {desktop_path}")
             print(f"DESIGN A SCREENSHOT: {mobile_path}")
