@@ -1015,66 +1015,71 @@ def main():
         check("A088 and A089 square/story PNG files have valid bytes and exact dimensions", png_integrity, page)
 
         def business_editor_full_flow():
-            page.set_viewport_size({"width": 360, "height": 800})
-            page.locator('.tabs [data-tab="business"]').click()
-            page.locator("#btnNewProject").click()
-            page.wait_for_timeout(250)
-            expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
-            before_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
-            page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]').click()
-            page.wait_for_timeout(250)
-            after_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
-            assert after_type != before_type, "business type must immediately change the preview"
-            expect(page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
-            before_name = after_type
-            page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी")
-            page.wait_for_timeout(250)
-            after_name = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
-            assert after_name != before_name, "editing Marathi business name must immediately change the preview"
-            page.locator("#bizHead").fill("आजच खास सवलत")
-            page.locator("#bizDesc").fill("ताजा माल · घरपोच सेवा · उत्तम गुणवत्ता")
-            expect(page.locator("#preview")).to_be_visible()
-            page.wait_for_timeout(180)
-            assert page.locator("#preview").evaluate("canvas => canvas.width") >= 1080
-            page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
-            page.wait_for_timeout(220)
-            layout = page.evaluate("""async (value) => {
-              const { layoutText } = await import('/js/core/text-layout.mjs');
-              await document.fonts.ready;
-              const ctx = document.createElement('canvas').getContext('2d');
-              return layoutText(ctx, { text: value, width: 795, height: 142, fontSize: 48, minFontSize: 18, fontFamily: '"Noto Sans Devanagari", sans-serif', fontWeight: 600, lineHeight: 1.3 });
-            }""", "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
-            assert not layout["overflow"], f"long Marathi name must auto-fit: {layout}"
-            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "long Marathi name must not create horizontal clipping"
-            page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स")
-            image = solid_png(80, 60)
-            page.locator("#bizPhoto").set_input_files({"name": "shop.png", "mimeType": "image/png", "buffer": image})
-            expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
-            page.locator("#logoPhoto").set_input_files({"name": "logo.png", "mimeType": "image/png", "buffer": image})
-            expect(page.locator("#logoPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
-            expect(page.locator("#logoPhotoRemove")).to_be_visible()
-            page.locator("#bizCropModeToggle").click()
-            expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "true")
-            page.locator("#bizZoom").evaluate("(el) => { el.value = '1.6'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
-            page.locator("#logoZoom").evaluate("(el) => { el.value = '1.3'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
-            page.locator("#themes [data-t='sahyadri']").click()
-            expect(page.locator("#themes [data-t='sahyadri']")).to_have_class(__import__("re").compile(r"\bactive\b"))
-            page.locator("#btnUndo").click()
-            page.wait_for_timeout(700)
-            expect(page.locator("#saveStatus")).to_contain_text("जतन")
-            page.locator("#bizCropModeToggle").click()
-            with page.expect_download(timeout=15000) as download_info:
-                page.locator("#btnDownload").click()
-            png_idat(Path(download_info.value.path()).read_bytes())
-            assert download_info.value.suggested_filename.startswith("business-poster-")
-            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
-            page.locator("#bizTypes").scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-form-mobile-360.png"), full_page=False)
-            page.locator("#bizPhotoBox").scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-media-mobile-360.png"), full_page=False)
-            page.locator("#preview").scroll_into_view_if_needed()
-            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-preview-mobile-360.png"), full_page=False)
-        check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
+            business_context = browser.new_context(viewport={"width": 360, "height": 800})
+            page = business_context.new_page()
+            try:
+                page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
+                page.locator("#preview").wait_for(state="visible", timeout=15000)
+                page.locator('.tabs [data-tab="business"]').click()
+                expect(page.locator("#activeStudioName")).to_have_text("बिझनेस बॅनर", timeout=15000)
+                expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
+                expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
+                before_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
+                page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]').click()
+                after_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
+                assert after_type != before_type, "business type must immediately change the preview"
+                expect(page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
+                before_name = after_type
+                page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी")
+                after_name = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
+                assert after_name != before_name, "editing Marathi business name must immediately change the preview"
+                page.locator("#bizHead").fill("आजच खास सवलत")
+                page.locator("#bizDesc").fill("ताजा माल · घरपोच सेवा · उत्तम गुणवत्ता")
+                expect(page.locator("#preview")).to_be_visible()
+                page.wait_for_timeout(180)
+                assert page.locator("#preview").evaluate("canvas => canvas.width") >= 1080
+                page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
+                page.wait_for_timeout(220)
+                layout = page.evaluate("""async (value) => {
+                  const { layoutText } = await import('/js/core/text-layout.mjs');
+                  await document.fonts.ready;
+                  const ctx = document.createElement('canvas').getContext('2d');
+                  return layoutText(ctx, { text: value, width: 795, height: 142, fontSize: 48, minFontSize: 18, fontFamily: '"Noto Sans Devanagari", sans-serif', fontWeight: 600, lineHeight: 1.3 });
+                }""", "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
+                assert not layout["overflow"], f"long Marathi name must auto-fit: {layout}"
+                assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "long Marathi name must not create horizontal clipping"
+                page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स")
+                image = solid_png(80, 60)
+                page.locator("#bizPhoto").set_input_files({"name": "shop.png", "mimeType": "image/png", "buffer": image})
+                expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+                page.locator("#logoPhoto").set_input_files({"name": "logo.png", "mimeType": "image/png", "buffer": image})
+                expect(page.locator("#logoPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+                expect(page.locator("#logoPhotoRemove")).to_be_visible()
+                page.locator("#bizCropModeToggle").click()
+                expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "true")
+                page.locator("#bizZoom").evaluate("(el) => { el.value = '1.6'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+                page.locator("#logoZoom").evaluate("(el) => { el.value = '1.3'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+                page.locator("#themes [data-t='sahyadri']").click()
+                expect(page.locator("#themes [data-t='sahyadri']")).to_have_class(__import__("re").compile(r"\bactive\b"))
+                page.locator("#btnUndo").click()
+                page.wait_for_timeout(700)
+                expect(page.locator("#saveStatus")).to_contain_text("जतन")
+                page.locator("#bizCropModeToggle").click()
+                with page.expect_download(timeout=15000) as download_info:
+                    page.locator("#btnDownload").click()
+                png_idat(Path(download_info.value.path()).read_bytes())
+                assert download_info.value.suggested_filename.startswith("business-poster-")
+                assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
+                page.locator("#bizTypes").scroll_into_view_if_needed()
+                page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-form-mobile-360.png"), full_page=False)
+                page.locator("#bizPhotoBox").scroll_into_view_if_needed()
+                page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-media-mobile-360.png"), full_page=False)
+                page.locator("#preview").scroll_into_view_if_needed()
+                page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-preview-mobile-360.png"), full_page=False)
+    
+            finally:
+                business_context.close()
+                check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
 
         def studio_specific_file_names():
             expected = {
