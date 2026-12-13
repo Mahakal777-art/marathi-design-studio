@@ -1023,7 +1023,6 @@ def main():
                 page.locator('.tabs [data-tab="business"]').click()
                 expect(page.locator("#activeStudioName")).to_have_text("बिझनेस बॅनर", timeout=15000)
                 expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
-                expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
                 before_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
                 page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]').click()
                 after_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
@@ -1079,7 +1078,7 @@ def main():
     
             finally:
                 business_context.close()
-                check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
+        check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
 
         def studio_specific_file_names():
             expected = {
