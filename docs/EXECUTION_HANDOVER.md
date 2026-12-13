@@ -1282,3 +1282,11 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Cloudflare D1 migration 4 is already applied on `mds-model3-preview`. The D1 bookmark step succeeded in release run `49135993280`; Worker and Pages were both deployed and SHA-smoke-verified at `9af45fca95af3f75ad6f47c3a71128900f275fb6`.
 - GATE-6 was closed by run `49133033754`: changed-payload rejection 409/422, failed-request retry 400→201, exact-ID cleanup with zero residuals, audit history preserved. Editor releases must not rerun the already-closed probe or concurrency rounds.
 - The latest feature push receives one fresh CI/Security evaluation; deployment remains gated on both jobs and uses the tested commit SHA. Production and `main` remain out of scope.
+
+
+## 1× PNG preview/export pixel parity fix — 2026-12-13 Asia/Kolkata
+
+- Changed the normal 1× export path to snapshot the renderer's own visible canvas after synchronously repainting the project with selection handles suppressed; restored the original selection and repainted the editor afterward.
+- Kept the existing offscreen renderer for non-1× exports and explicit `includeSelection` calls.
+- Rationale: CI diagnostics showed exactly 1,003 differing pixels confined to the Marathi headline glyphs between two separately rasterized canvases; dimensions, project data, poster geometry and remaining pixels matched. 1× downloads now copy the canonical preview pixels instead of independently rasterizing the same text.
+- Browser acceptance must pass the unchanged exact RGBA preview/download comparison before PREVIEW deployment. GATE-6 remains closed from run `49133033754`; do not rerun it.

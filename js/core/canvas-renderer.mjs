@@ -230,6 +230,27 @@ export class CanvasRenderer {
     if (document.fonts?.ready) await document.fonts.ready;
     await this.loadProjectAssets();
     const size=getProjectSize(this.project),output=document.createElement("canvas");output.width=Math.round(size.width*scale);output.height=Math.round(size.height*scale);
+
+    // At normal export scale, snapshot the visible renderer's own pixels. Drawing the same
+    // Devanagari text into a second canvas can produce different antialiasing even when the
+    // font/layout inputs match; the preview is the visual source of truth for a 1x download.
+    if(scale===1&&!includeSelection){
+      const previousSelection=this.selectedLayerId;
+      let overflow=[];
+      try{
+        this.selectedLayerId=null;
+        this.render();
+        overflow=[...this.overflowLayers];
+        const outputContext=output.getContext("2d");
+        if(!outputContext)throw new Error("PNG export canvas context is unavailable.");
+        outputContext.drawImage(this.canvas,0,0,output.width,output.height);
+      }finally{
+        this.selectedLayerId=previousSelection;
+        this.render();
+      }
+      return {canvas:output,overflow};
+    }
+
     const ctx=output.getContext("2d");ctx.setTransform(scale,0,0,scale,0,0);
     const bg=this.assetImages.get(this.project.content?.assetIds?.bg)||null,theme=drawThemeBackground(ctx,this.project,{bg});
     this.overflowLayers=[];
