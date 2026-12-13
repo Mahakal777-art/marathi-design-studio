@@ -1203,3 +1203,11 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Root cause: the workflow hard-coded a truncated Pages preview hostname. Wrangler returned the actual alias `https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev`; smoke requested `https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/build-info.json` and received HTTP 404.
 - Correction in this commit: capture the alias emitted by Wrangler, validate its project/branch hostname, export it as `PAGES_BASE_URL`, and use that exact URL for all subsequent smoke and route checks. No secrets or production resources changed.
 - Awaiting the push-triggered run for this correction; verify D1 bookmark, both SHA identities, complete runtime/security checks, GATE-6 probe/cleanup, and rollback status before declaring preview complete.
+
+
+## Browser smoke navigation-abort correction — 2026-12-13 Asia/Kolkata
+
+- Run 49132475875 on SHA a05c83cbce3877909335883636376207f3fc83c8: Security PASS; Playwright 52 PASS / 1 FAIL; deployment skipped. No D1 bookmark, migration, Worker/Pages deploy or GATE-6 probe ran.
+- The failing browser error collector recorded six /js/*.mjs requests cancelled with net::ERR_ABORTED during navigation/reload. Chromium did not classify these module requests as resource_type=script, so the previous broad script filter did not suppress them.
+- The corrected collector tracks main-frame navigation requests and clears the pending flag at DOMContentLoaded. It ignores only /js/*.mjs requests aborted during that pending navigation window; unrelated request failures, page errors and console errors remain fatal. No tests were removed or skipped.
+- Exact corrected commit: this checkpoint. Verify its CI/security and the complete preview release chain before GATE-6 closure. GATE-6 remains OPEN; production untouched.

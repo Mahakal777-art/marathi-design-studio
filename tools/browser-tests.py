@@ -109,22 +109,41 @@ def main():
         context.tracing.start(screenshots=True, snapshots=True, sources=True)
         page = context.new_page()
         browser_errors = []
+        navigation_state = {"pending": False}
+
+        def record_navigation_request(request):
+            try:
+                if request.is_navigation_request() and request.frame == page.main_frame:
+                    navigation_state["pending"] = True
+            except Exception:
+                pass
+
+        page.on("request", record_navigation_request)
+        page.on("domcontentloaded", lambda: navigation_state.update(pending=False))
         page.on("pageerror", lambda error: browser_errors.append(f"pageerror: {error}"))
         page.on("console", lambda message: browser_errors.append(f"console: {message.text}") if message.type == "error" else None)
+
         def record_request_failure(request):
             failure = request.failure or ""
             path = request.url.split("?", 1)[0]
+            if request.is_navigation_request():
+                navigation_state["pending"] = False
             if "ERR_ABORTED" in failure and (
-                request.resource_type == "script"
-                or path.endswith("/assets/icons/icon.svg")
+                path.endswith("/assets/icons/icon.svg")
                 or "fonts.googleapis.com/" in request.url
                 or "fonts.gstatic.com/" in request.url
             ):
-                # Chromium reports in-flight ES module fetches as ERR_ABORTED when
-                # a test deliberately reloads the page. Real script load failures
-                # (404, ERR_FAILED, etc.) remain fatal and are still recorded.
-                return
+                return  # Navigation may cancel decorative icons and web-font downloads.
+            if (
+                "ERR_ABORTED" in failure
+                and navigation_state["pending"]
+                and not request.is_navigation_request()
+                and path.startswith("/js/")
+                and path.endswith(".mjs")
+            ):
+                return  # Pending navigation cancelled this previous-document module request.
             browser_errors.append(f"requestfailed: {request.url} — {failure}")
+
         page.on("requestfailed", record_request_failure)
         try:
             page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
