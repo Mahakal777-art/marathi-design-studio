@@ -163,7 +163,7 @@ async function checkStudioDiscovery() {
     'class="hero-sample-grid"'
   ];
 
-  if (!/href="\\/css\\/experience\\.css(?:\\?[^"]*)?"/.test(html)) {
+  if (!/href="\/css\/experience\.css(?:\?[^"]*)?"/.test(html)) {
     throw new Error("Landing experience stylesheet must be linked, with an optional cache-busting query.");
   }
 
