@@ -1259,3 +1259,17 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 
 - Added a one-time, geometry-safe migration for existing business projects: only layers still matching the previous generated default boxes adopt Design A geometry and text styling; individually moved layers retain their coordinates. A Node regression test verifies migration, the new logo layer and preservation of a deliberately moved business-name layer.
 - Browser evidence now emits three viewport-sized 360×800 screenshots (business form, photo/logo crop controls, and live poster preview) in addition to the full-page editor capture.
+
+
+## Design A business editor mobile release — 2026-12-13 Asia/Kolkata
+
+- Editor flow remains on the approved Design A system: eight business types, live preview, Marathi details, shop-photo and logo upload/crop, theme selection, undo/redo, local autosave and PNG export. Existing Worker/API contracts were not changed.
+- Hardened canvas text-width measurement to use the final fitted font and restore the previous canvas font state. Unit regression covers font-sensitive metrics and a 3× long Marathi shop name.
+- Browser acceptance at 360px: Design A business editor flow passed type selection, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download. Full browser suite: 54 PASS, 0 FAIL, 0 BLOCKED.
+- Node unit tests: 36 PASS, 0 FAIL. Python/browser evidence tests: 29 PASS, 0 FAIL.
+- Security Audit: PASS on the same application SHA; scanner and static-pattern disposition checks completed.
+- Preview release run: 49134734022, conclusion success, tested application SHA `3dc2afb48e72526c19552f33a9ab456746ccdb78`.
+- Worker health and Pages `/build-info.json` both expose the same tested SHA. Pages runtime/security headers, Worker API/assets and route matrix passed. Preview D1 bookmark captured; remote migration list reported no pending migrations.
+- Live preview: https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev
+- GATE-6 remains closed; no live GATE-6 acceptance probe or cleanup was run as part of this editor release. The release workflow no longer invokes those live steps.
+- 360px screenshot evidence is in CI artifact `marathi-design-studio-ci-49134734022` (artifact ID `16684902110`): `business-editor-mobile-360.png` and `design-a-home-mobile-360.png`.
