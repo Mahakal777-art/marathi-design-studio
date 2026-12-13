@@ -284,46 +284,7 @@ jobs:
       - name: Verify Worker and Pages route matrix against exact SHA
         run: python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$BUILD_SHA" --source-sha "$BUILD_SHA" --output artifacts/route-audit.json
 
-      - name: Verify live GATE-6 changed-payload rejection and failed-request retry
-        id: gate6_probe
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts
-          python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
-
-      - name: Remove only exact GATE-6 probe records and verify zero residuals
-        id: gate6_cleanup
-        if: always()
-        run: |
-          set -euo pipefail
-          python tools/cleanup-gate6-payload-probe.py \
-            --input artifacts/gate6-payload-probe.json \
-            --output artifacts/gate6-cleanup.json
-
-      - name: Require GATE-6 probe and exact-ID cleanup to pass
-        if: always()
-        env:
-          GATE6_PROBE_OUTCOME: ${{ steps.gate6_probe.outcome }}
-          GATE6_CLEANUP_OUTCOME: ${{ steps.gate6_cleanup.outcome }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$GATE6_PROBE_OUTCOME" = "success"
-          test "$GATE6_CLEANUP_OUTCOME" = "success"
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          probe = json.loads(Path("artifacts/gate6-payload-probe.json").read_text(encoding="utf-8"))
-          cleanup = json.loads(Path("artifacts/gate6-cleanup.json").read_text(encoding="utf-8"))
-          if probe.get("result") != "PASS":
-              raise SystemExit("GATE-6 live payload/retry probe did not pass.")
-          if cleanup.get("result") != "PASS":
-              raise SystemExit("GATE-6 exact-ID cleanup did not pass.")
-          if any(cleanup.get(key, -1) != 0 for key in ("residual_businesses", "residual_offers", "residual_idempotency_keys")):
-              raise SystemExit("GATE-6 cleanup reported residual test records.")
-          print("PASS: GATE-6 mismatch=409/422, retry=400->201, and exact-ID cleanup is verified.")
-          PY
-
+      # GATE-6 was closed on 2026-12-13; do not re-run its live probes during editor releases.
       - name: Roll back Worker after any post-deploy acceptance failure
         if: failure() && steps.worker_deploy.outcome == 'success'
         shell: bash
