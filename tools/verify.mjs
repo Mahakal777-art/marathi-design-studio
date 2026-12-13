@@ -150,7 +150,6 @@ async function checkStudioDiscovery() {
   const html = await readFile(join(root, "index.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   const requiredMarkup = [
-    'href="/css/experience.css"',
     'id="mumbaiHeroTitle"',
     'id="studio-discovery"',
     'id="studioSearch"',
@@ -163,6 +162,10 @@ async function checkStudioDiscovery() {
     'data-goto="business"',
     'class="hero-sample-grid"'
   ];
+
+  if (!/href="\\/css\\/experience\\.css(?:\\?[^"]*)?"/.test(html)) {
+    throw new Error("Landing experience stylesheet must be linked, with an optional cache-busting query.");
+  }
 
   for (const marker of requiredMarkup) {
     if (!html.includes(marker)) {
