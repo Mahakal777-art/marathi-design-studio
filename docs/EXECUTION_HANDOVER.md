@@ -1134,3 +1134,15 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - The Security Audit run for SHA 3de9e4c was still active while the next exact-head Security run for 8147cc6 was pending; workflow concurrency was configured not to cancel older runs.
 - Changed the Security Audit concurrency group to cancel stale runs on newer pushes, matching CI behavior. The latest commit will rerun CI and Security on the same exact SHA; no application/Worker data-plane code changed.
 - Next: wait for both latest exact-SHA runs to complete green before creating the preview tag.
+
+
+## Three mobile Marathi business-poster prototypes — 2026-12-13
+
+- Added three isolated, standalone prototype screens: `design/a/index.html`, `design/b/index.html`, and `design/c/index.html`. No existing application screen, Worker source, D1 data, production branch, or production deployment was changed.
+- Each prototype is Marathi-first, responsive at 360px, uses Noto Sans Devanagari, includes a home screen and direct editor state (`?view=editor`), a large live poster preview, editable shop/offer/discount/contact/location fields, color swatches, SVG download, WhatsApp share, and a three-step completion indicator. Example content: श्री गणेश किराणा स्टोअर्स, ताज्या मालावर खास ऑफर, १०% सूट, नाशिक.
+- Prototype source commit: `92e9ce95f75363eef5be55e88ee62ca2914bbf38`.
+- Preview project configuration had `preview_deployment_setting=none`, which caused the branch preview deployments to be skipped. Changed only that preview setting to `all`; `production_branch=main` and production deployment settings were left unchanged.
+- Cloudflare Pages preview deployment `2f942171-12b3-44c4-a9c8-d67d6a2cb84b` succeeded at `https://2f942171.marathi-design-studio-preview.pages.dev`, associated with the exact prototype source commit above.
+- Captured six Firecrawl screenshots at 360×800 (home and `?view=editor` for A/B/C). BrowserPair direct interaction testing could not start because the connected browser account had reached its monthly task-credit limit. All three embedded JavaScript blocks passed V8 syntax compilation; live input/download/share click behavior remains unverified in an interactive browser.
+- GitHub CI run `49087962860` and Security Audit run `49087962856` were still in progress at this checkpoint. Recheck both before claiming green. No test was skipped or weakened.
+- Remaining blocker: interactive browser E2E is pending available BrowserPair credits; the owner must choose A, B, or C before any selected concept is integrated into existing screens.
