@@ -1,11 +1,11 @@
 name: Marathi Design Studio CI
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches:
       - 'release/**'
-      - 'feature/**'
   workflow_dispatch:
 
 permissions:

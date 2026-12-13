@@ -1,265 +1,210 @@
-name: Marathi Design Studio Worker Deploy
+name: Marathi Design Studio Preview Release
 
 on:
   push:
     branches:
       - feature/model-3-local-business-offers
-    tags:
-      - 'worker-preview-*'
-    paths:
-      - 'worker/**'
-      - '.assetsignore'
-      - '404.html'
-      - 'tools/model3-tests.mjs'
-      - 'tools/test-local-d1-migrations.py'
-      - 'tools/gate6-payload-probe.py'
-      - 'tools/cleanup-gate6-payload-probe.py'
-      - '.github/workflows/worker-deploy.yml'
-  workflow_dispatch:
-    inputs:
-      commit_sha:
-        description: Exact 40-character Git commit SHA to build
-        required: true
-        type: string
-      dry_run:
-        description: Build and validate only; never change the live Worker
-        required: true
-        default: true
-        type: boolean
-      confirm_deploy:
-        description: Must be YES to allow the separate live deployment step
-        required: true
-        default: "NO"
-        type: choice
-        options:
-          - "NO"
-          - "YES"
 
 permissions:
   contents: read
 
 concurrency:
-  group: mds-worker-deploy-marathi-design-studio-platform
+  group: mds-preview-release-feature-model-3
   cancel-in-progress: false
 
 jobs:
-  worker:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/model-3-local-business-offers' || startsWith(github.ref, 'refs/tags/worker-preview-') }}
-    name: Exact-SHA Worker build, tests and deployment gate
+  ci:
+    name: Required CI
+    uses: ./.github/workflows/ci.yml
+
+  security:
+    name: Required security audit
+    uses: ./.github/workflows/security-audit.yml
+
+  deploy-preview:
+    name: Deploy matching Worker and Pages preview
+    needs: [ci, security]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+      CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BUILD_SHA: \${{ github.sha }}
+      WORKER_NAME: marathi-design-studio-platform
+      PAGES_PROJECT: marathi-design-studio-preview
+      WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+      PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
     steps:
-      - name: Checkout the requested immutable commit
+      - name: Checkout the exact tested commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.commit_sha || github.sha }}
+          ref: \${{ github.sha }}
           fetch-depth: 0
 
-      - name: Validate exact SHA and approved branch ancestry
+      - name: Require the authorized feature branch and exact SHA
         shell: bash
-        env:
-          REQUESTED_SHA: ${{ inputs.commit_sha || github.sha }}
         run: |
           set -euo pipefail
-          [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git rev-parse HEAD)" = "$REQUESTED_SHA"
-          git fetch --no-tags origin feature/model-3-local-business-offers
-          git merge-base --is-ancestor "$REQUESTED_SHA" FETCH_HEAD
-          printf 'BUILD_SHA=%s\n' "$REQUESTED_SHA" >> "$GITHUB_ENV"
+          test "$GITHUB_REF" = "refs/heads/feature/model-3-local-business-offers"
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
 
-      - name: Replay all D1 migrations on a fresh local database
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Reject every non-additive or unknown D1 migration
+        run: python tools/check-additive-migrations.py
+
+      - name: Replay migrations against an isolated local D1
         run: python tools/test-local-d1-migrations.py
 
-      - name: Run application verifier and unit tests
-        run: npm test
+      - name: Verify preview Worker configuration
+        run: python tools/verify-worker-config.py
 
-      - name: Run Model 3 Worker regression tests
-        run: npm run test:model3
-
-      - name: Run source-derived route audit regression tests
-        run: python -m unittest discover -s tools -p test_route_audit.py
-
-      - name: Validate live GATE6 probe and cleanup Python syntax
-        run: python3 -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py
-
-      - name: Verify deployment credentials are present
+      - name: Verify Cloudflare deployment credentials without exposing them
         shell: bash
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
-          echo "Cloudflare credential names are configured; values are not printed."
+          echo "Cloudflare credential presence verified."
 
-      - name: Validate Wrangler bindings, queue consumer, DLQ and settings
-        run: python tools/verify-worker-config.py
+      - name: Capture the currently serving Worker version for rollback
+        id: previous_worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/deployments")"
+          previous="$(python -c 'import json,sys; d=json.load(sys.stdin); ds=d.get("result",{}).get("deployments",[]); vs=ds[0].get("versions",[]) if ds else []; assert len(vs)==1 and vs[0].get("percentage")==100; print(vs[0]["version_id"])' <<< "$response")"
+          [[ "$previous" =~ ^[0-9a-fA-F-]{36}$ ]]
+          echo "version_id=$previous" >> "$GITHUB_OUTPUT"
+          echo "Captured the active Worker version for failure rollback."
 
-      - name: Build exact SHA with Wrangler dry run
+      - name: Apply preview D1 migrations after additive-only gate
         working-directory: worker
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.135.0 deploy --dry-run \
-            --outdir "$RUNNER_TEMP/worker-dry-run" \
-            --var "BUILD_SHA:$BUILD_SHA" 2>&1 | tee "$RUNNER_TEMP/wrangler-dry-run.log"
-          grep -F "env.ASSETS" "$RUNNER_TEMP/wrangler-dry-run.log"
-          grep -F "env.DB (mds-model3-preview)" "$RUNNER_TEMP/wrangler-dry-run.log"
-          grep -F "env.ANALYTICS_QUEUE (mds-analytics)" "$RUNNER_TEMP/wrangler-dry-run.log"
-          grep -F "env.BUILD_SHA" "$RUNNER_TEMP/wrangler-dry-run.log"
-          test -s "$RUNNER_TEMP/worker-dry-run/index.js"
-          echo "Dry-run bundle exists for $BUILD_SHA; no Worker deployment was performed."
-
-      - name: Require explicit live-deploy confirmation
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy != 'YES' }}
-        run: |
-          echo "Refusing live deployment: confirm_deploy must be YES."
-          exit 1
-
-      - name: Pre-deployment read-only Worker smoke
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
-        run: python tools/live-worker-smoke.py
-
-      - name: Apply additive migrations to the preview D1
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
-        working-directory: worker
-        shell: bash
-        run: |
-          set -euo pipefail
-          # This worker configuration is pinned to mds-model3-preview; never target production.
           npx --yes wrangler@4.135.0 d1 migrations apply mds-model3-preview --remote
-          echo "PASS: additive migrations applied to the preview D1 before Worker code deployment."
 
-      - name: Deploy exact SHA to the configured Worker
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+      - name: Deploy Worker from the tested SHA
+        id: worker_deploy
         working-directory: worker
+        shell: bash
         run: |
-          npx --yes wrangler@4.135.0 deploy --var "BUILD_SHA:$BUILD_SHA" \
+          set -euo pipefail
+          npx --yes wrangler@4.135.0 deploy \
+            --var "BUILD_SHA:$BUILD_SHA" \
             --message "Git SHA $BUILD_SHA"
 
-      - name: Set up Python for deployed Worker browser acceptance
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install pinned Playwright dependencies and Chromium
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+      - name: Prepare immutable Pages preview output with SHA manifest
+        shell: bash
         run: |
-          python -m pip install --requirement requirements-ci.txt
-          python -m playwright install chromium
+          set -euo pipefail
+          output="$RUNNER_TEMP/pages-output"
+          mkdir -p "$output"
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='node_modules/' ./ "$output/"
+          printf '{"commit_sha":"%s"}\n' "$BUILD_SHA" > "$output/build-info.json"
+          test -s "$output/index.html"
+          test -d "$output/functions"
 
-      - name: Run deployed Worker Playwright acceptance
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
-        working-directory: .
-        env:
-          BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
-          PLAYWRIGHT_OUTPUT_DIR: artifacts/deployed-worker
-        run: python tools/browser-tests.py
+      - name: Deploy Pages preview from the same tested SHA
+        id: pages_deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.135.0 pages deploy "$RUNNER_TEMP/pages-output" \
+            --project-name "$PAGES_PROJECT" \
+            --branch feature-model-3-local-business-offers \
+            --commit-hash "$BUILD_SHA" \
+            --commit-message "Git SHA $BUILD_SHA"
 
-      - name: Upload deployed Worker browser evidence
-        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        uses: actions/upload-artifact@v4
-        with:
-          name: marathi-design-studio-worker-browser-${{ github.sha }}
-          path: artifacts/deployed-worker
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Verify deployed SHA and live Worker smoke
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+      - name: Smoke test both deployed SHA identities and application health
+        id: smoke
         shell: bash
         run: |
           set -euo pipefail
           python - <<'PY'
-          import json, os, urllib.request
-          url = os.environ["LIVE_BASE_URL"].rstrip("/") + "/api/health"
-          with urllib.request.urlopen(url, timeout=30) as response:
-              assert response.status == 200
-              data = json.load(response)
+          import json, os, time, urllib.request
           expected = os.environ["BUILD_SHA"]
-          assert data.get("commit_sha") == expected, (data.get("commit_sha"), expected)
-          assert data.get("status") == "ok"
-          assert data.get("assets") is True and data.get("db") is True and data.get("analytics") is True
-          print("PASS: deployed Worker health reports exact SHA and all bindings are healthy")
-          PY
-          python tools/live-worker-smoke.py
+          worker = os.environ["WORKER_BASE_URL"].rstrip("/") + "/api/health"
+          pages = os.environ["PAGES_BASE_URL"].rstrip("/") + "/build-info.json"
 
-      - name: Run GATE6 changed-payload and failed-request retry probe
-        if: success() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        run: python tools/gate6-payload-probe.py --output artifacts/gate6-payload-probe.json
+          def read_json(url):
+              request = urllib.request.Request(url, headers={"User-Agent": "MDS-preview-release-smoke/1.0"})
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  if response.status != 200:
+                      raise RuntimeError(f"{url}: HTTP {response.status}")
+                  return json.loads(response.read())
 
-      - name: Upload exact GATE6 probe identities for authorized D1 cleanup
-        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        uses: actions/upload-artifact@v4
-        with:
-          name: marathi-design-studio-gate6-probe-${{ github.sha }}
-          path: artifacts/gate6-payload-probe.json
-          if-no-files-found: warn
-          retention-days: 30
+          health = read_json(worker)
+          assert health.get("commit_sha") == expected, ("Worker SHA mismatch", health.get("commit_sha"), expected)
+          assert health.get("status") == "ok", ("Worker unhealthy", health)
+          assert health.get("assets") is True and health.get("db") is True and health.get("analytics") is True, "Worker binding health check failed"
 
-      - name: D1 cleanup handoff
-        if: always() && (startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES'))
-        run: echo "Exact-ID D1 cleanup and audit-preservation verification use the separately authorized Cloudflare D1 connection after inspecting the probe artifact. The Worker deployment token is not used for D1 row writes."
-
-      - name: Probe Pages preview service-worker availability
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
-        shell: bash
-        run: |
-          python - <<'PY'
-          import json, os, time, urllib.error, urllib.request
-          url = "https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/sw.js"
-          expected = b"v22-versioned-app-module"
-          state, reason = "BLOCKED", "Pages preview did not publish the expected service-worker asset."
-          for attempt in range(8):
+          last_error = None
+          for attempt in range(12):
               try:
-                  with urllib.request.urlopen(url, timeout=15) as response:
-                      body = response.read()
-                      if response.status == 200 and expected in body:
-                          state, reason = "PASS", "expected service-worker version observed"
-                          break
-                      reason = f"HTTP {response.status}; service-worker version not yet visible"
-              except urllib.error.HTTPError as error:
-                  if error.code == 403:
-                      reason = "HTTP 403 during Pages deployment propagation; retrying"
-                  else:
-                      reason = f"HTTP {error.code}"
+                  info = read_json(pages)
+                  actual = info.get("commit_sha")
+                  if actual == expected:
+                      print("PASS: Worker and Pages both expose the exact commit SHA:", expected)
+                      break
+                  last_error = f"Pages SHA mismatch: {actual!r} != {expected}"
               except Exception as error:
-                  reason = str(error)
-              print(f"Pages preview probe {attempt + 1}/8: {reason}")
-              if attempt < 7:
+                  last_error = str(error)
+              print(f"Pages SHA smoke attempt {attempt + 1}/12: {last_error}")
+              if attempt < 11:
                   time.sleep(5)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"## Pages preview runtime check: {state}\n{reason}\n")
-          if state != "PASS":
-              os.makedirs("artifacts", exist_ok=True)
-              with open("artifacts/pages-preview-access.json", "w", encoding="utf-8") as report:
-                  json.dump({"result": state, "url": url, "reason": reason}, report, indent=2)
-              print(f"BLOCKED: {reason}")
+          else:
+              raise RuntimeError(last_error or "Pages SHA verification failed")
           PY
 
-      - name: Audit Worker and Pages preview routes, assets and API SHA
-        if: ${{ startsWith(github.ref, 'refs/tags/worker-preview-') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.confirm_deploy == 'YES') }}
+      - name: Verify complete Pages runtime and security headers
+        run: python tools/deployment-verification.py --base-url "$PAGES_BASE_URL" --commit "$BUILD_SHA" --output artifacts/pages-deployment-verification.json
+
+      - name: Run live Worker API and asset smoke
         env:
-          EXPECTED_SHA: ${{ github.sha }}
-          WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
-          PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
+          LIVE_BASE_URL: \${{ env.WORKER_BASE_URL }}
+        run: python tools/live-worker-smoke.py
+
+      - name: Verify Worker and Pages route matrix against exact SHA
+        run: python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$BUILD_SHA" --source-sha "$BUILD_SHA" --output artifacts/route-audit.json
+
+      - name: Roll back Worker if deployment or smoke verification fails
+        if: failure() && steps.worker_deploy.outcome == 'success'
+        shell: bash
+        env:
+          PREVIOUS_VERSION_ID: \${{ steps.previous_worker.outputs.version_id }}
         run: |
-          python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$EXPECTED_SHA" --output artifacts/route-audit.json
+          set -euo pipefail
+          test -n "$PREVIOUS_VERSION_ID"
+          body="$(python -c 'import json,os; print(json.dumps({"strategy":"percentage","versions":[{"version_id":os.environ["PREVIOUS_VERSION_ID"],"percentage":100}],"annotations":{"workers/message":"Automatic rollback after preview deployment verification failure"}}))')"
+          response="$(curl --fail --silent --show-error \
+            -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$body" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/deployments")"
+          python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("success") is True, d.get("errors"); print("PASS: previous Worker version restored to 100% traffic")' <<< "$response"
 
-
-      - name: Upload route audit evidence
+      - name: Upload deployment evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: marathi-design-studio-route-audit-${{ github.sha }}
-          path: artifacts/route-audit.*
+          name: mds-preview-release-\${{ github.sha }}
+          path: artifacts/
           if-no-files-found: warn
           retention-days: 30
