@@ -234,6 +234,38 @@ test("Marathi wrapping preserves grapheme clusters and reports overflow", () => 
   assert.equal(fitted.overflow, false, "long Marathi business names must wrap and fit");
 });
 
+test("legacy default business poster geometry migrates to Design A without moving customized layers", () => {
+  const project = createStudioProject("business");
+  const { width: w, height: h } = project.document.size;
+  const story = h > 1400, y = story ? 300 : 210;
+  const oldBoxes = {
+    "business-header-panel": { x: 50, y: story ? 115 : 55, width: w - 100, height: 135 },
+    "business-name": { x: 90, y: story ? 150 : 80, width: w - 180, height: 92 },
+    "biz": { x: 145, y, width: w - 290, height: story ? 440 : 340 },
+    "business-headline": { x: 90, y: y + (story ? 460 : 365), width: w - 180, height: 140 },
+    "business-description": { x: 105, y: y + (story ? 620 : 520), width: w - 210, height: story ? 230 : 180 },
+    "business-badge": { x: w - 285, y: story ? 255 : 170, width: 190, height: 150 },
+    "business-price": { x: 100, y: h - (story ? 430 : 340), width: w - 200, height: 70 },
+    "business-validity": { x: 100, y: h - (story ? 360 : 275), width: w - 200, height: 52 },
+    "business-contact-strip": { x: 50, y: h - (story ? 230 : 200), width: w - 100, height: story ? 170 : 150 },
+    "business-phone": { x: 80, y: h - (story ? 195 : 165), width: w - 160, height: 62 },
+    "business-owner": { x: 80, y: h - (story ? 130 : 105), width: w - 160, height: 44 },
+    "business-address": { x: 80, y: h - (story ? 85 : 65), width: w - 160, height: 42 }
+  };
+  for (const layer of project.document.layers) if (oldBoxes[layer.id]) Object.assign(layer, oldBoxes[layer.id]);
+  const name = project.document.layers.find((layer) => layer.id === "business-name");
+  name.x = 108;
+  syncStudioLayers(project);
+  const byId = new Map(project.document.layers.map((layer) => [layer.id, layer]));
+  assert.equal(byId.get("business-name").x, 108, "user-moved layer position is preserved");
+  assert.equal(byId.get("business-name").height, 92, "customized layer dimensions are preserved");
+  assert.equal(byId.get("business-description").y, 662, "default description moves to the new layout");
+  assert.equal(byId.get("business-headline").y, 533, "default headline moves to the new layout");
+  assert.equal(byId.get("biz").y, 225, "default product photo moves to the new layout");
+  assert.equal(project.content.state.biz.layoutVersion, 2);
+  assert.ok(byId.has("logo"), "new business logo layer is added during sync");
+});
+
 test("all advertised themes execute their rendering paths without runtime exceptions", () => {
   const ctx = mockCanvasContext();
   const project = createStudioProject("quote");

@@ -195,8 +195,33 @@ export function buildStudioLayers(project) {
   }
 }
 
+function legacyBusinessDefaultGeometry(project) {
+  if (project.studioId !== "business") return null;
+  const { width: w, height: h } = project.document.size, story = h > 1400;
+  const y = story ? 300 : 210;
+  return {
+    "business-header-panel": { x: 50, y: story ? 115 : 55, width: w - 100, height: 135 },
+    "business-name": { x: 90, y: story ? 150 : 80, width: w - 180, height: 92 },
+    "biz": { x: 145, y, width: w - 290, height: story ? 440 : 340 },
+    "business-headline": { x: 90, y: y + (story ? 460 : 365), width: w - 180, height: 140 },
+    "business-description": { x: 105, y: y + (story ? 620 : 520), width: w - 210, height: story ? 230 : 180 },
+    "business-badge": { x: w - 285, y: story ? 255 : 170, width: 190, height: 150 },
+    "business-price": { x: 100, y: h - (story ? 430 : 340), width: w - 200, height: 70 },
+    "business-validity": { x: 100, y: h - (story ? 360 : 275), width: w - 200, height: 52 },
+    "business-contact-strip": { x: 50, y: h - (story ? 230 : 200), width: w - 100, height: story ? 170 : 150 },
+    "business-phone": { x: 80, y: h - (story ? 195 : 165), width: w - 160, height: 62 },
+    "business-owner": { x: 80, y: h - (story ? 130 : 105), width: w - 160, height: 44 },
+    "business-address": { x: 80, y: h - (story ? 85 : 65), width: w - 160, height: 42 }
+  };
+}
+function matchesLegacyDefaultBox(layer, box) {
+  return !!box && ["x", "y", "width", "height"].every((key) => Math.abs(Number(layer?.[key]) - box[key]) < 0.01);
+}
+
 export function syncStudioLayers(project) {
   if (project.content?.template === "starter") return project;
+  const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 2;
+  const legacyBoxes = migrateBusinessLayout ? legacyBusinessDefaultGeometry(project) : null;
   const generated = buildStudioLayers(project);
   const current = new Map((project.document.layers || []).map((layer) => [layer.id, layer]));
   const removed = new Set(project.content.removedLayerIds || []);
@@ -205,6 +230,11 @@ export function syncStudioLayers(project) {
     if (!old) return { ...fresh, templateLayer: true };
     const merged = { ...fresh, ...old, id: fresh.id, type: fresh.type, name: old.name || fresh.name,
       contentKey: fresh.contentKey || old.contentKey, templateLayer: true };
+    if (migrateBusinessLayout && matchesLegacyDefaultBox(old, legacyBoxes?.[fresh.id])) {
+      for (const key of ["x", "y", "width", "height", "fill", "fontSize", "minFontSize", "fontFamily", "fontWeight", "lineHeight", "align", "shadow", "radius", "stroke", "strokeWidth"]) {
+        if (fresh[key] !== undefined) merged[key] = fresh[key];
+      }
+    }
     if (fresh.type === "text") merged.text = fresh.text;
     if (fresh.type === "image") {
       merged.assetId = fresh.assetId; merged.visible = !!fresh.assetId && (!old.assetId || old.visible !== false); merged.slot = fresh.slot;
@@ -216,6 +246,11 @@ export function syncStudioLayers(project) {
   });
   for (const layer of project.document.layers || []) if (!layer.templateLayer && !next.some((item) => item.id === layer.id)) next.push(layer);
   project.document.layers = next;
+  if (migrateBusinessLayout) {
+    project.content.state ||= {};
+    project.content.state.biz ||= {};
+    project.content.state.biz.layoutVersion = 2;
+  }
   return project;
 }
 
