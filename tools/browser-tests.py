@@ -686,19 +686,28 @@ def main():
             downloaded_png = Path(download.path()).read_bytes()
             png_idat(downloaded_png)
             preview_png = base64.b64decode(page.locator("#preview").evaluate("canvas => canvas.toDataURL('image/png').split(',')[1]"))
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            Path(OUTPUT_DIR / "screenshots" / "business-editor-preview-raw-360.png").write_bytes(preview_png)
+            Path(OUTPUT_DIR / "screenshots" / "business-editor-download-360.png").write_bytes(downloaded_png)
             preview_width, preview_height, preview_pixels = png_rgba_pixels(preview_png)
             download_width, download_height, download_pixels = png_rgba_pixels(downloaded_png)
             assert (download_width, download_height) == (preview_width, preview_height), (
                 f"download dimensions differ from the visible poster preview: "
                 f"download={download_width}x{download_height}, preview={preview_width}x{preview_height}"
             )
-            different_pixels = sum(
-                1 for offset in range(0, len(download_pixels), 4)
+            different_offsets = [
+                offset for offset in range(0, len(download_pixels), 4)
                 if download_pixels[offset:offset + 4] != preview_pixels[offset:offset + 4]
-            )
+            ]
+            different_pixels = len(different_offsets)
+            diff_bounds = None
+            if different_offsets:
+                xs = [(offset // 4) % download_width for offset in different_offsets]
+                ys = [(offset // 4) // download_width for offset in different_offsets]
+                diff_bounds = (min(xs), min(ys), max(xs), max(ys))
             assert different_pixels == 0, (
                 f"downloaded PNG pixels differ from the visible poster preview: "
-                f"{different_pixels} pixels differ at {download_width}x{download_height}"
+                f"{different_pixels} pixels differ at {download_width}x{download_height}; bounds={diff_bounds}"
             )
             print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-preview-mobile-360.png'}")
         check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
