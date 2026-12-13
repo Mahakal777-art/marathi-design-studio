@@ -685,29 +685,35 @@ def main():
             page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
             downloaded_png = Path(download.path()).read_bytes()
             png_idat(downloaded_png)
+            preview_info = page.locator("#preview").evaluate(
+                "canvas => ({width: canvas.width, height: canvas.height, dpr: window.devicePixelRatio})"
+            )
             preview_png = base64.b64decode(page.locator("#preview").evaluate("canvas => canvas.toDataURL('image/png').split(',')[1]"))
-            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
-            Path(OUTPUT_DIR / "screenshots" / "business-editor-preview-raw-360.png").write_bytes(preview_png)
-            Path(OUTPUT_DIR / "screenshots" / "business-editor-download-360.png").write_bytes(downloaded_png)
+            diagnostics = OUTPUT_DIR / "diagnostics"
+            diagnostics.mkdir(parents=True, exist_ok=True)
+            diagnostics.joinpath("downloaded-poster.png").write_bytes(downloaded_png)
+            diagnostics.joinpath("preview-canvas.png").write_bytes(preview_png)
             preview_width, preview_height, preview_pixels = png_rgba_pixels(preview_png)
             download_width, download_height, download_pixels = png_rgba_pixels(downloaded_png)
             assert (download_width, download_height) == (preview_width, preview_height), (
                 f"download dimensions differ from the visible poster preview: "
-                f"download={download_width}x{download_height}, preview={preview_width}x{preview_height}"
+                f"download={download_width}x{download_height}, preview={preview_width}x{preview_height}, "
+                f"canvas={preview_info}"
             )
-            different_offsets = [
-                offset for offset in range(0, len(download_pixels), 4)
+            different_positions = [
+                offset // 4 for offset in range(0, len(download_pixels), 4)
                 if download_pixels[offset:offset + 4] != preview_pixels[offset:offset + 4]
             ]
-            different_pixels = len(different_offsets)
-            diff_bounds = None
-            if different_offsets:
-                xs = [(offset // 4) % download_width for offset in different_offsets]
-                ys = [(offset // 4) // download_width for offset in different_offsets]
-                diff_bounds = (min(xs), min(ys), max(xs), max(ys))
+            different_pixels = len(different_positions)
+            diff_bbox = None
+            if different_positions:
+                xs = [position % download_width for position in different_positions]
+                ys = [position // download_width for position in different_positions]
+                diff_bbox = [min(xs), min(ys), max(xs), max(ys)]
             assert different_pixels == 0, (
                 f"downloaded PNG pixels differ from the visible poster preview: "
-                f"{different_pixels} pixels differ at {download_width}x{download_height}; bounds={diff_bounds}"
+                f"{different_pixels} pixels differ at {download_width}x{download_height}; "
+                f"diff_bbox={diff_bbox}; canvas={preview_info}"
             )
             print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-preview-mobile-360.png'}")
         check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
