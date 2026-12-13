@@ -1258,7 +1258,7 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Production and `main` remain untouched. Worker rollback was skipped because all post-deploy acceptance checks passed.
 
 - Added a one-time, geometry-safe migration for existing business projects: only layers still matching the previous generated default boxes adopt Design A geometry and text styling; individually moved layers retain their coordinates. A Node regression test verifies migration, the new logo layer and preservation of a deliberately moved business-name layer.
-- Browser evidence now emits three viewport-sized 360×800 screenshots (business form, photo/logo crop controls, and live poster preview) in addition to the full-page editor capture.
+- Browser evidence now emits three viewport-sized 360×800 screenshots (business form, photo/logo crop controls, and live poster preview) as viewport-sized 360×800 evidence.
 
 
 ## Design A business editor mobile release — 2026-12-13 Asia/Kolkata

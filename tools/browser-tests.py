@@ -93,7 +93,7 @@ def check(name, fn, page):
         try:
             OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
             screenshot = OUTPUT_DIR.joinpath("screenshots", f"failure-{len(FAIL):02d}.png")
-            page.screenshot(path=str(screenshot), full_page=True)
+            page.screenshot(path=str(screenshot), full_page=False)
             screenshot = str(screenshot)
         except Exception:
             screenshot = None
@@ -616,7 +616,6 @@ def main():
             page.evaluate("() => document.fonts.ready")
             page.wait_for_timeout(350)
             OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-mobile-360.png"), full_page=True)
             with page.expect_download(timeout=15000) as download_info:
                 page.locator("#btnDownload").click()
             download = download_info.value
@@ -1023,11 +1022,15 @@ def main():
             expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
             before_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
             page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]').click()
-            page.wait_for_function("(before) => document.querySelector('#preview').toDataURL() !== before", before_type, timeout=5000)
+            page.wait_for_timeout(250)
+            after_type = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
+            assert after_type != before_type, "business type must immediately change the preview"
             expect(page.locator('#bizTypes [data-biz-type="नवीन स्टॉक"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
-            before_name = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
+            before_name = after_type
             page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी")
-            page.wait_for_function("(before) => document.querySelector('#preview').toDataURL() !== before", before_name, timeout=5000)
+            page.wait_for_timeout(250)
+            after_name = page.locator("#preview").evaluate("canvas => canvas.toDataURL()")
+            assert after_name != before_name, "editing Marathi business name must immediately change the preview"
             page.locator("#bizHead").fill("आजच खास सवलत")
             page.locator("#bizDesc").fill("ताजा माल · घरपोच सेवा · उत्तम गुणवत्ता")
             expect(page.locator("#preview")).to_be_visible()
