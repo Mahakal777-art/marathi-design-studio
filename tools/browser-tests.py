@@ -620,6 +620,8 @@ def main():
                 page.locator("#btnDownload").click()
             download = download_info.value
             assert download.suggested_filename.lower().endswith(".png"), "business poster download is not PNG"
+            # Export awaits image decoding and queues the visible renderer's repaint; compare only after that frame commits.
+            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
             downloaded_png = Path(download.path()).read_bytes()
             png_idat(downloaded_png)
             comparison = page.evaluate("""async ({pngBase64}) => {
