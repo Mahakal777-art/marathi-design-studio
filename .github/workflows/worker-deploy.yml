@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: mds-preview-release-feature-model-3
-  cancel-in-progress: false
-
 jobs:
   ci:
     name: Required CI
@@ -24,6 +20,9 @@ jobs:
   deploy-preview:
     name: Deploy matching Worker and Pages preview
     needs: [ci, security]
+    concurrency:
+      group: mds-preview-worker-pages
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
