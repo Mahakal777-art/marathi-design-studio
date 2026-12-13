@@ -232,7 +232,7 @@ function renderStudioChoices() {
 }
 function renderBusinessThemes() {
   const selected = activeDesign().theme || "paithani";
-  $("#bizThemes [data-biz-theme]").forEach((button) => {
+  document.querySelectorAll("#bizThemes [data-biz-theme]").forEach((button) => {
     const active = button.dataset.bizTheme === selected;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
