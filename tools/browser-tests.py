@@ -674,7 +674,10 @@ def main():
             page.wait_for_timeout(350)
             # The editor canvas includes selection handles; deselect before comparing the export
             # with the artwork pixels so the test compares poster content, not editor chrome.
-            page.locator("#preview").click(position={"x": 2, "y": 2})
+            empty_canvas_point = page.locator("#preview").evaluate(
+                "canvas => ({x: canvas.clientWidth - 3, y: Math.round(canvas.clientHeight * 0.225)})"
+            )
+            page.locator("#preview").click(position=empty_canvas_point)
             page.wait_for_timeout(200)
             OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
             with page.expect_download(timeout=15000) as download_info:
