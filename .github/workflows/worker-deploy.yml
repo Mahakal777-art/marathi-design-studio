@@ -22,7 +22,7 @@ jobs:
     name: Deploy matching Worker and Pages preview
     needs: [ci, security]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 360
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
