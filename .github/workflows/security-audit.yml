@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - 'release/**'
-      - 'feature/model-3-local-business-offers'
   pull_request:
     branches:
       - 'release/**'
