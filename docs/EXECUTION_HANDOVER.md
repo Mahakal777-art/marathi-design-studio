@@ -1179,3 +1179,12 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - GitHub Actions run `49089378810`: CI PASS, Security Audit PASS. Browser smoke: **53 PASS, 0 FAIL, 0 BLOCKED**. Chromium, Node unit tests, Model 3 unit tests and source verification passed.
 - Captured exact viewport screenshots: `test-results/screenshots/design-a-home-mobile-360.png` (360×800) and `test-results/screenshots/design-a-home-desktop-1440.png` (1440×1100). CI artifact: `marathi-design-studio-ci-49089378810` (artifact ID `16665617803`).
 - Preview release run `49089378810` passed CI and Security but stopped at `Record preview D1 Time Travel bookmark before migration`. D1 migrations, Worker deploy and Pages deploy were skipped. No production changes or D1 mutations occurred. Preview deployment remains blocked by the bookmark step, not by the UI or Playwright tests.
+
+
+## Preview release credential blocker — 2026-12-13 Asia/Kolkata
+
+- Tested source SHA: `80eadf40fe8d72aa054cdb558aafd015721faadf`. Required CI and Security passed; Playwright browser smoke reported 53 PASS, 0 FAIL, 0 BLOCKED; 64 static-pattern matches were reviewed with zero undispositioned findings.
+- Deployment stopped before any remote migration, Worker deployment, or Pages deployment. The GitHub Actions `CLOUDFLARE_API_TOKEN` was present, but the D1 Time Travel bookmark GET returned HTTP 401. The GATE-6 live probe did not begin; cleanup reported SKIPPED because no probe evidence existed. No test records were created.
+- The same account/database bookmark endpoint succeeded through the connected Cloudflare account, confirming the database ID and endpoint: database `ad838324-4b62-46b8-af81-d500471cd72a`, current bookmark `00000059-00000000-00005140-4d9eaed875e812acd7702f8198bb9959`. No D1 writes occurred after this bookmark.
+- Required credential action: ensure GitHub Actions secret `CLOUDFLARE_API_TOKEN` is an active token scoped to the account containing this database and includes **Account > D1 > Edit (D1 Write)**. Cloudflare's bookmark endpoint accepts D1 Read or D1 Write; remote migrations require D1 Write. Preserve the existing Workers Scripts Edit and Cloudflare Pages Edit permissions needed by the later deployment steps.
+- Retry with a new feature-branch push after the secret is corrected. No production resources were touched.
