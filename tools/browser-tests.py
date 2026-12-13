@@ -214,7 +214,9 @@ def main():
             assert shared
             page.locator("#btnShareSite").click()
             page.wait_for_function("!!window.__designAShared?.url")
-            assert page.evaluate("window.__designAShared.url") == BASE_URL
+            assert page.evaluate("new URL(window.__designAShared.url).origin") == page.evaluate("location.origin")
+            assert page.evaluate("new URL(window.__designAShared.url).pathname") == "/"
+            page.locator('.tabs [data-tab="quote"]').click()
         check("Design A home search, filters, navigation and share controls", landing_discovery_controls, page)
 
         def quote_workflow():
