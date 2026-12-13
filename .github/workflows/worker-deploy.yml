@@ -238,6 +238,25 @@ jobs:
                   time.sleep(5)
           else:
               raise RuntimeError(last_error or "Pages SHA verification failed")
+
+          forbidden_paths = (
+              "/docs/EXECUTION_HANDOVER.md",
+              "/docs/BUILD_RULES.md",
+              "/tools/verify.mjs",
+              "/worker/src/index.mjs",
+              "/package.json",
+              "/legacy/index.legacy.html",
+          )
+          for base in (os.environ["PAGES_BASE_URL"], os.environ["WORKER_BASE_URL"]):
+              for path in forbidden_paths:
+                  request = urllib.request.Request(base.rstrip("/") + path, headers={"User-Agent": "MDS-preview-release-smoke/1.0"})
+                  try:
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          status = response.status
+                  except urllib.error.HTTPError as error:
+                      status = error.code
+                  assert status in (404, 410), f"Internal source/document path must not be public: {base}{path} returned HTTP {status}"
+          print("PASS: repository docs, tools, Worker source, package metadata and legacy page are not publicly served.")
           PY
 
       - name: Verify complete Pages runtime and security headers
