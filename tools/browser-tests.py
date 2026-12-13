@@ -644,7 +644,7 @@ def main():
               return {equal: differentPixels === 0, differentPixels, width: image.width, height: image.height};
             }""", {"pngBase64": base64.b64encode(downloaded_png).decode("ascii")})
             assert comparison["equal"], f"downloaded PNG pixels differ from the visible poster preview: {comparison}"
-            print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-mobile-360.png'}")
+            print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-preview-mobile-360.png'}")
         check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
 
         def business_workflow():
