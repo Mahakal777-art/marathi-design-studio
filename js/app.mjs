@@ -227,7 +227,16 @@ function renderStudioChoices() {
   renderQuoteList();
   renderChoiceButtons("#invTypes", Object.keys(INV), state.inv?.type, "inv-type");
   renderChoiceButtons("#bizTypes", Object.keys(BIZ), state.biz?.type, "biz-type");
+  renderBusinessThemes();
   renderThemes(); renderFontChoices(); renderColors();
+}
+function renderBusinessThemes() {
+  const selected = activeDesign().theme || "paithani";
+  $("#bizThemes [data-biz-theme]").forEach((button) => {
+    const active = button.dataset.bizTheme === selected;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 function renderChoiceButtons(selector, values, active, dataset) {
   const root = $(selector); root.replaceChildren();
@@ -545,6 +554,12 @@ function bindStudioForms() {
   $("#btnDice").addEventListener("click", () => { void randomQuote().catch((error) => appError("नवीन सुविचार तयार करता आला नाही.", error)); });
   $("#invTypes").addEventListener("click", (event) => { const button = event.target.closest("[data-inv-type]"); if (button) handleStudioTypeChange("invitation", button.dataset.invType); });
   $("#bizTypes").addEventListener("click", (event) => { const button = event.target.closest("[data-biz-type]"); if (button) handleStudioTypeChange("business", button.dataset.bizType); });
+  $("#bizThemes")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-biz-theme]");
+    if (!button) return;
+    selectTheme(button.dataset.bizTheme);
+    renderBusinessThemes();
+  });
   $("#invVerseNext").addEventListener("click", () => {
     const type = INV[activeState().inv.type] || INV["लग्न"];
     if (type.verses.length <= 1) { toast("या कार्यक्रमासाठी एकच काव्यपंक्ती उपलब्ध आहे."); return; }
