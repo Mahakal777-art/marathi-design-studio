@@ -1093,6 +1093,7 @@ def main():
             try:
                 page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 page.locator("#preview").wait_for(state="visible", timeout=15000)
+                page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
                 page.locator('.tabs [data-tab="business"]').click()
                 expect(page.locator("#activeStudioName")).to_have_text("बिझनेस बॅनर", timeout=15000)
                 expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)
