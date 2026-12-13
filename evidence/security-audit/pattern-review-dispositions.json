@@ -90,7 +90,7 @@
     },
     {
       "file": "tools/verify.mjs",
-      "line": 189,
+      "line": 278,
       "pattern": "fetch(",
       "classification": "loopback_test_request",
       "disposition": "CI verifier requests its own loopback static test server at 127.0.0.1."
