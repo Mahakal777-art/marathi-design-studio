@@ -11,6 +11,7 @@ browser-native APIs that are stubbed (print/share/clipboard) from real features.
 """
 from __future__ import annotations
 
+import base64
 import os
 import struct
 import sys
@@ -618,7 +619,32 @@ def main():
             page.screenshot(path=str(OUTPUT_DIR / "screenshots" / "business-editor-mobile-360.png"), full_page=True)
             with page.expect_download(timeout=15000) as download_info:
                 page.locator("#btnDownload").click()
-            assert download_info.value.suggested_filename.lower().endswith(".png"), "business poster download is not PNG"
+            download = download_info.value
+            assert download.suggested_filename.lower().endswith(".png"), "business poster download is not PNG"
+            downloaded_png = Path(download.path()).read_bytes()
+            png_idat(downloaded_png)
+            comparison = page.evaluate("""async ({pngBase64}) => {
+              const binary = atob(pngBase64);
+              const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+              const image = await createImageBitmap(new Blob([bytes], {type: "image/png"}));
+              const preview = document.querySelector("#preview");
+              const makePixels = (source, width, height) => {
+                const canvas = document.createElement("canvas");
+                canvas.width = width; canvas.height = height;
+                const context = canvas.getContext("2d", {willReadFrequently: true});
+                context.drawImage(source, 0, 0, width, height);
+                return context.getImageData(0, 0, width, height).data;
+              };
+              const expected = makePixels(preview, image.width, image.height);
+              const actual = makePixels(image, image.width, image.height);
+              let differentPixels = 0;
+              for (let i = 0; i < actual.length; i += 4) {
+                if (actual[i] !== expected[i] || actual[i+1] !== expected[i+1] ||
+                    actual[i+2] !== expected[i+2] || actual[i+3] !== expected[i+3]) differentPixels++;
+              }
+              return {equal: differentPixels === 0, differentPixels, width: image.width, height: image.height};
+            }""", {"pngBase64": base64.b64encode(downloaded_png).decode("ascii")})
+            assert comparison["equal"], f"downloaded PNG pixels differ from the visible poster preview: {comparison}"
             print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-mobile-360.png'}")
         check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
 
