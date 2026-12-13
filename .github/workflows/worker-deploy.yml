@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mds-preview-release-feature-model-3
+  cancel-in-progress: false
+
 jobs:
   ci:
     name: Required CI
@@ -46,6 +50,18 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/feature/model-3-local-business-offers"
           test "$(git rev-parse HEAD)" = "$BUILD_SHA"
           [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Reject superseded feature-branch commits before any Cloudflare changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_sha="$(git ls-remote --heads origin refs/heads/feature/model-3-local-business-offers | awk 'NR == 1 { print $1 }')"
+          test -n "$remote_sha"
+          if [[ "$remote_sha" != "$BUILD_SHA" ]]; then
+            echo "::error::Superseded preview commit $BUILD_SHA; current feature-branch HEAD is $remote_sha."
+            exit 1
+          fi
+          echo "PASS: this tested SHA is still the current feature-branch HEAD."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

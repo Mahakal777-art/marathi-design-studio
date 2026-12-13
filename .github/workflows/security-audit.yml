@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: mds-security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: mds-security-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   security:
