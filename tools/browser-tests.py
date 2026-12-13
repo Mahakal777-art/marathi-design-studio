@@ -63,6 +63,63 @@ def png_idat(data):
     return b"".join(chunks)
 
 
+def png_rgba_pixels(data):
+    """Decode non-interlaced 8-bit RGBA PNG pixels without browser color conversion."""
+    signature = bytes.fromhex("89504e470d0a1a0a")
+    if not data.startswith(signature):
+        raise AssertionError("image is not a PNG")
+    offset, width, height, bit_depth, color_type, interlace = 8, None, None, None, None, None
+    chunks = []
+    while offset + 12 <= len(data):
+        length = int.from_bytes(data[offset:offset + 4], "big")
+        kind = data[offset + 4:offset + 8]
+        payload = data[offset + 8:offset + 8 + length]
+        if len(payload) != length:
+            raise AssertionError("truncated PNG chunk")
+        if kind == b"IHDR":
+            width, height, bit_depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
+            if compression != 0 or filtering != 0:
+                raise AssertionError("unsupported PNG compression or filter method")
+        elif kind == b"IDAT":
+            chunks.append(payload)
+        offset += 12 + length
+        if kind == b"IEND":
+            break
+    if not chunks or bit_depth != 8 or color_type != 6 or interlace != 0:
+        raise AssertionError("PNG must use non-interlaced 8-bit RGBA pixels")
+    stride = width * 4
+    raw = zlib.decompress(b"".join(chunks))
+    if len(raw) != height * (stride + 1):
+        raise AssertionError("PNG decompressed pixel length is invalid")
+    pixels, previous, cursor = bytearray(), bytearray(stride), 0
+    for _ in range(height):
+        filter_type = raw[cursor]
+        row = bytearray(raw[cursor + 1:cursor + 1 + stride])
+        cursor += stride + 1
+        for index in range(stride):
+            left = row[index - 4] if index >= 4 else 0
+            up = previous[index]
+            upper_left = previous[index - 4] if index >= 4 else 0
+            if filter_type == 1:
+                predictor = left
+            elif filter_type == 2:
+                predictor = up
+            elif filter_type == 3:
+                predictor = (left + up) // 2
+            elif filter_type == 4:
+                estimate = left + up - upper_left
+                distances = (abs(estimate - left), abs(estimate - up), abs(estimate - upper_left))
+                predictor = (left, up, upper_left)[distances.index(min(distances))]
+            elif filter_type == 0:
+                predictor = 0
+            else:
+                raise AssertionError(f"unsupported PNG row filter: {filter_type}")
+            row[index] = (row[index] + predictor) & 0xff
+        pixels.extend(row)
+        previous = row
+    return width, height, bytes(pixels)
+
+
 def download_png(page):
     with page.expect_download(timeout=10000) as download_info:
         page.locator("#btnDownload").click()
@@ -628,28 +685,21 @@ def main():
             page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
             downloaded_png = Path(download.path()).read_bytes()
             png_idat(downloaded_png)
-            comparison = page.evaluate("""async ({pngBase64}) => {
-              const binary = atob(pngBase64);
-              const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-              const image = await createImageBitmap(new Blob([bytes], {type: "image/png"}));
-              const preview = document.querySelector("#preview");
-              const makePixels = (source, width, height) => {
-                const canvas = document.createElement("canvas");
-                canvas.width = width; canvas.height = height;
-                const context = canvas.getContext("2d", {willReadFrequently: true});
-                context.drawImage(source, 0, 0, width, height);
-                return context.getImageData(0, 0, width, height).data;
-              };
-              const expected = makePixels(preview, image.width, image.height);
-              const actual = makePixels(image, image.width, image.height);
-              let differentPixels = 0;
-              for (let i = 0; i < actual.length; i += 4) {
-                if (actual[i] !== expected[i] || actual[i+1] !== expected[i+1] ||
-                    actual[i+2] !== expected[i+2] || actual[i+3] !== expected[i+3]) differentPixels++;
-              }
-              return {equal: differentPixels === 0, differentPixels, width: image.width, height: image.height};
-            }""", {"pngBase64": base64.b64encode(downloaded_png).decode("ascii")})
-            assert comparison["equal"], f"downloaded PNG pixels differ from the visible poster preview: {comparison}"
+            preview_png = base64.b64decode(page.locator("#preview").evaluate("canvas => canvas.toDataURL('image/png').split(',')[1]"))
+            preview_width, preview_height, preview_pixels = png_rgba_pixels(preview_png)
+            download_width, download_height, download_pixels = png_rgba_pixels(downloaded_png)
+            assert (download_width, download_height) == (preview_width, preview_height), (
+                f"download dimensions differ from the visible poster preview: "
+                f"download={download_width}x{download_height}, preview={preview_width}x{preview_height}"
+            )
+            different_pixels = sum(
+                1 for offset in range(0, len(download_pixels), 4)
+                if download_pixels[offset:offset + 4] != preview_pixels[offset:offset + 4]
+            )
+            assert different_pixels == 0, (
+                f"downloaded PNG pixels differ from the visible poster preview: "
+                f"{different_pixels} pixels differ at {download_width}x{download_height}"
+            )
             print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-preview-mobile-360.png'}")
         check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
 
