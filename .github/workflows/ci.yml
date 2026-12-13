@@ -125,13 +125,13 @@ jobs:
           python tools/browser-tests.py 2>&1 | tee artifacts/browser-smoke.log
 
       - name: Run deployed Worker API and asset smoke
-        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        if: startsWith(github.ref, 'refs/heads/release/')
         env:
           LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
         run: python tools/live-worker-smoke.py
 
       - name: One-time live Model 3 CRUD and UPI pending smoke
-        if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && contains(github.event.head_commit.message, 'one-time-live-crud-smoke')
+        if: startsWith(github.ref, 'refs/heads/release/') && contains(github.event.head_commit.message, 'one-time-live-crud-smoke')
         timeout-minutes: 3
         env:
           LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev/
@@ -147,7 +147,7 @@ jobs:
 
       - name: Probe Pages preview service-worker availability
         id: pages_preview_probe
-        if: github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        if: startsWith(github.ref, 'refs/heads/release/')
         shell: bash
         run: |
           python - <<'PY'
@@ -185,7 +185,7 @@ jobs:
 
 
       - name: Audit Worker and Pages preview route and asset matrix (pre-deploy diagnostic)
-        if: always() && github.ref == 'refs/heads/feature/model-3-local-business-offers'
+        if: always() && startsWith(github.ref, 'refs/heads/release/')
         continue-on-error: true
         env:
           WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
@@ -219,7 +219,7 @@ jobs:
           PY
 
       - name: Run browser acceptance against the current Pages preview
-        if: github.ref == 'refs/heads/feature/model-3-local-business-offers' && steps.pages_browser_gate.outputs.accessible == 'true'
+        if: startsWith(github.ref, 'refs/heads/release/') && steps.pages_browser_gate.outputs.accessible == 'true'
         env:
           BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
           PLAYWRIGHT_OUTPUT_DIR: artifacts/pages-preview
