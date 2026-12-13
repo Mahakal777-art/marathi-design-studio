@@ -615,6 +615,10 @@ def main():
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "business editor clips horizontally at 360px"
             page.evaluate("() => document.fonts.ready")
             page.wait_for_timeout(350)
+            # The editor canvas includes selection handles; deselect before comparing the export
+            # with the artwork pixels so the test compares poster content, not editor chrome.
+            page.locator("#preview").click(position={"x": 2, "y": 2})
+            page.wait_for_timeout(200)
             OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
             with page.expect_download(timeout=15000) as download_info:
                 page.locator("#btnDownload").click()
