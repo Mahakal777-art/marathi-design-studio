@@ -1146,3 +1146,13 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Captured six Firecrawl screenshots at 360×800 (home and `?view=editor` for A/B/C). BrowserPair direct interaction testing could not start because the connected browser account had reached its monthly task-credit limit. All three embedded JavaScript blocks passed V8 syntax compilation; live input/download/share click behavior remains unverified in an interactive browser.
 - GitHub CI run `49087962860` and Security Audit run `49087962856` were still in progress at this checkpoint. Recheck both before claiming green. No test was skipped or weakened.
 - Remaining blocker: interactive browser E2E is pending available BrowserPair credits; the owner must choose A, B, or C before any selected concept is integrated into existing screens.
+
+
+## Design A home-screen checkpoint — 2026-12-13
+
+- Applied selected Design A ("सहज") to the root landing experience: warm-paper palette, terracotta action, Marathi-first typography, large local-business poster preview and retained entry points to the other three studios.
+- Added `docs/DESIGN_SYSTEM.md` for design tokens, typography, spacing, components and loading/empty/error states; appended reusable theme overrides to `css/experience.css`.
+- Cache-busted stylesheet URLs in root HTML; service-worker cache identity and editor module behavior remain unchanged.
+- Removed prototype route documents `design/a/index.html`, `design/b/index.html`, and `design/c/index.html`; existing editor, business-offer and owner routes are preserved.
+- Screenshots and test results remain pending until preview deployment is accessible; verify 360px and desktop before marking UI acceptance complete.
+- Scope: feature branch only; no production deployment, Worker migration, payment or customer-data mutation.
