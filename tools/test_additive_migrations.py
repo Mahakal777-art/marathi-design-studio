@@ -1,10 +1,15 @@
 import tempfile
 import unittest
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_additive_migrations import check
+checker_path = Path(__file__).resolve().with_name("check-additive-migrations.py")
+checker_spec = spec_from_file_location("check_additive_migrations", checker_path)
+if checker_spec is None or checker_spec.loader is None:
+    raise ImportError(f"cannot load migration checker: {checker_path}")
+checker = module_from_spec(checker_spec)
+checker_spec.loader.exec_module(checker)
+check = checker.check
 
 class AdditiveMigrationTests(unittest.TestCase):
     def test_accepts_create_index_and_add_column(self):
