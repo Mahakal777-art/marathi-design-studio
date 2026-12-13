@@ -1195,3 +1195,11 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - User confirmed the GitHub Actions `CLOUDFLARE_API_TOKEN` secret was updated after the 401 bookmark failure on tested SHA `36c6a950b50b1e21ff217b77398f71c9bbd477bb`.
 - Secret contents were not accessed or logged. The next feature-branch push is the verification trigger; require CI and security gates, additive-only migration gate, D1 bookmark, Worker then Pages deployment, matching deployed SHA, smoke tests, and Worker rollback on post-deploy failure.
 - Previous run `49090268329` stopped before any remote migration or deployment. Retry must independently verify that the updated Actions credential now authorizes the bookmark request.
+
+## 2026-12-13 — Preview release smoke correction
+
+- Latest inspected push run: `49131854456`, tested SHA `23f7a3e2d3cda0b4e9b2c5128d3d0cb355759dde`.
+- D1 Time Travel bookmark step passed; additive migration gate passed; preview D1 migrations and Worker/Pages deployments completed. Worker rollback restored the previous Worker version after post-deploy smoke failed.
+- Root cause: the workflow hard-coded a truncated Pages preview hostname. Wrangler returned the actual alias `https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev`; smoke requested `https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev/build-info.json` and received HTTP 404.
+- Correction in this commit: capture the alias emitted by Wrangler, validate its project/branch hostname, export it as `PAGES_BASE_URL`, and use that exact URL for all subsequent smoke and route checks. No secrets or production resources changed.
+- Awaiting the push-triggered run for this correction; verify D1 bookmark, both SHA identities, complete runtime/security checks, GATE-6 probe/cleanup, and rollback status before declaring preview complete.

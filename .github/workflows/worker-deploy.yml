@@ -36,7 +36,6 @@ jobs:
       WORKER_NAME: marathi-design-studio-platform
       PAGES_PROJECT: marathi-design-studio-preview
       WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
-      PAGES_BASE_URL: https://feature-model-3-local-busine.marathi-design-studio-preview.pages.dev
     steps:
       - name: Checkout the exact tested commit
         uses: actions/checkout@v4
@@ -197,7 +196,24 @@ jobs:
             --project-name "$PAGES_PROJECT" \
             --branch feature-model-3-local-business-offers \
             --commit-hash "$BUILD_SHA" \
-            --commit-message "Git SHA $BUILD_SHA"
+            --commit-message "Git SHA $BUILD_SHA" 2>&1 | tee "$RUNNER_TEMP/pages-deploy.log"
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          log = Path(os.environ["RUNNER_TEMP"], "pages-deploy.log").read_text(encoding="utf-8")
+          matches = re.findall(r"Deployment alias URL:\s*(https://\S+)", log)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one Pages deployment alias URL; found {len(matches)}.")
+          alias = matches[0].rstrip("\x1b[0m")
+          expected_suffix = ".marathi-design-studio-preview.pages.dev"
+          if not alias.startswith("https://feature-model-3-local-busine-") or not alias.endswith(expected_suffix):
+              raise SystemExit(f"Unexpected Pages preview alias hostname: {alias!r}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"PAGES_BASE_URL={alias}\n")
+          print(f"PASS: captured the exact Pages deployment alias for smoke tests: {alias}")
+          PY
 
       - name: Smoke test both deployed SHA identities and application health
         id: smoke
