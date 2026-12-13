@@ -197,10 +197,10 @@ def main():
             page.locator(".design-a-secondary").click()
             assert page.evaluate("location.hash") == "#studio-discovery"
             page.locator(".design-a-primary").click()
-            expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+            expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             for studio in ["quote", "biodata", "invite", "business"]:
                 page.locator(f'#studioCards [data-goto="{studio}"]').click()
-                expect(page.locator(f'.tabs [data-tab="{studio}"]')).to_have_class(__import__("re").compile(r"\\bactive\\b"))
+                expect(page.locator(f'.tabs [data-tab="{studio}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
             shared = page.evaluate("""() => {
               window.__designAShared = null;
               Object.defineProperty(navigator, "share", { configurable: true, value: async payload => { window.__designAShared = payload; } });
