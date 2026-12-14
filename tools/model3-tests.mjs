@@ -1,4 +1,5 @@
 import test from "node:test";
+import { buildBusinessPosterLayers } from "../js/core/business-poster-layouts.mjs";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
 import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg, sha256Hex } from "../worker/src/index.mjs";
@@ -473,4 +474,41 @@ test("service worker update and offline fallback are route-safe",()=>{
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
  assert.match(registerSource,/mds-sw-reload-v22/);
+});
+
+
+test("business poster variants produce six distinct palette layouts and omit empty optional content", () => {
+  const project = createStudioProject("business");
+  project.content.form = { ...project.content.form, bizName: "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट", bizHead: "", bizDesc: "", bizBadge: "", bizPrice: "", bizValid: "", bizPhone: "", bizOwner: "", bizAddress: "" };
+  const variants = ["retail-premium","retail-local","food-premium","food-local","salon-premium","salon-local"];
+  const backgrounds = new Set();
+  for (const posterTemplate of variants) {
+    project.content.state.biz.posterTemplate = posterTemplate;
+    const layers = buildBusinessPosterLayers(project);
+    const byId = new Map(layers.map(layer => [layer.id, layer]));
+    assert.ok(byId.has("business-name"));
+    assert.equal(byId.get("business-name").text, project.content.form.bizName);
+    assert.equal(byId.get("business-headline").visible, false, "empty headline is hidden");
+    assert.equal(byId.get("business-description").visible, false, "empty description is hidden");
+    assert.equal(byId.get("business-badge").visible, false, "empty badge is hidden");
+    assert.equal(byId.get("business-price").visible, false, "empty price is hidden");
+    assert.equal(byId.get("business-validity").visible, false, "empty validity is hidden");
+    assert.equal(byId.get("photo-biz").visible, false, "no empty photo placeholder is rendered");
+    assert.equal(byId.has("business-contact-strip"), false, "empty contact fields remove the footer band");
+    backgrounds.add(byId.get("business-background").fill);
+  }
+  assert.equal(backgrounds.size, 6, "each category/style combination has its own palette");
+});
+
+test("business poster photo and contact rows appear only when their fields exist", () => {
+  const project = createStudioProject("business");
+  project.content.form = { ...project.content.form, bizName: "हॉटेल महाराष्ट्र", bizHead: "घरगुती चव", bizPhone: "9876543210", bizAddress: "पुणे" };
+  project.content.state.biz.type = "हॉटेल";
+  project.content.assetIds.biz = "food-photo";
+  const layers = buildBusinessPosterLayers(project);
+  const byId = new Map(layers.map(layer => [layer.id, layer]));
+  assert.equal(byId.get("photo-biz").visible, true);
+  assert.equal(byId.get("business-phone").visible, true);
+  assert.equal(byId.get("business-address").visible, true);
+  assert.equal(byId.get("business-headline").visible, true);
 });
