@@ -109,7 +109,8 @@ export class CanvasRenderer {
       swastik(95,95,16,"#d7262a"); swastik(width-95,95,16,"#d7262a");
     } else if (studio === "invitation" && design.theme !== "bhakti") {
       marigold(140,height > 1400 ? height*.5 : height/2,18); marigold(width-140,height > 1400 ? height*.5 : height/2,18);
-    } else if (studio === "business" && design.theme !== "bhakti") {
+    } else if (studio === "business" && design.theme !== "bhakti" && !this.project.document?.layers?.some((layer) => layer.id === "business-header-panel")) {
+      // Poster templates draw their own header band; the old marigold corners would sit on top of it.
       marigold(100,height > 1400 ? 130 : 70,18); marigold(width-100,height > 1400 ? 130 : 70,18);
     }
   }

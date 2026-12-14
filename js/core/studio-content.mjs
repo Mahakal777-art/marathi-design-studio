@@ -231,6 +231,16 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
         }
       }
     }
+    // A business poster template owns its palette and type scale. When the chosen
+    // template changes (or an older poster has no palette marker yet), take the fresh
+    // colours, weights and sizes so the palette and reflowed rows really apply.
+    const paletteChanged = fresh.posterPalette && old.posterPalette !== fresh.posterPalette;
+    if (fresh.posterPalette) merged.posterPalette = fresh.posterPalette;
+    if (paletteChanged) {
+      for (const key of ["fill", "radius", "stroke", "strokeWidth", "fontFamily", "fontWeight", "fontSize", "minFontSize", "align", "lineHeight", "shadow"]) {
+        if (fresh[key] !== undefined) merged[key] = fresh[key];
+      }
+    }
     if (forceStyle) for (const [key, oldValue] of Object.entries(forceStyle)) if (fresh[key] !== undefined && merged[key] === oldValue) merged[key] = fresh[key];
     // Template layers follow the generated layout (rows move when fields are added)
     // unless the user moved or resized this layer by hand.

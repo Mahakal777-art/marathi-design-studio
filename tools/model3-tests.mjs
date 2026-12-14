@@ -470,7 +470,7 @@ test("API method inventory is declared once in Worker source",()=>{
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v26-business-poster-templates/);
+ assert.match(serviceWorker,/v27-local-fonts/);
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
@@ -489,12 +489,12 @@ test("business poster variants produce six distinct palette layouts and omit emp
     const byId = new Map(layers.map(layer => [layer.id, layer]));
     assert.ok(byId.has("business-name"));
     assert.equal(byId.get("business-name").text, project.content.form.bizName);
-    assert.equal(byId.get("business-headline").visible, false, "empty headline is hidden");
-    assert.equal(byId.get("business-description").visible, false, "empty description is hidden");
-    assert.equal(byId.get("business-badge").visible, false, "empty badge is hidden");
-    assert.equal(byId.get("business-price").visible, false, "empty price is hidden");
-    assert.equal(byId.get("business-validity").visible, false, "empty validity is hidden");
-    assert.equal(byId.get("photo-biz").visible, false, "no empty photo placeholder is rendered");
+    assert.equal(byId.has("business-headline"), false, "empty headline leaves no layer");
+    assert.equal(byId.has("business-description"), false, "empty description leaves no layer");
+    assert.equal(byId.has("business-badge"), false, "empty badge leaves no layer");
+    assert.equal(byId.has("business-price"), false, "empty price leaves no layer");
+    assert.equal(byId.has("business-validity"), false, "empty validity leaves no layer");
+    assert.equal(byId.has("photo-biz"), false, "no empty photo placeholder is rendered");
     assert.equal(byId.has("business-contact-strip"), false, "empty contact fields remove the footer band");
     backgrounds.add(byId.get("business-background").fill);
   }

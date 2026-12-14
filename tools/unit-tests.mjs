@@ -253,15 +253,16 @@ test("legacy default business poster geometry migrates to Design A without movin
     "business-address": { x: 80, y: h - (story ? 85 : 65), width: w - 160, height: 42 }
   };
   for (const layer of project.document.layers) if (oldBoxes[layer.id]) Object.assign(layer, oldBoxes[layer.id]);
+  project.content.form.bizHead = "आजची खास ऑफर";
   const name = project.document.layers.find((layer) => layer.id === "business-name");
   name.x = 108;
   syncStudioLayers(project);
   const byId = new Map(project.document.layers.map((layer) => [layer.id, layer]));
   assert.equal(byId.get("business-name").x, 108, "user-moved layer position is preserved");
-  assert.equal(byId.get("business-name").height, 172, "updated Design A name height migrates while the customized x position remains");
-  assert.equal(byId.get("business-description").visible, false, "empty description disappears instead of reserving space");
-  assert.equal(byId.get("business-headline").y, 250, "headline moves into the photo-free hero position");
-  assert.equal(byId.get("photo-biz").y, 250, "default product photo moves to the new layout");
+  assert.equal(byId.get("business-name").height, 115, "current poster name height migrates while the customized x position remains");
+  assert.equal(byId.has("business-description"), false, "empty description disappears instead of reserving space");
+  assert.equal(byId.get("business-headline").y, 297, "headline moves directly under the name band when there is no photo");
+  assert.equal(byId.has("photo-biz"), false, "a project with no photo upload gets no photo box or empty placeholder");
   assert.equal(project.content.state.biz.layoutVersion, 2);
   assert.ok(byId.has("photo-logo"), "new business logo layer is added during sync");
 });
@@ -294,9 +295,11 @@ test("invitation poster text rows never overlap on the square or story page", ()
 test("a hand-moved or hand-hidden business layer keeps that state when the poster re-lays out", () => {
   const project = createStudioProject("business");
   project.content.state.biz.layoutVersion = 2;
+  project.content.form.bizDesc = "बदललेला मजकूर";
   syncStudioLayers(project);
   const name = project.document.layers.find((layer) => layer.id === "business-name");
   const description = project.document.layers.find((layer) => layer.id === "business-description");
+  assert.ok(description, "a description layer exists while its field has text");
   name.x = 117; name.userMoved = true;
   description.visible = false; description.userHidden = true;
   description.text = "बदललेला मजकूर";
@@ -534,7 +537,7 @@ test("service worker bootstrap runs independently of app module initialization",
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   assert.ok(html.includes('<script src="/js/register-sw.js?v=22" defer></script>'));
-  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=26">'));
+  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=27">'));
   assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })'));
   assert.ok(bootstrap.includes('sw-bootstrap-loaded'));
   assert.ok(bootstrap.includes('sw-register-complete'));
