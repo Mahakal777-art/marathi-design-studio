@@ -1355,3 +1355,7 @@ Local product flows are stable and fully tested. Release remains a candidate for
 - Owner 15-minute session expiry over real time (logout revocation and tamper rejection are tested).
 - Real bank credit: never claimed. UTR submission keeps the order `pending` until the owner verifies.
 - Physical-phone QA.
+
+### Preview deploy gate — retry fix
+- Run `49330819429` deployed the Worker from `f93fa63` at 16:12:45 and uploaded Pages, then failed at 16:12:59 with `Worker SHA mismatch ('867a77e…', 'f93fa63…')`: the smoke read `/api/health` 14 s after the upload, before the new version reached every edge location. The Pages check already retried; the Worker check did not.
+- The Worker check now retries for up to 60 s and still asserts the exact SHA, health status and all three bindings. The workflow then rolled back automatically as designed, so the live Worker was back on `867a77e` after the failure.

@@ -245,10 +245,25 @@ jobs:
                       raise RuntimeError(f"{url}: HTTP {response.status}")
                   return json.loads(response.read())
 
-          health = read_json(worker)
-          assert health.get("commit_sha") == expected, ("Worker SHA mismatch", health.get("commit_sha"), expected)
-          assert health.get("status") == "ok", ("Worker unhealthy", health)
-          assert health.get("assets") is True and health.get("db") is True and health.get("analytics") is True, "Worker binding health check failed"
+          # A fresh Worker version needs a few seconds to reach every edge location.
+          # Retry the exact-SHA check before failing; the assertion is unchanged.
+          worker_error = None
+          for attempt in range(12):
+              try:
+                  health = read_json(worker)
+                  if health.get("commit_sha") == expected:
+                      assert health.get("status") == "ok", ("Worker unhealthy", health)
+                      assert health.get("assets") is True and health.get("db") is True and health.get("analytics") is True, "Worker binding health check failed"
+                      print("PASS: Worker exposes the exact commit SHA:", expected)
+                      break
+                  worker_error = f"Worker SHA mismatch: {health.get('commit_sha')!r} != {expected!r}"
+              except Exception as error:
+                  worker_error = str(error)
+              print(f"Worker SHA smoke attempt {attempt + 1}/12: {worker_error}")
+              if attempt < 11:
+                  time.sleep(5)
+          else:
+              raise RuntimeError(worker_error or "Worker SHA verification failed")
 
           last_error = None
           for attempt in range(12):
