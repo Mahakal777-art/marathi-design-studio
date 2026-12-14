@@ -1,5 +1,6 @@
 import test from "node:test";
 import { buildBusinessPosterLayers } from "../js/core/business-poster-layouts.mjs";
+import { createStudioProject } from "../js/core/studio-content.mjs";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
 import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg, sha256Hex } from "../worker/src/index.mjs";
@@ -469,7 +470,7 @@ test("API method inventory is declared once in Worker source",()=>{
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v25-offer-error-messages/);
+ assert.match(serviceWorker,/v26-business-poster-templates/);
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
