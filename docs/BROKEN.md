@@ -28,6 +28,8 @@ and the local static app. Each item is one line. Status updates as fixes land.
 
 - [x] FIXED 2026-12-14: a failed publish said "check your internet" for every server refusal. The offer panel now shows the real reason in Marathi (active-offer limit, rate limit, not found, wrong owner code), and an error response without JSON shows its HTTP status. Checked with mocked 400, 429 and 503 responses (`tools/diag-publish-error.py`).
 
+- [x] Re-verified 2026-12-14 after the `49b7a5c` deploy: owner console `/owner` returns 200, is not indexable, embeds no secret, the login form is reachable and a wrong token shows `Owner authorization required.` while the dashboard stays closed. The owner payment API refuses anonymous and wrong-token callers with 403. Checked by `tools/owner-console-live-check.py` (11/11).
+
 ## Not yet tested
 - [x] Live preview payment, customer side, 2026-12-14: created a synthetic offer and two UPI orders on the deployed preview. Amount 9900 paise INR, UPI intent with VPA and amount, QR SVG 200, public page 200, poster SVG 200, synthetic UTR accepted as `pending` (202), same UTR on a second order refused (409). Owner approve/reject/reverse on the preview is still untested: it needs the owner secret, which must not be read. All created rows deleted; verified 0 payment orders and 0 entitlements left.
 - [x] 15-minute owner session expiry checked in real time, 2026-12-14 (`tools/session-expiry-test.py`): login returned a session valid for 899,957 ms. At 15.5 real minutes the same token was refused with 403 "Owner session expired or invalid." A made-up token and the raw admin token were both refused with 403 while the session was fresh.
@@ -37,7 +39,8 @@ and the local static app. Each item is one line. Status updates as fixes land.
 - [x] `/owner` console and payment flow tested locally with synthetic data (`wrangler dev --local`, fake secrets): 17 API checks and 11 UI checks pass, including verify, reject, reverse, reused UTR and revoked session. No real money, no live secrets. Re-run 2026-12-14 on the current working tree.
 - [ ] `/owner` console and payment flow on the live preview (only the local synthetic run is done).
 
-- [ ] Share sheet, print/PDF, install prompt, offline mode on a real phone.
+- [ ] Share sheet, print/PDF, install prompt, offline mode on a real phone. Device checklist is in `docs/EXECUTION_HANDOVER.md` checkpoint 6.
+- [ ] Owner approve/reject/reverse on the deployed preview: BLOCKED. Needs a signed-in owner session; the admin secret must not be read or typed into a test.
 - [ ] Service-worker cache behaviour after this deploy.
 
 ## Environment note

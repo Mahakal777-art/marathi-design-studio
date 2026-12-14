@@ -1385,3 +1385,35 @@ Local product flows are stable and fully tested. Release remains a candidate for
 
 ### Item 4 — physical-phone QA
 - Not started: no real device is available in this session. Blocked on the owner.
+
+## Checkpoint 6 — 2026-12-14 re-verification (no code change)
+
+**State:** branch HEAD `49b7a5cb34f7c1fcce86996dcc3b4aad11addc27`, clean tree, CI run `49345269237` success.
+
+### Re-verified against the current deployment
+- Worker `/api/health`: `status ok`, `commit_sha 49b7a5c…`, `assets`/`db`/`analytics` true.
+- Pages deployment `6a66df37-27c8-4775-9eeb-92b989143f67`, source `49b7a5c`, URL https://6a66df37.marathi-design-studio-preview.pages.dev; `build-info.json` = `49b7a5c…`; `/` returns 200.
+- `npm test` 32/32; `npm run test:model3` 36/36.
+- `BASE_URL=https://6a66df37… tools/live-flow.py`: 12/12 (publish, public page 200, poster SVG, QR SVG, update, delete, deleted link 404, no page errors).
+- `BASE_URL=https://6a66df37… tools/browser-tests.py`: **56 PASS / 0 FAIL / 0 BLOCKED**.
+
+### Owner console, without the secret
+- New tool `tools/owner-console-live-check.py`: 11/11. `/owner` 200, noindex, no secret in the page, login form present; wrong token shows `Owner authorization required.` and keeps the dashboard closed; anonymous and wrong-token admin API calls return 403; the session endpoint rejects a bare GET with 405.
+- Note: the default Python `urllib` user agent is blocked by Cloudflare with `error code: 1010`; the tool now sends its own user agent so responses come from the application.
+- **BLOCKED:** approve, reject and reverse need a real owner session. The `ADMIN_VERIFICATION_TOKEN` secret must not be read, printed or typed into a test, so this stays with the owner. Local coverage exists: `tools/local-flow-test.py` 17/17 and `tools/local-ui-flow.py` 11/11.
+
+### Leftover preview record — preserved, unchanged
+- Business `294ac2b09a7371385418818a5bd03eb0`, offer `c23523b915c7e08396b90c26abe491fe`, offer id `f1f4272a5ba8f5096682e47f96662d2a`, state `published`, version 1, published/updated `1797222014479`, name still `3F3F3F3F3F3F203F3F3F3F3F` (`?????? ?????`), phone `+919876500009`, 0 offer events, 1 poster asset, 0 payment orders.
+- No delete or update was performed. It stays until the owner approves.
+
+### Physical-phone QA — BLOCKED, no device
+Device-side checks to run by hand at 360–390 px wide:
+1. Open https://6a66df37.marathi-design-studio-preview.pages.dev in Chrome on the phone.
+2. Type Marathi text with the phone keyboard in बिझनेस बॅनर; confirm the preview updates and glyphs are not boxes.
+3. Take a photo with the camera, upload it, crop and zoom; confirm the poster shows it.
+4. Download the PNG; open it from the phone gallery and check the text is sharp.
+5. Publish an offer; open the public link, tap the phone number, tap "शेअर".
+6. Use "पोस्टर डाउनलोड करा" and "WhatsApp पेमेंट सूचना"; check the share sheet and the saved files.
+7. Reload in airplane mode and confirm the app shell opens offline.
+8. Add to home screen and confirm the icon, name and full-screen launch.
+9. Rotate the phone and pinch the preview; check no control is clipped.
