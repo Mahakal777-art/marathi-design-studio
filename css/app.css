@@ -54,7 +54,7 @@ a{color:var(--indigo2)}
 .tab svg{width:18px;height:18px}
 /* Ads */
 .ad{background:#fff;border:1px dashed #d9cfb5;border-radius:12px;color:#aaa;font-size:12px;display:grid;place-items:center;text-align:center;min-height:90px;margin:12px 0;overflow:hidden}
-.ad:empty::after{content:"जाहिरात"}
+.ad:empty{display:none}
 .ad-sticky{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;border-radius:0;min-height:50px;max-height:100px;border:0;border-top:1px solid var(--line);display:none;background:#fff}
 body.has-sticky{padding-bottom:60px}
 /* Studio layout */
