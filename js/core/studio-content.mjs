@@ -208,7 +208,7 @@ const CONTACT_TEXT_LAYER_IDS = ["business-phone", "business-owner", "business-ad
 
 export function syncStudioLayers(project, { forceStyle = null } = {}) {
   if (project.content?.template === "starter") return project;
-  const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 3;
+  const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 2;
   const legacyBoxes = migrateBusinessLayout ? legacyBusinessDefaultGeometry(project) : null;
   const generated = buildStudioLayers(project);
   const current = new Map((project.document.layers || []).map((layer) => [layer.id, layer]));
@@ -257,7 +257,7 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
   if (migrateBusinessLayout) {
     project.content.state ||= {};
     project.content.state.biz ||= {};
-    project.content.state.biz.layoutVersion = 3;
+    project.content.state.biz.layoutVersion = 2;
   }
   return project;
 }
