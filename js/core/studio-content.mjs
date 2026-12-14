@@ -1,5 +1,6 @@
 import { createProject, createTextLayer, createRectLayer, createImageLayer, createId, CANVAS_PRESETS, deepClone } from "./project-model.mjs";
 import { DEFAULT_LEGACY_STATE, QUOTES, INV, BIZ, BD_IDS, INV_IDS, BIZ_IDS } from "../data/legacy-data.mjs";
+import { buildBusinessPosterLayers } from "./business-poster-layouts.mjs";
 
 export const STUDIO_IDS = ["quote", "biodata", "invitation", "business"];
 export const STUDIO_TITLES = { quote: "सुविचार कार्ड", biodata: "लग्न बायोडाटा", invitation: "आमंत्रण पत्रिका", business: "बिझनेस बॅनर" };
@@ -168,44 +169,7 @@ function makeInvitation(project) {
   return layers;
 }
 
-function makeBusiness(project) {
-  const { width: w, height: h } = project.document.size, story = h > 1400;
-  const form = project.content.form, state = project.content.state, bizType = state.biz.type;
-  const category = BIZ[bizType] || BIZ["खास ऑफर"];
-  const headerY = story ? 110 : 52, nameY = story ? 145 : 76;
-  const nameHeight = story ? 184 : 176, photoY = story ? 350 : 250;
-  const photoHeight = story ? 430 : 290, logoSize = story ? 132 : 112;
-  const contentY = photoY + photoHeight + (story ? 24 : 18);
-  const footerTop = h - (story ? 270 : 215);
-  const priceY = story ? h - 420 : contentY + 208;
-  const validityY = story ? h - 330 : contentY + 262;
-  const layers = [
-    panel("business-header-panel", "व्यवसाय शीर्षक पट्टी", 42, headerY, w - 84, nameHeight + 18, "rgba(255,250,241,.94)", "rgba(185,77,53,.45)", 26, 2),
-    photoLayer(project, "logo", { x: 76, y: nameY + 8, width: logoSize, height: logoSize }, { shape: "circle", zoomState: state.logo || {}, name: "व्यवसायाचा लोगो" }),
-    t("business-name", "दुकान / व्यवसायाचे नाव", form.bizName || "तुमच्या दुकानाचे नाव", 195, nameY + 2, w - 265, nameHeight - 4,
-      { contentKey: "form.bizName", fill: "#26372e", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 46, minFontSize: 14, align: "center", shadow: false, lineHeight: 1.28 }),
-    photoLayer(project, "biz", { x: 120, y: photoY, width: w - 240, height: photoHeight }, { shape: "rect", zoomState: state.biz || {}, name: "उत्पादन / दुकान फोटो" }),
-    panel("business-content-panel", "ऑफर मजकूर पट्टी", 60, contentY - 24, w - 120, Math.max(140, footerTop - contentY - 4), "rgba(255,250,241,.92)", "rgba(185,77,53,.28)", 22, 3),
-    t("business-headline", "मुख्य हेडलाइन", form.bizHead || "खास ऑफर!", 80, contentY, w - 160, story ? 150 : 112,
-      { contentKey: "form.bizHead", fill: category.accent, fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 68, minFontSize: 22, align: "center", shadow: true, lineHeight: 1.3 }),
-    t("business-description", "वर्णन / वस्तूंची यादी", form.bizDesc || "", 100, contentY + (story ? 165 : 122), w - 200, story ? 235 : 84,
-      { contentKey: "form.bizDesc", fill: "#26372e", fontSize: 29, minFontSize: 16, align: "center", shadow: false, lineHeight: 1.45 }),
-    t("business-badge", "ऑफर बॅज", form.bizBadge || category.badge, w - 270, photoY + 20, 170, 126,
-      { contentKey: "form.bizBadge", fill: "#fffaf1", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 34, minFontSize: 16, align: "center", shadow: true }),
-    t("business-price", "किंमत", form.bizPrice || "", 100, priceY, w - 200, 54,
-      { contentKey: "form.bizPrice", fill: "#b94d35", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 44, minFontSize: 20, align: "center" }),
-    t("business-validity", "वैधता", form.bizValid ? `⏳ ${form.bizValid}` : "", 100, validityY, w - 200, 44,
-      { contentKey: "form.bizValid", fill: "#26372e", fontSize: 24, minFontSize: 16, align: "center" }),
-    panel("business-contact-strip", "संपर्क पट्टी", 42, footerTop, w - 84, story ? 195 : 170, category.accent, null, 24, 20),
-    t("business-phone", "फोन / WhatsApp", form.bizPhone ? `📞 ${form.bizPhone}` : "📞 तुमचा फोन नंबर", 72, footerTop + 22, w - 144, 62,
-      { contentKey: "form.bizPhone", fill: "#ffffff", fontSize: 38, minFontSize: 20, align: "center", fontWeight: 800, zIndex: 21 }),
-    t("business-owner", "मालकाचे नाव", form.bizOwner || "", 72, footerTop + 88, w - 144, 40,
-      { contentKey: "form.bizOwner", fill: "#ffffff", fontSize: 23, minFontSize: 16, align: "center", zIndex: 21 }),
-    t("business-address", "पत्ता", form.bizAddress || "", 72, footerTop + 128, w - 144, 38,
-      { contentKey: "form.bizAddress", fill: "#ffffff", fontSize: 21, minFontSize: 15, align: "center", zIndex: 21 })
-  ];
-  return layers;
-}
+function makeBusiness(project) { return buildBusinessPosterLayers(project); }
 
 export function buildStudioLayers(project) {
   switch (project.studioId) {
@@ -244,7 +208,7 @@ const CONTACT_TEXT_LAYER_IDS = ["business-phone", "business-owner", "business-ad
 
 export function syncStudioLayers(project, { forceStyle = null } = {}) {
   if (project.content?.template === "starter") return project;
-  const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 2;
+  const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 3;
   const legacyBoxes = migrateBusinessLayout ? legacyBusinessDefaultGeometry(project) : null;
   const generated = buildStudioLayers(project);
   const current = new Map((project.document.layers || []).map((layer) => [layer.id, layer]));
@@ -293,7 +257,7 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
   if (migrateBusinessLayout) {
     project.content.state ||= {};
     project.content.state.biz ||= {};
-    project.content.state.biz.layoutVersion = 2;
+    project.content.state.biz.layoutVersion = 3;
   }
   return project;
 }

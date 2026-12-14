@@ -239,7 +239,17 @@ function renderStudioChoices() {
   renderChoiceButtons("#invTypes", Object.keys(INV), state.inv?.type, "inv-type");
   renderChoiceButtons("#bizTypes", Object.keys(BIZ), state.biz?.type, "biz-type");
   renderBusinessThemes();
+  renderBusinessPosterTemplates();
   renderThemes(); renderFontChoices(); renderColors();
+}
+function renderBusinessPosterTemplates() {
+  const root = $("#businessPosterTemplates"); if (!root) return;
+  const selected = activeState().biz?.posterTemplate || "retail-premium";
+  root.querySelectorAll("[data-poster-template]").forEach((button) => {
+    const active = button.dataset.posterTemplate === selected;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 function renderBusinessThemes() {
   const selected = activeDesign().theme || "paithani";
@@ -577,6 +587,12 @@ function bindStudioForms() {
   $("#btnDice").addEventListener("click", () => { void randomQuote().catch((error) => appError("नवीन सुविचार तयार करता आला नाही.", error)); });
   $("#invTypes").addEventListener("click", (event) => { const button = event.target.closest("[data-inv-type]"); if (button) handleStudioTypeChange("invitation", button.dataset.invType); });
   $("#bizTypes").addEventListener("click", (event) => { const button = event.target.closest("[data-biz-type]"); if (button) handleStudioTypeChange("business", button.dataset.bizType); });
+  $("#businessPosterTemplates")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-poster-template]");
+    if (!button) return;
+    mutateProject(() => { activeState().biz.posterTemplate = button.dataset.posterTemplate; });
+    renderBusinessPosterTemplates();
+  });
   $("#bizThemes")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-biz-theme]");
     if (!button) return;

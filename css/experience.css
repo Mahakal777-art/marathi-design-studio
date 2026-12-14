@@ -501,3 +501,21 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 .business-theme-chip[data-biz-theme="mumbai"] i:nth-child(1){background:#245c76}.business-theme-chip[data-biz-theme="mumbai"] i:nth-child(2){background:#d1b17c}.business-theme-chip[data-biz-theme="mumbai"] i:nth-child(3){background:#e9f0e8}
 .business-editor-view .business-type-grid .chip{overflow-wrap:anywhere}
 @media(max-width:380px){.business-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-theme-chip{min-height:40px;padding:7px 8px}.business-editor-view .panel-b{padding:12px}}
+
+/* Business poster template selector */
+.business-poster-picker{margin:16px 0 20px;padding:15px;border:1px solid #e2e6e2;border-radius:16px;background:#fffaf1}
+.business-poster-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;color:#26372e}
+.business-poster-picker-heading strong{font-size:14px}.business-poster-picker-heading span{font-size:11px;color:#6c746b}
+.business-poster-template-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.business-poster-template{min-width:0;display:flex;flex-direction:column;gap:7px;text-align:left;padding:7px;border:2px solid #dce3d8;border-radius:12px;background:#fff;color:#26372e}
+.business-poster-template.active{border-color:#b94d35;box-shadow:0 0 0 2px rgba(185,77,53,.12)}
+.business-poster-template>span:last-child{display:grid;gap:2px}.business-poster-template>span:last-child b{font-size:11px}.business-poster-template small{font-size:10px;color:#6c746b}
+.poster-thumb{aspect-ratio:4/5;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:8px;overflow:hidden;text-align:center;border-radius:7px;color:#fff}
+.poster-thumb b{font-size:clamp(9px,1.2vw,14px);font-weight:900}.poster-thumb strong{font-size:clamp(13px,1.7vw,20px);line-height:1.25;font-weight:900}.poster-thumb i{font-size:9px;font-style:normal;padding:4px 7px;border-radius:99px;background:rgba(255,255,255,.2)}
+.poster-thumb-retail-premium{background:linear-gradient(155deg,#143e2b,#28734a 60%,#e0a82f)}
+.poster-thumb-retail-local{background:linear-gradient(155deg,#fff4d6,#e8b84e 60%,#bd3e2f);color:#38271c}
+.poster-thumb-food-premium{background:linear-gradient(155deg,#24130e,#69331c 62%,#d89c39)}
+.poster-thumb-food-local{background:linear-gradient(155deg,#fff1d8,#c65c32 60%,#8b291d)}
+.poster-thumb-salon-premium{background:linear-gradient(155deg,#fbe4e7,#d16a85 65%,#7d2547);color:#4e1830}
+.poster-thumb-salon-local{background:linear-gradient(155deg,#253b69,#467cb2 65%,#e7c58d)}
+@media(max-width:480px){.business-poster-template-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.business-poster-template{padding:5px}.business-poster-template small{font-size:9px}.business-poster-picker{padding:10px}}
