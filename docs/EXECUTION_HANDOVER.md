@@ -537,10 +537,10 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:432` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
 | `tools/model3-tests.mjs:459` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
-| `worker/src/index.mjs:289` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
-| `worker/src/index.mjs:319` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
-| `worker/src/index.mjs:359` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
-| `worker/src/index.mjs:439` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `worker/src/index.mjs:291` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
+| `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
+| `worker/src/index.mjs:361` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
+| `worker/src/index.mjs:441` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
 
 ### Alert feature availability
 
@@ -1296,3 +1296,9 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Done: fixed offer action buttons unreachable at 360px (token widened the grid), publish failure status, public offer page Design A + phone, poster redesign, font and text-colour chips, business type chips. Commits f94696f, 94d2904 and the next one.
 - Broken: local `npm test` fails 2 CRLF-only assertions on this Windows checkout (CI passes); layer select/bring-forward not yet confirmed; payment and `/owner` untested.
 - Next: push, check CI, verify the new offer flow at 360px on the live preview, then continue docs/BROKEN.md from the top.
+
+## Checkpoint 2 — 2026-12-14
+
+- Done: live core flow verified 12/12 (publish, public page, poster, QR, update, delete, 404); font/colour/business-type chips fixed; ad placeholders hidden; project fields stack at 360px; Marathi error messages; UTR reuse now 409. Local synthetic payment/owner run: 17 API + 12 UI checks pass. Worker CSS/JS deployed via CI run 49215929854 (success).
+- Broken: P2 only — owner console still English + old violet palette, editor offer panel dense. Live payment flow not tested (local only).
+- Next: commit the UTR and message fixes, push, check CI, then restyle the owner console to Design A.

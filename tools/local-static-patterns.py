@@ -24,7 +24,7 @@ findings = []
 for path in sorted(Path(".").rglob("*")):
     if not path.is_file() or path.suffix not in {".js", ".mjs", ".html"}:
         continue
-    if any(part in {".git", "node_modules", "test-results"} for part in path.parts):
+    if any(part in {".git", "node_modules", "test-results", ".wrangler"} for part in path.parts):
         continue
     try:
         lines = path.read_text(encoding="utf-8").splitlines()

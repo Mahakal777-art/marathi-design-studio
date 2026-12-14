@@ -3,3 +3,6 @@ test-results/
 playwright-report/
 __pycache__/
 *.py[cod]
+
+.dev.vars
+worker/.wrangler/

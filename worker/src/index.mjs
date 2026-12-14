@@ -192,6 +192,8 @@ async function submitUtr(req,env,ref){
  const input=await readBody(req,2048),utr=validateUtr(input.utr),now=Date.now(),order=await env.DB.prepare("SELECT id,status,utr FROM payment_orders WHERE payment_ref=?").bind(ref).first();
  if(!order)return fail("Payment reference not found.",404);
  if(order.status!=="pending"||order.utr)return fail("UTR already submitted or order is not pending.",409);
+ const reused=await env.DB.prepare("SELECT 1 AS used FROM payment_orders WHERE utr_normalized=? AND payment_ref<>? LIMIT 1").bind(utr,ref).first();
+ if(reused)return fail("This UTR is already recorded on another payment order.",409);
  const changed=await env.DB.batch([
   env.DB.prepare("UPDATE payment_orders SET utr=?,utr_normalized=?,utr_submitted_at=? WHERE payment_ref=? AND status='pending' AND utr IS NULL").bind(String(input.utr).trim(),utr,now,ref),
   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'utr_submitted','merchant','Customer-submitted UTR; not verified by bank statement.',? FROM payment_orders WHERE payment_ref=? AND status='pending' AND utr_normalized=? AND utr_submitted_at=?").bind(randomHex(),now,ref,utr,now),

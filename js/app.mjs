@@ -743,19 +743,19 @@ async function submitPaymentUtr(){
 }
 function bindOfferControls(){
  $("#bizApplyTemplatePack").addEventListener("click",()=>{const id=$("#bizTemplatePack").value;if(!id){toast("आधी टेम्पलेट पॅक निवडा.");return;}const updated=applyBusinessTemplate(activeForm(),id);mutateProject(()=>Object.assign(activeForm(),updated));hydrateForm();toast("मराठी टेम्पलेट मजकूर भरला.");});
- $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>{offerStatus("ऑफर प्रकाशित करता आली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.","error");appError(error.message,error);}));
- $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>{offerStatus("ऑफर अपडेट करता आली नाही. पुन्हा प्रयत्न करा.","error");appError(error.message,error);}));
- $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError(error.message,error)));
- $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError(error.message,error)));
+ $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>{const message="ऑफर प्रकाशित करता आली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.";offerStatus(message,"error");appError(message,error);}));
+ $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>{const message="ऑफर अपडेट करता आली नाही. पुन्हा प्रयत्न करा.";offerStatus(message,"error");appError(message,error);}));
+ $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError("ऑफर बंद करता आली नाही. पुन्हा प्रयत्न करा.",error)));
+ $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError("ऑफर हटवता आली नाही. पुन्हा प्रयत्न करा.",error)));
  $("#btnCopyOfferLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#offerPublicLink").href);toast("ऑफर लिंक कॉपी झाली.");}catch{appError("लिंक कॉपी करता आली नाही.");}});
  $("#btnCopyOfferOwnerToken").addEventListener("click",async()=>{const token=$("#offerOwnerTokenValue").textContent;if(!token)return;try{await navigator.clipboard.writeText(token);$("#offerOwnerTokenPanel").hidden=true;$("#offerOwnerTokenValue").textContent="";toast("व्यवस्थापन कोड कॉपी झाला. तो सुरक्षित ठेवा.");}catch{appError("व्यवस्थापन कोड कॉपी करता आला नाही.");}});
  $("#btnShareOfferLink").addEventListener("click",async()=>{const link=$("#offerPublicLink").href;try{if(navigator.share)await navigator.share({title:"व्यवसायाची ऑफर",url:link});else window.open("https://wa.me/?text="+encodeURIComponent(link),"_blank","noopener,noreferrer");}catch(error){if(error.name!=="AbortError")appError("लिंक शेअर करता आली नाही.",error);}});
- $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError(error.message,error)));
- $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError(error.message,error)));
+ $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError("पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा.",error)));
+ $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError("पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा.",error)));
  $("#btnCopyPaymentReference").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#btnCopyPaymentReference").dataset.reference||"");toast("पेमेंट रेफरन्स कॉपी झाला.");}catch{appError("रेफरन्स कॉपी करता आला नाही.");}});
  $("#btnCopyPaymentVpa").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#paymentVpa").textContent);toast("UPI ID कॉपी झाला.");}catch{appError("UPI ID कॉपी करता आला नाही.");}});
  $("#btnSharePaymentInstructions").addEventListener("click",()=>{const message=$("#btnSharePaymentInstructions").dataset.message||"";if(!message)return;window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");});
- $("#btnSubmitUtr").addEventListener("click",()=>void submitPaymentUtr().catch(error=>appError(error.message,error)));
+ $("#btnSubmitUtr").addEventListener("click",()=>void submitPaymentUtr().catch(error=>appError("बँक व्यवहार क्रमांक नोंदवता आला नाही. कृपया तपासून पुन्हा प्रयत्न करा.",error)));
  const slug=activePublishedOffer();if(slug)showOfferLink(slug,location.origin+"/o/"+slug);
 }
 
