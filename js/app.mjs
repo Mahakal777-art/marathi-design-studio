@@ -731,8 +731,8 @@ async function submitPaymentUtr(){
 }
 function bindOfferControls(){
  $("#bizApplyTemplatePack").addEventListener("click",()=>{const id=$("#bizTemplatePack").value;if(!id){toast("आधी टेम्पलेट पॅक निवडा.");return;}const updated=applyBusinessTemplate(activeForm(),id);mutateProject(()=>Object.assign(activeForm(),updated));hydrateForm();toast("मराठी टेम्पलेट मजकूर भरला.");});
- $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>appError(error.message,error)));
- $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>appError(error.message,error)));
+ $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>{offerStatus("ऑफर प्रकाशित करता आली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.","error");appError(error.message,error);}));
+ $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>{offerStatus("ऑफर अपडेट करता आली नाही. पुन्हा प्रयत्न करा.","error");appError(error.message,error);}));
  $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError(error.message,error)));
  $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError(error.message,error)));
  $("#btnCopyOfferLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#offerPublicLink").href);toast("ऑफर लिंक कॉपी झाली.");}catch{appError("लिंक कॉपी करता आली नाही.");}});
