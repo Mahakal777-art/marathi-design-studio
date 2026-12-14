@@ -25,7 +25,7 @@ export function buildBusinessPosterLayers(project){
  const category=categoryFor(biz.type),style=String(biz.posterTemplate||"retail-premium").endsWith("-local")?"local":"premium";
  const key=category+"-"+style,p=PALETTES[key]||PALETTES["retail-premium"];
  const {width:w,height:h}=project.document.size,story=h>1400,margin=Math.round(w*.065),cw=w-margin*2;
- const top=story?110:55,nameY=story?150:80,nameH=story?184:172,photoY=story?360:250,photoH=story?430:340;
+ const portrait=h>w*1.08,top=story?110:55,nameY=story?150:80,nameH=story?184:172,photoY=story?360:250,photoH=story?430:(portrait?300:220);
  const hasPhoto=!!project.content.assetIds?.biz,hasLogo=!!project.content.assetIds?.logo;
  const footerH=story?190:150,footerY=h-footerH;
  const layers=[rect("business-background",0,0,w,h,p.bg,0),
@@ -35,12 +35,12 @@ export function buildBusinessPosterLayers(project){
   image(project,"biz","photo-biz",hasPhoto?120:margin,photoY,hasPhoto?w-240:cw,photoH,4)
  ];
  let y=hasPhoto?photoY+photoH+22:photoY;
- const headline=txt("business-headline","मुख्य हेडलाइन",f.bizHead,margin,y,cw,story?150:130,{fill:p.accent,size:Math.round(w*(hasPhoto?.07:.095)),min:20,weight:900,line:1.15,z:10});
- if(headline.visible){layers.push(headline);y+=story?160:140;}
- const badge=txt("business-badge","ऑफर बॅज",f.bizBadge,margin,y,cw,story?105:90,{fill:p.ink,size:Math.round(w*.052),min:18,weight:900,z:11});
- if(badge.visible){layers.push(rect("business-badge-panel",margin,y,cw,story?108:94,p.soft,6),badge);y+=story?124:108;}
- const desc=txt("business-description","वर्णन / वस्तूंची यादी",f.bizDesc,margin+8,y,cw-16,story?210:150,{fill:p.paper,size:Math.round(w*.029),min:14,weight:600,line:1.4,z:10});
- if(desc.visible){layers.push(desc);y+=story?220:160;}
+ const headline=txt("business-headline","मुख्य हेडलाइन",f.bizHead,margin,y,cw,story?150:(portrait?130:108),{fill:p.accent,size:Math.round(w*(hasPhoto?.07:.095)),min:20,weight:900,line:1.15,z:10});
+ if(headline.visible){layers.push(headline);y+=story?160:(portrait?140:116);}
+ const badge=txt("business-badge","ऑफर बॅज",f.bizBadge,margin,y,cw,story?105:(portrait?90:72),{fill:p.ink,size:Math.round(w*.052),min:18,weight:900,z:11});
+ if(badge.visible){layers.push(rect("business-badge-panel",margin,y,cw,story?108:(portrait?94:76),p.soft,6),badge);y+=story?124:(portrait?108:84);}
+ const desc=txt("business-description","वर्णन / वस्तूंची यादी",f.bizDesc,margin+8,y,cw-16,story?210:(portrait?150:110),{fill:p.paper,size:Math.round(w*.029),min:12,weight:600,line:1.35,z:10});
+ if(desc.visible){layers.push(desc);y+=story?220:(portrait?160:118);}
  const price=txt("business-price","किंमत",f.bizPrice,margin,y,cw,64,{fill:p.accent,size:Math.round(w*.05),min:18,weight:900});
  if(price.visible){layers.push(price);y+=70;}
  const valid=txt("business-validity","वैधता",f.bizValid,margin,y,cw,48,{fill:p.paper,size:Math.round(w*.025),min:14,weight:600});
