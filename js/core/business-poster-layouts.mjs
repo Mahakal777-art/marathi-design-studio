@@ -22,7 +22,8 @@ function image(project,slot,id,x,y,width,height,z=5){
 function categoryFor(type){const s=String(type||"").toLowerCase();if(/हॉटेल|खाद्य|टिफिन|रेस्टॉरंट|food|cafe/.test(s))return"food";if(/सलून|ब्युटी|पार्लर|beauty|salon/.test(s))return"salon";return"retail";}
 export function buildBusinessPosterLayers(project){
  const f=project.content.form||{},state=project.content.state||{},biz=state.biz||{};
- const category=categoryFor(biz.type),style=String(biz.posterTemplate||"retail-premium").endsWith("-local")?"local":"premium";
+ const selected=String(biz.posterTemplate||"retail-premium"),requestedCategory=selected.split("-")[0];
+ const category=["retail","food","salon"].includes(requestedCategory)?requestedCategory:categoryFor(biz.type),style=selected.endsWith("-local")?"local":"premium";
  const key=category+"-"+style,p=PALETTES[key]||PALETTES["retail-premium"];
  const {width:w,height:h}=project.document.size,story=h>1400,margin=Math.round(w*.065),cw=w-margin*2;
  const portrait=h>w*1.08,top=story?110:55,nameY=story?150:80,nameH=story?184:172,photoY=story?360:250,photoH=story?430:(portrait?300:220);
