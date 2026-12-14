@@ -481,13 +481,13 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `functions/o/[[path]].js:11` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for public offer routes; no caller-controlled destination URL. | Low |
 | `functions/owner.js:8` | `fetch(` | SAFE | Calls only the configured MDS_PLATFORM Pages service binding with the original incoming request; no caller-controlled destination URL. | Low |
 | `functions/owner/[[path]].js:8` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for nested owner routes; no caller-controlled destination URL. | Low |
-| `js/app.mjs:703` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
-| `js/app.mjs:710` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
-| `js/app.mjs:716` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
-| `js/app.mjs:723` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
-| `js/app.mjs:729` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
-| `js/app.mjs:782` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
-| `js/app.mjs:815` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
+| `js/app.mjs:715` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
+| `js/app.mjs:722` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
+| `js/app.mjs:728` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
+| `js/app.mjs:735` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
+| `js/app.mjs:741` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
+| `js/app.mjs:794` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
+| `js/app.mjs:827` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/offer-page.mjs:2` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against EVENTS. | Low |
 | `js/owner.mjs:8` | `fetch(` | SAFE | Request helper receives only fixed internal admin API paths from its two call sites; response values are rendered using textContent/DOM nodes. | Medium |
 | `js/owner.mjs:68` | `fetch(` | SAFE | Fixed same-origin admin-session endpoint; token format checked before sending; token is held in memory and session token in sessionStorage. | Medium |
@@ -537,10 +537,10 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:432` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
 | `tools/model3-tests.mjs:459` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
-| `worker/src/index.mjs:268` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
-| `worker/src/index.mjs:298` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
-| `worker/src/index.mjs:338` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
-| `worker/src/index.mjs:418` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `worker/src/index.mjs:289` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
+| `worker/src/index.mjs:319` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
+| `worker/src/index.mjs:359` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
+| `worker/src/index.mjs:439` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
 
 ### Alert feature availability
 
