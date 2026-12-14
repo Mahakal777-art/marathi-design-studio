@@ -481,6 +481,9 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 .business-live-hint{margin:12px 0 0;color:#287b57;font-size:12px;font-weight:700}
 #view-business .offer-publish{margin-top:18px;padding:18px;border:1px solid #dce3d8;border-radius:16px;background:#f8f4eb}
 #view-business .offer-publish h3{color:#26372e}
+#offerOwnerTokenPanel{max-width:100%;line-height:1.65;border:1px solid var(--ds-line);border-radius:12px;padding:10px 12px;background:#f7f0e4;font-size:13px}
+#offerLinkResult{display:grid;gap:10px}
+#offerLinkResult .offer-actions{margin:0}
 @media(max-width:520px){.business-editor-view .panel-h{padding:14px}.business-editor-view .panel-b{padding:14px}.business-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-media-grid{grid-template-columns:1fr}.business-crop-tools{grid-template-columns:1fr 1fr}.business-crop-tools button{grid-column:1/-1;width:100%}.business-editor-view .row,.business-editor-view .row3{display:grid;grid-template-columns:1fr;gap:0}.business-editor-view input:not([type=range]):not([type=file]),.business-editor-view textarea{max-width:100%;min-width:0}.business-step-heading small{font-size:11px}}
 
 .business-crop-tools .business-zoom-control{min-width:0;display:grid;gap:6px}.business-zoom-control label{font-size:11px;font-weight:800;color:#526052}.business-zoom-control input{width:100%;min-width:0}

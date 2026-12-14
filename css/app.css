@@ -188,7 +188,7 @@ footer .copy{border-top:1px solid rgba(255,255,255,.15);padding-top:14px;text-al
 .offer-publish{margin-top:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
 .offer-publish h3,.offer-payments h4{color:var(--indigo);margin-bottom:8px}
 .offer-publish .muted{color:var(--muted);font-size:13px;line-height:1.55;margin-bottom:12px}
-.offer-template-row{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px;margin:12px 0}
+.offer-template-row{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0}.offer-template-row .compact-field{flex:1 1 200px;max-width:none}.offer-template-row>select{flex:1 1 200px;min-width:0}
 .offer-template-row label{font-size:12px;font-weight:700;color:var(--muted)}
 .offer-template-row select,.offer-template-row input,.offer-payments input{padding:9px;border:1px solid var(--line);border-radius:9px;background:#fffdf8;min-width:0}
 .offer-storage-note{border-left:3px solid var(--gold);padding:8px 10px;background:#fff9e8;border-radius:6px;color:#6b571f;font-size:12px;margin:12px 0}
