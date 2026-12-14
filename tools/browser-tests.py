@@ -1159,6 +1159,23 @@ def main():
                 }""", "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट " * 3)
                 assert not layout["overflow"], f"long Marathi name must auto-fit: {layout}"
                 assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "long Marathi name must not create horizontal clipping"
+                # Capture the actual canvas output for all six poster choices with short and long Marathi copy.
+                page.locator("#businessPosterTemplates").scroll_into_view_if_needed()
+                template_ids = ["retail-premium", "retail-local", "food-premium", "food-local", "salon-premium", "salon-local"]
+                assert page.locator("#businessPosterTemplates [data-poster-template]").count() == 6
+                for template_id in template_ids:
+                    page.locator(f'#businessPosterTemplates [data-poster-template="{template_id}"]').click()
+                    page.locator("#bizName").fill("श्री गणेश स्टोअर्स")
+                    page.locator("#bizHead").fill("आजची खास ऑफर")
+                    page.locator("#bizDesc").fill("उत्तम गुणवत्ता · योग्य दर · घरपोच सेवा")
+                    page.wait_for_timeout(160)
+                    page.locator("#preview").screenshot(path=str(OUTPUT_DIR / "screenshots" / f"business-poster-{template_id}-short.png"))
+                    page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी महाराष्ट्र")
+                    page.locator("#bizHead").fill("संपूर्ण कुटुंबासाठी विश्वासार्ह खरेदी आणि आकर्षक बचत")
+                    page.locator("#bizDesc").fill("ताजा किराणा, भाजीपाला, धान्य, मसाले, घरगुती वस्तू आणि घरपोच सेवा उपलब्ध. प्रत्येक खरेदीत योग्य दर आणि उत्तम गुणवत्ता.")
+                    page.wait_for_timeout(160)
+                    page.locator("#preview").screenshot(path=str(OUTPUT_DIR / "screenshots" / f"business-poster-{template_id}-long.png"))
+                    assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), template_id
                 page.locator("#bizName").fill("श्री गणेश किराणा स्टोअर्स")
                 image = solid_png(80, 60)
                 page.locator("#bizPhoto").set_input_files({"name": "shop.png", "mimeType": "image/png", "buffer": image})
