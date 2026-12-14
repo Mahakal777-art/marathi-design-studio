@@ -1359,3 +1359,29 @@ Local product flows are stable and fully tested. Release remains a candidate for
 ### Preview deploy gate — retry fix
 - Run `49330819429` deployed the Worker from `f93fa63` at 16:12:45 and uploaded Pages, then failed at 16:12:59 with `Worker SHA mismatch ('867a77e…', 'f93fa63…')`: the smoke read `/api/health` 14 s after the upload, before the new version reached every edge location. The Pages check already retried; the Worker check did not.
 - The Worker check now retries for up to 60 s and still asserts the exact SHA, health status and all three bindings. The workflow then rolled back automatically as designed, so the live Worker was back on `867a77e` after the failure.
+
+## Checkpoint 5 — 2026-12-14 continuation (items 1–3)
+
+**Base HEAD:** `92551df35058f4ce6d3e1d21c7c18c41d4cf368c` — CI run `49334068316` success, Worker `/api/health` commit_sha `92551df…`, Pages deployment `54a3bf72` build-info `92551df…`.
+
+### Item 1 — leftover preview record identified, deletion needs owner approval
+- Business `294ac2b09a7371385418818a5bd03eb0`, offer `c23523b915c7e08396b90c26abe491fe`, offer id `f1f4272a5ba8f5096682e47f96662d2a`.
+- Stored values: name/owner/address are literal `?` characters (`3F3F3F3F3F3F203F3F3F3F3F` for the name), phone `+919876500009`, hours `10-8`; created `1797222014479` = 2026-12-14 09:50:14 IST.
+- Behaviour evidence: `version` 1 and never updated; 0 rows in `offer_events` (no one opened the public page); 0 payment orders; 1 generated poster asset; audit row `offer.published`, actor `merchant`.
+- Its public page and poster still return HTTP 200 and show only question marks; the page carries no `noindex` marker.
+- Conclusion: synthetic QA data created by a request whose Devanagari body was encoded as ASCII `?`. **Not deleted** — the prompt requires proof plus approval, and approval has not been given.
+
+### Item 2 — 15-minute owner session expiry, verified in real time
+- New tool `tools/session-expiry-test.py` (two phases). Local `wrangler dev --local` with the fake `.dev.vars` token.
+- Phase A: login 201, session expires in 899,957 ms; owner payment list 200 with that session; a made-up 64-hex token → 403; the raw admin token instead of a session → 403.
+- Phase B after the real wait: at 15.5 minutes the same session returned 403 `Owner session expired or invalid. Please sign in again.` One request issued inside the last second of validity returned 200, which matches the contract.
+
+### Item 3 — payment flow on the deployed preview, synthetic only
+- New tool `tools/preview-payment-test.py`, run against `https://54a3bf72.marathi-design-studio-preview.pages.dev`.
+- Result 11/11: offer created (32-hex slug), UPI order created, amount 9900 paise INR, UPI intent with VPA and amount, order `pending`, payment QR SVG 200, public page 200, poster SVG 200, synthetic UTR accepted as `pending` (202), same UTR on a second order refused (409).
+- No entitlement was granted and no bank credit is claimed: a UTR stays `pending` until the owner verifies.
+- Owner approve/reject/reverse against the preview remains **untested**: it needs `ADMIN_VERIFICATION_TOKEN`, which must not be read. The same owner actions pass locally (`tools/local-flow-test.py` 17/17, `tools/local-ui-flow.py` 11/11).
+- Cleanup: deleted payment events (3), payment orders (2), offer asset (1), audit rows for those exact IDs (4), offer (1), business (1). Verified afterwards: offers 1, businesses 1 (the item-1 leftover), payment orders 0, entitlements 0, and 0 rows for the test offer and business IDs.
+
+### Item 4 — physical-phone QA
+- Not started: no real device is available in this session. Blocked on the owner.

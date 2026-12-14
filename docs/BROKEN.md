@@ -29,13 +29,14 @@ and the local static app. Each item is one line. Status updates as fixes land.
 - [x] FIXED 2026-12-14: a failed publish said "check your internet" for every server refusal. The offer panel now shows the real reason in Marathi (active-offer limit, rate limit, not found, wrong owner code), and an error response without JSON shows its HTTP status. Checked with mocked 400, 429 and 503 responses (`tools/diag-publish-error.py`).
 
 ## Not yet tested
-- [ ] Live preview payment flow (only local synthetic run done).
+- [x] Live preview payment, customer side, 2026-12-14: created a synthetic offer and two UPI orders on the deployed preview. Amount 9900 paise INR, UPI intent with VPA and amount, QR SVG 200, public page 200, poster SVG 200, synthetic UTR accepted as `pending` (202), same UTR on a second order refused (409). Owner approve/reject/reverse on the preview is still untested: it needs the owner secret, which must not be read. All created rows deleted; verified 0 payment orders and 0 entitlements left.
+- [x] 15-minute owner session expiry checked in real time, 2026-12-14 (`tools/session-expiry-test.py`): login returned a session valid for 899,957 ms. At 15.5 real minutes the same token was refused with 403 "Owner session expired or invalid." A made-up token and the raw admin token were both refused with 403 while the session was fresh.
 - [x] Live offer lifecycle checked 2026-12-14 against the real deployment URL `https://ffd0309a.marathi-design-studio-preview.pages.dev`: publish, public page 200, poster SVG, QR SVG, update, delete, deleted link 404 — 12/12 pass. The branch alias `feature-model-3-local-busine...` still served an older build (app.mjs 72,987 bytes vs 76,288), so always use the deployment URL.
-- [ ] Leftover preview record, not deleted: business id `294ac2b09a7371385418818a5bd03eb0` has its name stored as `?????? ?????` (lost Devanagari encoding, created 1797222014479) and one published offer `c23523b915c7e08396b90c26abe491fe`. It looks like an old test record, but its origin cannot be proven, so it stays for an owner decision.
+- [ ] Leftover preview record — identified as a test record, **waiting for owner approval to delete**: business `294ac2b09a7371385418818a5bd03eb0`, offer `c23523b915c7e08396b90c26abe491fe`. Proof it is synthetic: name, owner and address are stored as literal `?` characters (lossy ASCII encoding, not typed by a person), phone `+919876500009`, hours `10-8`, created 2026-12-14 09:50 IST, version 1 never updated, 0 offer page views (`offer_events`), 0 payment orders, 1 generated poster asset, one audit row `offer.published` with actor `merchant`. Its public page and poster still answer HTTP 200 and show only question marks, and the page is not `noindex`.
 - [ ] 15-minute session expiry over real time.
 - [x] `/owner` console and payment flow tested locally with synthetic data (`wrangler dev --local`, fake secrets): 17 API checks and 11 UI checks pass, including verify, reject, reverse, reused UTR and revoked session. No real money, no live secrets. Re-run 2026-12-14 on the current working tree.
 - [ ] `/owner` console and payment flow on the live preview (only the local synthetic run is done).
-- [ ] 15-minute session expiry over real time (tamper and logout are tested; expiry was not waited out).
+
 - [ ] Share sheet, print/PDF, install prompt, offline mode on a real phone.
 - [ ] Service-worker cache behaviour after this deploy.
 
