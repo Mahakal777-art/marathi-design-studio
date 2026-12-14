@@ -1417,3 +1417,34 @@ Device-side checks to run by hand at 360–390 px wide:
 7. Reload in airplane mode and confirm the app shell opens offline.
 8. Add to home screen and confirm the icon, name and full-screen launch.
 9. Rotate the phone and pinch the preview; check no control is clipped.
+
+## Checkpoint 7 — 2026-12-14 P0 poster templates + acceptance promotion
+
+Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD `ceced55`), CI run #136 `49373467083` = success (unit/browser, security audit, preview deploy jobs).
+
+### Poster layout (P0) — fixed and inspected
+- `js/core/business-poster-layouts.mjs` rewritten as one flowing column between the name band and the contact band. Empty fields leave no row; leftover space is distributed by weight, so no blank band remains. The offer badge sits on the photo corner when a photo exists. A name-only poster stretches into a signboard instead of a mostly empty canvas.
+- Palette bug fixed: a template switch now refreshes fill, radius, type size, weight and alignment (`js/core/studio-content.mjs`). Before this, switching back to a previously used template kept the old colours. Browser check: six choices → six distinct canvases, correct `aria-pressed`, and the choice survives a reload.
+- Text contrast: a WCAG luminance helper (`readableOn`) picks paper/ink/accent per fill, so dark text is never placed on a dark fill.
+- Contact band reserves the bottom 62 px so the renderer watermark never overlaps the address; the address no longer touches the band edge.
+- The old marigold corner ornaments are skipped when the template header band is present (they sat on the logo).
+- Screenshots (1080×1080 canvas exports, inspected): `test-results/poster-screenshots/<template>-short.png`, `<template>-long.png`, `<template>-empty-optional.png` for all six templates, plus `retail-premium-photo-logo.png`. Short, very long Marathi, empty optional fields and photo/logo cases were all opened and checked; no clipping, overlap or blank area remains.
+- Reference images: `docs/template-reference/make.py` and its three images do not exist in this repository or on disk, so pixel-matching to those references was not possible. The six existing choices were repaired against the written quality rules instead.
+
+### Fonts — bundled locally
+- `tools/fetch-fonts.py` downloads the SIL-OFL Google Fonts files into `assets/fonts/` (Noto Sans Devanagari 400–900, Tiro Devanagari Marathi, Rozha One, Yatra One, Kalam; Devanagari + Latin subsets) and writes `assets/fonts/fonts.css`. `index.html` now has no Google Fonts link.
+- Verified with external font hosts blocked: 17 local faces loaded, `document.fonts.check('700 48px "Noto Sans Devanagari"')` = true, measured text width differs from the serif fallback, 0 external font requests.
+
+### Tests on 386f0ed
+- `npm test` 32/32 PASS (stale layout assertions updated to the new geometry; nothing skipped or weakened).
+- `npm run test:model3` 38/38 PASS.
+- `tools/browser-tests.py` 56/56 PASS locally, including the six-template short/long canvas capture.
+- `tools/validate-static-pattern-dispositions.py`: 64/64 reviewed, undispositioned 0, negative regression PASS. New tools: `tools/scan-static-patterns.py` and `tools/renumber-dispositions.py`.
+- Acceptance: `tools/acceptance-verify.py` 13/13 PASS; `tools/module-load-check.py` PASS on the preview.
+
+### Preview deployment
+- https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev served `build-info.json` commit `386f0ed`; 22/22 modules HTTP 200; 0 failed requests; 0 external font requests. Screenshot: `evidence/acceptance/preview-business.png`.
+
+### Acceptance register
+- `docs/ACCEPTANCE-RESULTS.md` and `docs/A001-A127-TRACEABILITY.md`: 93 PASS / 0 FAIL / 34 BLOCKED. Fourteen rows promoted with executed evidence: A003, A007, A010, A065, A069, A079, A080, A087, A091, A092, A098, A116, A118, A127. Evidence: `evidence/acceptance/results.json`.
+- A001–A127 certification is still NOT GRANTED. The 34 remaining blocked rows need physical-device, print/PDF, share-target, theme-reference or migration-failure runs that have not been executed.
