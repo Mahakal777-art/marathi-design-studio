@@ -371,19 +371,19 @@ function ownerConsolePage(){
  if(token){$("login").hidden=true;$("dashboard").hidden=false;load();}
  `;
  const style=`
- :root{color-scheme:light;--ink:#211c35;--muted:#706982;--line:#e8e2ef;--brand:#2b1e6b;--wash:#f6f3fa;--good:#167044;--bad:#a42c3d}
- *{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
- header{background:var(--brand);color:#fff;padding:22px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;gap:16px;align-items:center}
- h1{margin:0;font-size:30px}header p{margin:3px 0;color:#e3def7}header a{color:#fff}
- main{max-width:1000px;margin:28px auto;padding:0 18px 50px}.panel,.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 24px #211c3508}
- #login{max-width:560px;margin:50px auto}label{display:block;font-weight:700;margin:18px 0 7px}input{width:100%;padding:12px;border:1px solid #cfc7db;border-radius:10px;font:inherit}
+ :root{color-scheme:light;--ink:#26372E;--muted:#6C746B;--line:#DCE3D8;--brand:#B94D35;--wash:#F7F0E4;--good:#287B57;--bad:#A63E35}
+ *{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.5 'Noto Sans Devanagari','Nirmala UI',system-ui,sans-serif}
+ header{background:var(--ink);color:#FFFAF1;padding:22px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;gap:16px;align-items:center;border-bottom:3px solid #E7B85B}
+ h1{margin:0;font-size:30px}header p{margin:3px 0;color:#E7DCC9}header a{color:#FFFAF1}
+ main{max-width:1000px;margin:28px auto;padding:0 18px 50px}.panel,.card{background:#FFFAF1;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 24px #26372e10}
+ #login{max-width:560px;margin:50px auto}label{display:block;font-weight:700;margin:18px 0 7px}input{width:100%;padding:12px;border:1px solid #D8D4C9;border-radius:10px;font:inherit;background:#FFFDF8;color:var(--ink)}
  button{border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;font:inherit;font-weight:750;cursor:pointer}
  #loginButton{width:100%;margin-top:14px}.muted,.ref{color:var(--muted)}.error{color:var(--bad)}#status{min-height:24px;color:var(--muted)}
  .head,.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.head p{max-width:650px;color:var(--muted)}
- .filters,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters button{background:#eae6f2;color:var(--brand)}.filters button[aria-pressed=true]{background:var(--brand);color:#fff}
- .list{display:grid;gap:12px}.card h3{margin:0 0 3px}.ref{margin:0 0 8px;font-size:13px}.amount{font-size:20px;white-space:nowrap}.badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#eeeaf5;font-size:12px;text-transform:uppercase;font-weight:800}
+ .filters,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters button{background:#F1EADD;color:var(--ink)}.filters button[aria-pressed=true]{background:var(--brand);color:#fff}
+ .list{display:grid;gap:12px}.card h3{margin:0 0 3px}.ref{margin:0 0 8px;font-size:13px}.amount{font-size:20px;white-space:nowrap}.badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#EFE7D8;font-size:12px;text-transform:uppercase;font-weight:800}
  dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:16px 0}dt{font-size:12px;color:var(--muted)}dd{margin:2px 0 0;overflow-wrap:anywhere;font-weight:650}
- .verify{background:var(--good)}.reject{background:#f7e9ec;color:var(--bad)}.reverse{background:#8b4d16}.empty{padding:24px;text-align:center;color:var(--muted)}
+ .verify{background:var(--good)}.reject{background:#F7E9E4;color:var(--bad)}.reverse{background:#936B32}.empty{padding:24px;text-align:center;color:var(--muted)}
  @media(max-width:600px){.head,.top{display:block}.amount{display:block;margin-top:8px}dl{grid-template-columns:1fr}}
  `;
  const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. A 15-minute session is stored in this browser tab; the admin token is not stored.</p><label for="token">Admin verification token</label><input id="token" type="password" autocomplete="current-password" spellcheck="false"><button id="loginButton" type="button">Unlock owner console</button><p id="loginStatus" role="status" aria-live="polite"></p></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement. Owner sessions expire after 15 minutes.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
