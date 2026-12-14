@@ -468,7 +468,7 @@ test("API method inventory is declared once in Worker source",()=>{
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v24-offer-design-a/);
+ assert.match(serviceWorker,/v25-offer-error-messages/);
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));

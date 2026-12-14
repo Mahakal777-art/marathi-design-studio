@@ -698,6 +698,22 @@ function bindEditorControls() {
 function offerOwnerKey(slug){return "mds_offer_owner_"+slug;}
 function activePublishedOffer(){const slug=localStorage.getItem("mds_active_offer_slug")||"";return slug&&localStorage.getItem(offerOwnerKey(slug))?slug:"";}
 function offerStatus(message,state=""){const el=$("#offerStatus");el.textContent=message;el.dataset.state=state;}
+// Server refusals arrive as English text. Say the real reason in Marathi instead of
+// telling every user to check their internet, and fall back to the server text.
+const SERVER_ERROR_MARATHI={
+ "This business has reached its active offer limit.":"या व्यवसायाची प्रकाशित ऑफर मर्यादा पूर्ण झाली आहे. नवीन ऑफरसाठी आधीची ऑफर बंद करा किंवा हटवा.",
+ "Too many requests. Please try again shortly.":"खूप विनंत्या झाल्या आहेत. कृपया काही मिनिटांनी पुन्हा प्रयत्न करा.",
+ "Offer creation is already in progress. Retry with the same idempotency key.":"ऑफर तयार होत आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.",
+ "Offer not found.":"ही ऑफर सापडली नाही. कदाचित ती हटवली गेली आहे.",
+ "Owner token is invalid.":"व्यवस्थापन कोड चुकीचा आहे किंवा जुळत नाही.",
+ "Owner authorization is invalid.":"व्यवस्थापन कोड चुकीचा आहे किंवा जुळत नाही.",
+ "This UTR is already used on another payment order.":"हा बँक व्यवहार क्रमांक दुसऱ्या पेमेंटसाठी वापरला आहे."
+};
+function serverMessage(error,data){const server=typeof data?.error==="string"?data.error.trim():"";if(!server)return null;error.serverMessage=server;return SERVER_ERROR_MARATHI[server]||`${server}`;}
+// An error response may carry no JSON at all; name the HTTP status rather than
+// blaming the user's internet connection.
+async function offerResponseData(response){try{return await response.json();}catch{return {error:`सर्व्हरने विनंती पूर्ण केली नाही (HTTP ${response.status}). कृपया पुन्हा प्रयत्न करा.`};}}
+function errorText(error,fallback){const server=error?.serverMessage;if(!server)return fallback;return SERVER_ERROR_MARATHI[server]||`${server}`;}
 function currentOfferPayload(){
  const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);const ownerToken=[...bytes].map(v=>v.toString(16).padStart(2,"0")).join("");
  const form=activeForm(),date=$("#offerExpiryDate").value;
@@ -713,49 +729,49 @@ async function createOfferLink(){
  const {ownerToken,payload}=currentOfferPayload();offerStatus("ऑफर प्रकाशित होत आहे…");
  const idem=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("");
  const response=await fetch("/api/offers",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idem},body:JSON.stringify(payload)});
- const data=await response.json();if(!response.ok)throw new Error("ऑफर प्रकाशित करता आली नाही. कृपया माहिती तपासून पुन्हा प्रयत्न करा.");
+ const data=await offerResponseData(response);if(!response.ok){const error=new Error("ऑफर प्रकाशित करता आली नाही.");serverMessage(error,data);throw error;}
  localStorage.setItem(offerOwnerKey(data.slug),ownerToken);localStorage.setItem("mds_active_offer_slug",data.slug);showOfferLink(data.slug,data.url);$("#offerOwnerTokenPanel").hidden=false;$("#offerOwnerTokenValue").textContent=ownerToken;toast("ऑफर लिंक प्रकाशित झाली. व्यवस्थापन कोड एकदाच दाखवला आहे; तो सुरक्षित ठेवा.");
 }
 async function updateOfferLink(){
  const slug=activePublishedOffer();if(!slug)throw new Error("या डिव्हाइसवर ऑफरचा व्यवस्थापन कोड उपलब्ध नाही.");
  const {payload}=currentOfferPayload();delete payload.owner_token;
  const response=await fetch("/api/offers/"+slug,{method:"PUT",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify(payload)});
- const data=await response.json();if(!response.ok)throw new Error("ऑफर अपडेट करता आली नाही. कृपया पुन्हा प्रयत्न करा.");showOfferLink(slug,data.url,data.state);toast("ऑफर अपडेट झाली.");
+ const data=await offerResponseData(response);if(!response.ok){const error=new Error("ऑफर अपडेट करता आली नाही.");serverMessage(error,data);throw error;}showOfferLink(slug,data.url,data.state);toast("ऑफर अपडेट झाली.");
 }
 async function changeOfferState(action){
  const slug=activePublishedOffer();if(!slug)throw new Error("व्यवस्थापन कोड उपलब्ध नाही.");
  if(action==="delete"&&!confirm("ही सार्वजनिक ऑफर आणि तिची माहिती हटवायची आहे का?"))return;
  const response=await fetch("/api/offers/"+slug+"/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:"{}"});
- const data=await response.json();if(!response.ok)throw new Error("ऑफरमध्ये बदल करता आला नाही. कृपया पुन्हा प्रयत्न करा.");
+ const data=await offerResponseData(response);if(!response.ok){const error=new Error("ऑफरमध्ये बदल करता आला नाही.");serverMessage(error,data);throw error;}
  if(action==="delete"){localStorage.removeItem(offerOwnerKey(slug));localStorage.removeItem("mds_active_offer_slug");$("#offerLinkResult").hidden=true;$("#btnCreateOffer").hidden=false;$("#btnUpdateOffer").hidden=true;$("#btnDisableOffer").hidden=true;$("#btnDeleteOffer").hidden=true;offerStatus("ऑफर हटवली. ती सार्वजनिकरित्या उपलब्ध नाही.");}
  else{$("#btnDisableOffer").hidden=true;offerStatus("ऑफर बंद केली. सार्वजनिक लिंक आता निष्क्रिय आहे.","disabled");}
 }
 async function startDirectUpiPayment(planCode){
  const slug=activePublishedOffer();if(!slug)throw new Error("पेमेंट सुरू करण्यापूर्वी व्यवसायाची ऑफर प्रकाशित करा.");
  const response=await fetch("/api/offers/"+slug+"/payments",{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify({plan_code:planCode})});
- const data=await response.json();if(!response.ok)throw new Error("पेमेंट सुरू करता आले नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.");
+ const data=await offerResponseData(response);if(!response.ok){const error=new Error("पेमेंट सुरू करता आले नाही.");serverMessage(error,data);throw error;}
  $("#paymentResult").hidden=false;$("#upiPayLink").href=data.upi_uri;const qrUrl="/api/payments/"+data.payment_ref+"/qr.svg";$("#paymentQrImage").src=qrUrl;$("#downloadPaymentQr").href=qrUrl;$("#paymentQrPanel").hidden=false;$("#paymentVpa").textContent=data.upi_vpa;$("#paymentStatus").textContent="पेमेंट संदर्भ: "+data.payment_ref+" · ₹"+(data.amount_paise/100).toFixed(2)+" · पडताळणी बाकी";$("#btnCopyPaymentReference").dataset.reference=data.payment_ref;$("#paymentResult").dataset.reference=data.payment_ref;$("#btnSharePaymentInstructions").dataset.message="Marathi Design Studio पेमेंट सूचना\\nरक्कम: ₹"+(data.amount_paise/100).toFixed(2)+"\\nUPI ID: "+data.upi_vpa+"\\nरेफरन्स: "+data.payment_ref+"\\nपेमेंट पूर्ण केल्यानंतर बँक व्यवहार क्रमांक नोंदवा. पडताळणी पूर्ण झाल्यावर सदस्यता सुरू होईल.";
 }
 async function submitPaymentUtr(){
  const reference=$("#paymentResult").dataset.reference,utr=$("#paymentUtr").value.trim();if(!reference||!utr)throw new Error("पेमेंट संदर्भ आणि बँक व्यवहार क्रमांक भरा.");
  const response=await fetch("/api/payments/"+reference+"/utr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({utr})});
- const data=await response.json();if(!response.ok)throw new Error("बँक व्यवहार क्रमांक नोंदवता आला नाही. कृपया तपासून पुन्हा प्रयत्न करा.");$("#paymentStatus").textContent="बँक व्यवहार क्रमांक नोंदवला. बँक खात्यातील रक्कम तपासल्यानंतरच पेमेंट मंजूर होईल.";
+ const data=await offerResponseData(response);if(!response.ok){const error=new Error("बँक व्यवहार क्रमांक नोंदवता आला नाही.");serverMessage(error,data);throw error;}$("#paymentStatus").textContent="बँक व्यवहार क्रमांक नोंदवला. बँक खात्यातील रक्कम तपासल्यानंतरच पेमेंट मंजूर होईल.";
 }
 function bindOfferControls(){
  $("#bizApplyTemplatePack").addEventListener("click",()=>{const id=$("#bizTemplatePack").value;if(!id){toast("आधी टेम्पलेट पॅक निवडा.");return;}const updated=applyBusinessTemplate(activeForm(),id);mutateProject(()=>Object.assign(activeForm(),updated));hydrateForm();toast("मराठी टेम्पलेट मजकूर भरला.");});
- $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>{const message="ऑफर प्रकाशित करता आली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.";offerStatus(message,"error");appError(message,error);}));
- $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>{const message="ऑफर अपडेट करता आली नाही. पुन्हा प्रयत्न करा.";offerStatus(message,"error");appError(message,error);}));
- $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError("ऑफर बंद करता आली नाही. पुन्हा प्रयत्न करा.",error)));
- $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError("ऑफर हटवता आली नाही. पुन्हा प्रयत्न करा.",error)));
+ $("#btnCreateOffer").addEventListener("click",()=>void createOfferLink().catch(error=>{const message=errorText(error,"ऑफर प्रकाशित करता आली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.");offerStatus(message,"error");appError(message,error);}));
+ $("#btnUpdateOffer").addEventListener("click",()=>void updateOfferLink().catch(error=>{const message=errorText(error,"ऑफर अपडेट करता आली नाही. पुन्हा प्रयत्न करा.");offerStatus(message,"error");appError(message,error);}));
+ $("#btnDisableOffer").addEventListener("click",()=>void changeOfferState("disable").catch(error=>appError(errorText(error,"ऑफर बंद करता आली नाही. पुन्हा प्रयत्न करा."),error)));
+ $("#btnDeleteOffer").addEventListener("click",()=>void changeOfferState("delete").catch(error=>appError(errorText(error,"ऑफर हटवता आली नाही. पुन्हा प्रयत्न करा."),error)));
  $("#btnCopyOfferLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#offerPublicLink").href);toast("ऑफर लिंक कॉपी झाली.");}catch{appError("लिंक कॉपी करता आली नाही.");}});
  $("#btnCopyOfferOwnerToken").addEventListener("click",async()=>{const token=$("#offerOwnerTokenValue").textContent;if(!token)return;try{await navigator.clipboard.writeText(token);$("#offerOwnerTokenPanel").hidden=true;$("#offerOwnerTokenValue").textContent="";toast("व्यवस्थापन कोड कॉपी झाला. तो सुरक्षित ठेवा.");}catch{appError("व्यवस्थापन कोड कॉपी करता आला नाही.");}});
  $("#btnShareOfferLink").addEventListener("click",async()=>{const link=$("#offerPublicLink").href;try{if(navigator.share)await navigator.share({title:"व्यवसायाची ऑफर",url:link});else window.open("https://wa.me/?text="+encodeURIComponent(link),"_blank","noopener,noreferrer");}catch(error){if(error.name!=="AbortError")appError("लिंक शेअर करता आली नाही.",error);}});
- $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError("पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा.",error)));
- $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError("पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा.",error)));
+ $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError(errorText(error,"पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा."),error)));
+ $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError(errorText(error,"पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा."),error)));
  $("#btnCopyPaymentReference").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#btnCopyPaymentReference").dataset.reference||"");toast("पेमेंट रेफरन्स कॉपी झाला.");}catch{appError("रेफरन्स कॉपी करता आला नाही.");}});
  $("#btnCopyPaymentVpa").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#paymentVpa").textContent);toast("UPI ID कॉपी झाला.");}catch{appError("UPI ID कॉपी करता आला नाही.");}});
  $("#btnSharePaymentInstructions").addEventListener("click",()=>{const message=$("#btnSharePaymentInstructions").dataset.message||"";if(!message)return;window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");});
- $("#btnSubmitUtr").addEventListener("click",()=>void submitPaymentUtr().catch(error=>appError("बँक व्यवहार क्रमांक नोंदवता आला नाही. कृपया तपासून पुन्हा प्रयत्न करा.",error)));
+ $("#btnSubmitUtr").addEventListener("click",()=>void submitPaymentUtr().catch(error=>appError(errorText(error,"बँक व्यवहार क्रमांक नोंदवता आला नाही. कृपया तपासून पुन्हा प्रयत्न करा."),error)));
  const slug=activePublishedOffer();if(slug)showOfferLink(slug,location.origin+"/o/"+slug);
 }
 

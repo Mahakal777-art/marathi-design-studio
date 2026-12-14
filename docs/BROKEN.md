@@ -26,8 +26,12 @@ and the local static app. Each item is one line. Status updates as fixes land.
 - [ ] Owner console login field is not inside a `<form>`; Chrome logs a password-field warning.
 - [x] FIXED + unit-tested: invitation poster rows could overlap. The story layout put the phone row 4px under the host name; the square page used story-sized gaps. Both pages now have their own row heights, and a new test asserts no two text rows overlap and no row leaves the page.
 
+- [x] FIXED 2026-12-14: a failed publish said "check your internet" for every server refusal. The offer panel now shows the real reason in Marathi (active-offer limit, rate limit, not found, wrong owner code), and an error response without JSON shows its HTTP status. Checked with mocked 400, 429 and 503 responses (`tools/diag-publish-error.py`).
+
 ## Not yet tested
 - [ ] Live preview payment flow (only local synthetic run done).
+- [x] Live offer lifecycle checked 2026-12-14 against the real deployment URL `https://ffd0309a.marathi-design-studio-preview.pages.dev`: publish, public page 200, poster SVG, QR SVG, update, delete, deleted link 404 — 12/12 pass. The branch alias `feature-model-3-local-busine...` still served an older build (app.mjs 72,987 bytes vs 76,288), so always use the deployment URL.
+- [ ] Leftover preview record, not deleted: business id `294ac2b09a7371385418818a5bd03eb0` has its name stored as `?????? ?????` (lost Devanagari encoding, created 1797222014479) and one published offer `c23523b915c7e08396b90c26abe491fe`. It looks like an old test record, but its origin cannot be proven, so it stays for an owner decision.
 - [ ] 15-minute session expiry over real time.
 - [x] `/owner` console and payment flow tested locally with synthetic data (`wrangler dev --local`, fake secrets): 17 API checks and 11 UI checks pass, including verify, reject, reverse, reused UTR and revoked session. No real money, no live secrets. Re-run 2026-12-14 on the current working tree.
 - [ ] `/owner` console and payment flow on the live preview (only the local synthetic run is done).

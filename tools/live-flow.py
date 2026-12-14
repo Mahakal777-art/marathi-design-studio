@@ -31,10 +31,14 @@ def main():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
         page.goto(BASE, wait_until="load")
-        page.wait_for_timeout(1200)
+        # A deployed preview is slower than a local server: wait for the app to boot
+        # instead of a fixed sleep, or the tab click lands before handlers exist.
+        page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=30000)
 
         page.locator('.tab[data-tab="business"]').first.click()
-        page.wait_for_timeout(600)
+        page.wait_for_function(
+            "() => document.querySelector('#activeStudioName')?.textContent?.includes('बिझनेस')",
+            timeout=20000)
         page.fill("#bizName", "एफबी परीक्षण दुकान")
         page.fill("#bizOwner", "परीक्षण मालक")
         page.fill("#bizHead", "आजच खास ऑफर")
@@ -44,8 +48,26 @@ def main():
         page.wait_for_timeout(500)
         page.screenshot(path=str(OUT / "01-filled.png"))
 
+        api_log = []
+
+        def remember(response):
+            if "/api/offers" not in response.url:
+                return
+            try:
+                body = response.text()[:300]
+            except Exception as exc:  # body may already be gone
+                body = f"<unreadable: {exc}>"
+            api_log.append((response.status, response.request.method, response.url, body))
+
+        page.on("response", remember)
         page.click("#btnCreateOffer")
-        page.wait_for_selector("#offerLinkResult", state="visible", timeout=20000)
+        try:
+            page.wait_for_selector("#offerLinkResult", state="visible", timeout=45000)
+        except Exception:
+            print("PUBLISH API:", api_log)
+            print("PUBLISH STATUS:", page.locator("#offerStatus").inner_text()[:300])
+            raise
+        page.wait_for_timeout(500)
         link = page.get_attribute("#offerPublicLink", "href")
         step("publish offer", bool(link and "/o/" in link), link)
         page.screenshot(path=str(OUT / "02-published.png"))

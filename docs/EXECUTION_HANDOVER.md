@@ -1329,3 +1329,29 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 
 ### Disposition
 Local product flows are stable and fully tested. Release remains a candidate for the feature preview only; production is unchanged and not authorized.
+
+## Checkpoint 4 — 2026-12-14 release closure
+
+**Commit under test:** `867a77e` (CI `49306061339`: success). This checkpoint adds one commit on top.
+
+### Verified this session
+- The branch alias `feature-model-3-local-busine.marathi-design-studio-preview.pages.dev` served an older build (`js/app.mjs` 72,987 bytes; no `logo` photo config) although `/api/health` reported `commit_sha 867a77e`. The newest Pages deployment `ffd0309a` served the current build (76,288 bytes). **Always test the deployment URL, not the alias.**
+- `/api/health` on the deployment URL: `{"status":"ok","commit_sha":"867a77e984945c815efd94e9b103e0db52e6eec9","assets":true,"db":true,"analytics":true}`.
+- `BASE_URL=https://ffd0309a... tools/live-flow.py`: 12/12 PASS (publish, public page 200, poster SVG, QR SVG, update, delete, 404).
+- `BASE_URL=https://ffd0309a... tools/browser-tests.py`: **56 PASS / 0 FAIL / 0 BLOCKED**.
+- Local: `npm test` 32/32, `npm run test:model3` 36/36, `tools/browser-tests.py` 56/56, `tools/local-flow-test.py` 17/17, `tools/local-ui-flow.py` 11/11.
+
+### Change in this commit
+- Failed offer requests now show the real server reason in Marathi instead of always saying "check your internet". Known worker messages are mapped (active-offer limit, rate limit, offer not found, wrong owner code, reused UTR); unknown text is shown as sent; a non-JSON error response shows its HTTP status. Applies to publish, update, disable, delete, payment start and UTR submission. Cache-busters bumped: `app.mjs?v=26`, service worker `v25-offer-error-messages`.
+- `tools/live-flow.py` now waits for app readiness instead of a fixed 1.2 s sleep, and prints the publish API status and body when publishing fails.
+- New tool `tools/diag-publish-error.py` mocks 400/429/503 publish responses and prints what the panel shows. No database writes.
+
+### Data cleanup
+- Deleted four synthetic offers and their businesses created by the live-flow fixture (`6d88b0ee…`, `69b7e63f…`, `b5fd074d…`, `50efdf6f…`; businesses `0002c259…`, `95514d1b…`, `f143c323…`, `6497bf78…`) plus their offer events and assets. Verified afterwards: 0 matching businesses remain.
+- **Not deleted (unidentified):** business `294ac2b09a7371385418818a5bd03eb0` with a garbled name (`?????? ?????`), published offer `c23523b915c7e08396b90c26abe491fe`. Needs an owner decision.
+
+### Not verified (blockers)
+- Live preview payment: no payment order was created against the deployed Worker in this session. Payment and owner flows are verified locally only (17 API + 11 UI checks).
+- Owner 15-minute session expiry over real time (logout revocation and tamper rejection are tested).
+- Real bank credit: never claimed. UTR submission keeps the order `pending` until the owner verifies.
+- Physical-phone QA.
