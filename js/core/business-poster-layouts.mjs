@@ -14,7 +14,7 @@ function txt(id,name,text,x,y,width,height,{fill="#172337",size=36,min=14,weight
  const content=value(text);
  return createTextLayer({id,name,text:content,x,y,width,height,zIndex:z,fill,fontFamily:FONT,fontSize:size,minFontSize:min,fontWeight:weight,align,lineHeight:line,visible:!!content,autoHeight:true});
 }
-function rect(id,x,y,width,height,fill,z=1){return createRectLayer({id,name:id,x,y,width,height,fill,radius:18,zIndex:z,locked:true});}
+function rect(id,x,y,width,height,fill,z=1){return createRectLayer({id,name:id,x,y,width,height,fill,radius:id==="business-background"?0:18,zIndex:z,locked:true});}
 function image(project,slot,id,x,y,width,height,z=5){
  const assetId=project.content.assetIds?.[slot]||null;
  return createImageLayer({id,name:slot==="logo"?"व्यवसायाचा लोगो":"उत्पादनाचा फोटो",slot,assetId,x,y,width,height,zIndex:z,shape:"rect",radius:20,visible:!!assetId,locked:false,zoom:project.content.state?.[slot]?.zoom||1,px:project.content.state?.[slot]?.px||0,py:project.content.state?.[slot]?.py||0,contentKey:"asset:"+slot});
