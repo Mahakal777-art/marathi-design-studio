@@ -33,7 +33,7 @@ export function buildBusinessPosterLayers(project){
  if(logo)layers.push(logo);
  const nameX=logo?margin+Math.round(w*.17):margin;
  const nameW=logo?contentW-Math.round(w*.18):contentW;
- const name=text("business-name","व्यवसायाचे नाव",form.bizName,nameX,y,nameW,Math.round(h*.14),{fill:p.paper,size:Math.round(w*.064),min:24,weight:900,align:logo?"left":"center",line:1.16});
+ const name=text("business-name","व्यवसायाचे नाव",form.bizName,nameX,y,nameW,Math.round(h*.14),{fill:(category==="salon"&&style==="premium")||key==="retail-local"?p.ink:p.paper,size:Math.round(w*.064),min:24,weight:900,align:logo?"left":"center",line:1.16});
  if(name)layers.push(name);
  y+=Math.round(h*.16);
  const owner=text("business-owner","मालकाचे नाव",form.bizOwner,margin,y,contentW,Math.round(h*.045),{fill:p.soft,size:Math.round(w*.026),min:14,align:"center",weight:600});
@@ -42,9 +42,8 @@ export function buildBusinessPosterLayers(project){
  const heroH=photoId?Math.round(h*(story?.29:portrait?.28:.25)):0;
  if(photoId){layers.push(photo(project,"biz",margin,y,contentW,heroH,22,4));y+=heroH+Math.round(h*.025);}
  else {
-   const heroText=text("business-headline","मुख्य हेडलाइन",form.bizHead||"तुमच्या व्यवसायाची खास ओळख",margin,y,contentW,Math.round(h*(story?.23:.21)),{fill:p.accent,size:Math.round(w*.105),min:25,weight:900,align:"center",line:1.15});
-   if(heroText)layers.push(heroText);
-   y+=Math.round(h*(story?.24:.22));
+   const heroText=text("business-headline","मुख्य हेडलाइन",form.bizHead,margin,y,contentW,Math.round(h*(story?.23:.21)),{fill:p.accent,size:Math.round(w*.105),min:25,weight:900,align:"center",line:1.15});
+   if(heroText){layers.push(heroText);y+=Math.round(h*(story?.24:.22));}
  }
  if(photoId){
    const headline=text("business-headline","मुख्य हेडलाइन",form.bizHead,margin,y,contentW,Math.round(h*.13),{fill:p.accent,size:Math.round(w*.075),min:22,weight:900,align:"center",line:1.15});
@@ -60,7 +59,7 @@ export function buildBusinessPosterLayers(project){
  if(validity){layers.push(validity);y+=Math.round(h*.05);}
  const footerH=Math.round(h*(story?.15:.14)),footerY=h-footerH;
  layers.push(rect("business-contact-strip",0,footerY,w,footerH,p.accent,0,18));
- const phone=text("business-phone","फोन / WhatsApp",form.bizPhone,margin,footerY+Math.round(footerH*.12),contentW,Math.round(footerH*.38),{fill:key.includes("salon")&&style==="premium"?"#fff":p.bg,size:Math.round(w*.043),min:17,weight:900,align:"center"});
+ const phone=text("business-phone","फोन / WhatsApp",form.bizPhone,margin,footerY+Math.round(footerH*.12),contentW,Math.round(footerH*.38),{fill:p.ink,size:Math.round(w*.043),min:17,weight:900,align:"center"});
  if(phone)layers.push({...phone,zIndex:20});
  const address=text("business-address","पत्ता",form.bizAddress,margin,footerY+Math.round(footerH*.56),contentW,Math.round(footerH*.28),{fill:key.includes("salon")&&style==="premium"?"#fff":p.bg,size:Math.round(w*.027),min:14,weight:600,align:"center"});
  if(address)layers.push({...address,zIndex:20});
