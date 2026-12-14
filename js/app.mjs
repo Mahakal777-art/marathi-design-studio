@@ -144,18 +144,18 @@ function beginFormHistory() {
   history?.begin(activeProject);
   clearTimeout(historyTimer);
 }
-function afterProjectMutation({ sync = true, save = true } = {}) {
-  if (sync && activeProject.content?.template !== "starter") syncStudioLayers(activeProject);
+function afterProjectMutation({ sync = true, save = true, syncOptions = null } = {}) {
+  if (sync && activeProject.content?.template !== "starter") syncStudioLayers(activeProject, syncOptions || undefined);
   renderer?.requestRender();
   renderLayerList(editor?.selected()?.id || null);
   if (save) scheduleSave();
 }
-function mutateProject(mutator, { sync = true, persist = true } = {}) {
+function mutateProject(mutator, { sync = true, persist = true, syncOptions = null } = {}) {
   if (!activeProject) return;
   history.begin(activeProject);
   mutator(activeProject);
   history.commit(activeProject);
-  afterProjectMutation({ sync, save: persist });
+  afterProjectMutation({ sync, save: persist, syncOptions });
   renderHistoryButtons();
   updateProjectUi();
 }
@@ -367,12 +367,23 @@ function handleFormInput(id, value) {
   });
 }
 function handleStudioTypeChange(studio, type) {
+  let syncOptions = null;
+  if (studio === "business") {
+    const previous = activeState().biz.type;
+    const previousAccent = (BIZ[previous] || BIZ["खास ऑफर"]).accent;
+    syncOptions = { forceStyle: { fill: previousAccent } };
+  }
   mutateProject(() => {
     if (studio === "invitation") {
       activeState().inv.type = type; activeState().inv.verseIdx = 0;
       const config = INV[type]; activeForm().invVerse = config.verses[0];
-    } else activeState().biz.type = type;
-  });
+    } else {
+      activeState().biz.type = type;
+      const config = BIZ[type] || BIZ["खास ऑफर"];
+      if (!String(activeForm().bizHead || "").trim()) activeForm().bizHead = config.head;
+      if (!String(activeForm().bizBadge || "").trim()) activeForm().bizBadge = config.badge;
+    }
+  }, { syncOptions });
   hydrateForm();
 }
 function selectQuoteCategory(category) {
@@ -407,7 +418,8 @@ async function randomQuote() {
 async function selectFont(family) {
   if (!FONT_OPTIONS.some((font) => font.id === family)) return;
   if (!(await loadFontFamily(family))) throw new Error(`मराठी फॉन्ट उपलब्ध नाही: ${family}`);
-  mutateProject(() => { activeDesign().font = family; });
+  const previous = activeDesign().font;
+  mutateProject(() => { activeDesign().font = family; }, { syncOptions: { forceStyle: { fontFamily: previous } } });
   renderFontChoices();
 }
 function selectTheme(theme) {
@@ -638,7 +650,7 @@ function bindSharedDesignControls() {
     const button = event.target.closest("[data-f]"); if (!button) return;
     void selectFont(button.dataset.f).catch((error) => appError("निवडलेला मराठी फॉन्ट लोड करता आला नाही.", error));
   });
-  $("#textColors").addEventListener("click", (event) => { const button = event.target.closest("[data-color]"); if (!button) return; mutateProject(() => { activeDesign().color = button.dataset.color; }); renderColors(); });
+  $("#textColors").addEventListener("click", (event) => { const button = event.target.closest("[data-color]"); if (!button) return; const previous = activeDesign().color; mutateProject(() => { activeDesign().color = button.dataset.color; }, { syncOptions: { forceStyle: { fill: previous } } }); renderColors(); });
   $("#fontScale").addEventListener("input", (event) => mutateProjectDebounced(() => { activeDesign().fontScale = Number(event.target.value); }));
   $("#bgOverlay").addEventListener("input", (event) => mutateProjectDebounced(() => { activeDesign().bgOverlay = Number(event.target.value); }));
   $("#bgDark").addEventListener("click", () => setSwitch("bgDark", "bgDark"));

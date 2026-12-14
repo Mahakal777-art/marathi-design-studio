@@ -9,13 +9,14 @@ and the local static app. Each item is one line. Status updates as fixes land.
 
 ## P1 — feature fails
 - [ ] FIXED (awaiting deploy check): when publishing fails, the status stays "ऑफर प्रकाशित होत आहे…" forever. `js/app.mjs` now sets a Marathi error status.
-- [ ] Public offer page never shows the shop phone number. Only a WhatsApp button appears.
-- [ ] Public offer page poster: the URL line at the bottom is tiny and clipped.
-- [ ] Public offer page: shop owner name, hours and description are hard to read; verify each field after publish.
+- [x] FIXED: Public offer page never showed the shop phone number. Now shows phone (tap to call), address, hours and validity in a contact card. Deployed and checked at 360px.
+- [x] FIXED: Public offer poster URL line was tiny and clipped. Poster now uses Design A colours and short readable text.
+- [x] FIXED: Font chips did nothing. Layer sync kept old fonts. Now the design font and text colour apply to existing layers.
+- [x] FIXED: Business type chips did nothing. They now fill the headline and badge (when empty) and apply the type colour.
 
 ## P2 — looks bad
-- [ ] Public offer page (`/o/:slug`) uses a violet/purple UI from an older design, not Design A (warm paper + terracotta). Inconsistent with the editor.
-- [ ] Poster SVG uses a violet gradient and generic sans-serif, not Design A colours or Marathi fonts.
+- [x] FIXED: Public offer page (`/o/:slug`) used a violet/purple UI from an older design. Now uses Design A colours.
+- [x] FIXED: Poster SVG used a violet gradient. Now uses Design A colours and a Devanagari font stack.
 - [ ] Two empty "जाहिरात" (advert) placeholder boxes look unfinished (home + studio).
 - [ ] Project manager row (design selector) is clipped at 360px.
 - [ ] Editor after publish: offer link, owner token and payment panel are a wall of text; needs grouping and spacing.

@@ -1290,3 +1290,9 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Kept the existing offscreen renderer for non-1× exports and explicit `includeSelection` calls.
 - Rationale: CI diagnostics showed exactly 1,003 differing pixels confined to the Marathi headline glyphs between two separately rasterized canvases; dimensions, project data, poster geometry and remaining pixels matched. 1× downloads now copy the canonical preview pixels instead of independently rasterizing the same text.
 - Browser acceptance must pass the unchanged exact RGBA preview/download comparison before PREVIEW deployment. GATE-6 remains closed from run `49133033754`; do not rerun it.
+
+## 3-line checkpoint — 2026-12-14 (session start)
+
+- Done: fixed offer action buttons unreachable at 360px (token widened the grid), publish failure status, public offer page Design A + phone, poster redesign, font and text-colour chips, business type chips. Commits f94696f, 94d2904 and the next one.
+- Broken: local `npm test` fails 2 CRLF-only assertions on this Windows checkout (CI passes); layer select/bring-forward not yet confirmed; payment and `/owner` untested.
+- Next: push, check CI, verify the new offer flow at 360px on the live preview, then continue docs/BROKEN.md from the top.

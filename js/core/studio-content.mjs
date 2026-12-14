@@ -218,7 +218,7 @@ function matchingLegacyDefaultBoxProperties(layer, box) {
   return box ? ["x", "y", "width", "height"].filter((key) => Math.abs(Number(layer?.[key]) - box[key]) < 0.01) : [];
 }
 
-export function syncStudioLayers(project) {
+export function syncStudioLayers(project, { forceStyle = null } = {}) {
   if (project.content?.template === "starter") return project;
   const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 2;
   const legacyBoxes = migrateBusinessLayout ? legacyBusinessDefaultGeometry(project) : null;
@@ -239,6 +239,7 @@ export function syncStudioLayers(project) {
         }
       }
     }
+    if (forceStyle) for (const [key, oldValue] of Object.entries(forceStyle)) if (fresh[key] !== undefined && merged[key] === oldValue) merged[key] = fresh[key];
     if (fresh.type === "text") merged.text = fresh.text;
     if (fresh.type === "image") {
       merged.assetId = fresh.assetId; merged.visible = !!fresh.assetId && (!old.assetId || old.visible !== false); merged.slot = fresh.slot;
