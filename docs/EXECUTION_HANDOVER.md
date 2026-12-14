@@ -1302,3 +1302,30 @@ Run CI and Security on the current remote HEAD and require both green on the sam
 - Done: live core flow verified 12/12 (publish, public page, poster, QR, update, delete, 404); font/colour/business-type chips fixed; ad placeholders hidden; project fields stack at 360px; Marathi error messages; UTR reuse now 409. Local synthetic payment/owner run: 17 API + 12 UI checks pass. Worker CSS/JS deployed via CI run 49215929854 (success).
 - Broken: P2 only — owner console still English + old violet palette, editor offer panel dense. Live payment flow not tested (local only).
 - Next: commit the UTR and message fixes, push, check CI, then restyle the owner console to Design A.
+
+## Checkpoint 3 — 2026-12-14 finalization sprint
+
+**Base commit:** `2b22b808ba41e8baba016cd7808e7e24a09c372d` (CI run `49224128224`: success)
+
+### Done in this sprint
+- Invitation poster layout split into story and square geometry. Story row gaps no longer overlap (phone row was 4px under the host name); square page now uses its own sizes and a small corner photo instead of story sizes.
+- Business poster keeps hand edits: `userMoved` is set on drag/resize (canvas gestures and editor controller), `userHidden` on hide, and `syncStudioLayers` keeps those layers in place when the template re-lays out.
+- Two `npm test` assertions normalised line endings (legacy digest, `_headers`), so the suite asserts the same content on Windows (CRLF) and Linux (LF).
+- New tests: invitation text rows never overlap and never leave the page (square 1080 and story 1920); a hand-moved or hand-hidden business layer survives a re-layout.
+
+### Verification on the current working tree
+- `npm test`: 32/32 PASS (was 30/30 plus 2 CRLF failures).
+- `npm run test:model3`: 36/36 PASS.
+- `python tools/browser-tests.py` against local static app: **56 PASS / 0 FAIL / 0 BLOCKED**, 360px screenshots written to `test-results/screenshots/`. Includes the new "every studio form field updates the poster preview" check (>=35 fields).
+- Local Worker (`wrangler dev --local`, port 8787, fake `.dev.vars` secrets): `/api/health` HTTP 200 with assets, db, analytics true; `tools/local-flow-test.py` **17/17 PASS**; `tools/local-ui-flow.py` **11/11 PASS** (publish, payment reference, UPI QR image, UTR pending message, owner login, pending list, verify, logout, offer delete).
+
+### Not verified (unchanged blockers)
+- Live preview payment: no synthetic order was placed against the deployed Worker or preview D1 in this sprint.
+- 15-minute owner session expiry over real time.
+- Real bank credit: never claimed. UTR submission leaves the order `pending` until the owner verifies.
+- Physical-phone QA (share sheet, print/PDF, install prompt, offline).
+- Owner console login field is still outside a `<form>` (Chrome password-field warning).
+- Commercial policy decisions (refund, retention, support contact, pricing/tax) remain owner decisions.
+
+### Disposition
+Local product flows are stable and fully tested. Release remains a candidate for the feature preview only; production is unchanged and not authorized.

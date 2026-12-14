@@ -13,6 +13,7 @@ export class EditorController {
   updateLayer(id, patch, { syncContent = true } = {}) {
     const layer = getLayers(this.project).find((item) => item.id === id); if (!layer || (layer.locked && !Object.keys(patch).every((key) => key === "name"))) return false;
     this.snapshot(); Object.assign(layer, patch);
+    if (["x", "y", "width", "height"].some((key) => key in patch)) layer.userMoved = true;
     if (syncContent && typeof patch.text === "string") updateBoundContent(this.project, layer);
     this.commit(); return true;
   }
@@ -31,7 +32,7 @@ export class EditorController {
   setVisible(id, visible) {
     const layer = getLayers(this.project).find((item) => item.id === id);
     if (!layer) return false;
-    this.snapshot(); layer.visible = !!visible; this.commit(); return true;
+    this.snapshot(); layer.visible = !!visible; layer.userHidden = !visible; this.commit(); return true;
   }
   setLocked(id, locked) {
     const layer = getLayers(this.project).find((item)=>item.id===id); if(!layer)return false;

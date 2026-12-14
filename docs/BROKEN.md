@@ -19,18 +19,21 @@ and the local static app. Each item is one line. Status updates as fixes land.
 ## P2 — looks bad
 - [x] FIXED: Public offer page (`/o/:slug`) used a violet/purple UI from an older design. Now uses Design A colours.
 - [x] FIXED: Poster SVG used a violet gradient. Now uses Design A colours and a Devanagari font stack.
-- [ ] Two empty "जाहिरात" (advert) placeholder boxes look unfinished (home + studio).
-- [ ] Project manager row (design selector) is clipped at 360px.
-- [ ] Editor after publish: offer link, owner token and payment panel are a wall of text; needs grouping and spacing.
-- [ ] Owner console (`/owner`) is fully English and uses the old violet palette, not Design A. Works: login, list, verify, reject, reverse, logout, 15-minute session revoke checked locally.
+- [x] FIXED: empty "जाहिरात" advert boxes are now hidden when they have no content.
+- [x] FIXED: project manager fields stack full width at 360px.
+- [x] FIXED: publish panel fields stacked and the published link, owner code and actions grouped in a card.
+- [x] FIXED (locally viewed): owner console now uses Design A colours and a Marathi font stack. Labels stay English. Works: login, list, verify, reject, reverse, logout, session revoke.
 - [ ] Owner console login field is not inside a `<form>`; Chrome logs a password-field warning.
+- [x] FIXED + unit-tested: invitation poster rows could overlap. The story layout put the phone row 4px under the host name; the square page used story-sized gaps. Both pages now have their own row heights, and a new test asserts no two text rows overlap and no row leaves the page.
 
 ## Not yet tested
-- [x] `/owner` console and payment flow tested locally with synthetic data (`wrangler dev --local`, fake secrets): 17 API checks and 12 UI checks pass, including verify, reject, reverse, reused UTR and revoked session. No real money, no live secrets.
+- [ ] Live preview payment flow (only local synthetic run done).
+- [ ] 15-minute session expiry over real time.
+- [x] `/owner` console and payment flow tested locally with synthetic data (`wrangler dev --local`, fake secrets): 17 API checks and 11 UI checks pass, including verify, reject, reverse, reused UTR and revoked session. No real money, no live secrets. Re-run 2026-12-14 on the current working tree.
 - [ ] `/owner` console and payment flow on the live preview (only the local synthetic run is done).
 - [ ] 15-minute session expiry over real time (tamper and logout are tested; expiry was not waited out).
 - [ ] Share sheet, print/PDF, install prompt, offline mode on a real phone.
 - [ ] Service-worker cache behaviour after this deploy.
 
-## Environment note (not a product bug)
-- `npm test` on this Windows checkout fails 2 tests because the files are checked out with CRLF. The repository stores LF and CI passes on Linux. Not changed.
+## Environment note
+- FIXED 2026-12-14: two `npm test` checks failed on this Windows checkout only because the files are checked out with CRLF. The legacy-digest and `_headers` checks now normalise line endings before comparing, so they assert the same content on Windows and Linux. No assertion was removed or relaxed otherwise.

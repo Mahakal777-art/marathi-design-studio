@@ -210,7 +210,7 @@ export class CanvasRenderer {
     if(!this.gesture||this.gesture.pointerId!==event.pointerId)return;
     const point=this.getCanvasPoint(event),dx=point.x-this.gesture.start.x,dy=point.y-this.gesture.start.y,layer=getLayers(this.project).find((item)=>item.id===this.gesture.layerId);
     if(!layer)return;
-    if(this.gesture.type==="move"){layer.x=this.gesture.original.x+dx;layer.y=this.gesture.original.y+dy;}
+    if(this.gesture.type==="move"){layer.x=this.gesture.original.x+dx;layer.y=this.gesture.original.y+dy;layer.userMoved=true;}
     else if(this.gesture.type==="crop"){layer.px=Math.max(-1,Math.min(1,this.gesture.original.px+dx/Math.max(1,layer.width)));layer.py=Math.max(-1,Math.min(1,this.gesture.original.py+dy/Math.max(1,layer.height)));this.syncImageState(layer);}
     else this.resizeLayerFromGesture(layer,dx,dy,this.gesture.original,this.gesture.handle);
     this.onProjectChange(this.project,{preview:true});this.requestRender();
@@ -219,7 +219,7 @@ export class CanvasRenderer {
     const min=20;let left=original.x,top=original.y,right=original.x+original.width,bottom=original.y+original.height;
     if(handle.includes("w"))left=Math.min(right-min,original.x+dx);if(handle.includes("e"))right=Math.max(left+min,original.x+original.width+dx);
     if(handle.includes("n"))top=Math.min(bottom-min,original.y+dy);if(handle.includes("s"))bottom=Math.max(top+min,original.y+original.height+dy);
-    layer.x=left;layer.y=top;layer.width=right-left;layer.height=bottom-top;
+    layer.x=left;layer.y=top;layer.width=right-left;layer.height=bottom-top;layer.userMoved=true;
   }
   syncImageState(layer){const slot=layer.slot;if(!slot)return;const key=slot==="p"?"q":slot;const obj=this.project.content.state[key];if(obj){obj.zoom=layer.zoom;obj.px=layer.px;obj.py=layer.py;}}
   handlePointerUp(event){if(!this.gesture||this.gesture.pointerId!==event.pointerId)return;this.gesture=null;this.onEditEnd(this.project);this.onProjectChange(this.project,{preview:false});}

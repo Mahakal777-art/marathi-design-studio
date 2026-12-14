@@ -112,40 +112,59 @@ function makeBiodata(project) {
 function makeInvitation(project) {
   const { width: w, height: h } = project.document.size, story = h > 1400;
   const state = project.content.state, form = project.content.form, type = INV[state.inv.type] || INV["लग्न"];
-  let y = story ? 170 : 95;
+  // Tall story pages have room for a photo block; the square page uses a compact
+  // layout with a small corner photo so no two text rows can overlap.
+  const L = story
+    ? { top: 170, headerH: 54, headerStep: 90, titleH: 90, titleFont: 54, titleStep: 110,
+        photo: 190, photoStep: 225, nameH: 78, nameFont: 68, nameStep: 85,
+        andH: 55, andStep: 60, name2Step: 95, verseH: 250, verseFont: 31, versePad: 24, verseText: 205, verseStep: 280,
+        dateH: 58, dateStep: 64, venueH: 92, venueStep: 100, detailFont: 32, gap: 8 }
+    : { top: 50, headerH: 40, headerStep: 58, titleH: 66, titleFont: 42, titleStep: 78,
+        photo: 108, photoStep: 0, nameH: 62, nameFont: 50, nameStep: 68,
+        andH: 40, andStep: 46, name2Step: 74, verseH: 132, verseFont: 24, versePad: 14, verseText: 104, verseStep: 150,
+        dateH: 40, dateStep: 46, venueH: 58, venueStep: 64, detailFont: 24, gap: 6 };
+  let y = L.top;
   const layers = [
     panel("invitation-frame", "आमंत्रण चौकट", 48, 48, w - 96, h - 96, "rgba(255,255,255,.18)", "rgba(255,240,210,.85)", 42, 1),
-    t("invitation-header", "मंगलाचरण", form.invHeader || state.inv.header, 100, y, w - 200, 54,
-      { contentKey: "form.invHeader", fill: project.design.color, fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: 30, align: "center", shadow: true })
-  ]; y += story ? 90 : 70;
-  layers.push(t("invitation-title", "कार्यक्रम शीर्षक", type.title, 100, y, w - 200, 90,
-    { fill: "#c9962d", fontFamily: '"Rozha One", serif', fontSize: story ? 54 : 44, align: "center" })); y += 110;
-  layers.push(photoLayer(project, "inv", { x: (w - 190) / 2, y, width: 190, height: 190 }, { shape: "circle", zoomState: state.inv, name: "आमंत्रण फोटो" }));
-  if (project.content.assetIds?.inv) y += 225;
+    t("invitation-header", "मंगलाचरण", form.invHeader || state.inv.header, 100, y, w - 200, L.headerH,
+      { contentKey: "form.invHeader", fill: project.design.color, fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: story ? 30 : 24, align: "center", shadow: true })
+  ]; y += L.headerStep;
+  layers.push(t("invitation-title", "कार्यक्रम शीर्षक", type.title, 100, y, w - 200, L.titleH,
+    { fill: "#c9962d", fontFamily: '"Rozha One", serif', fontSize: L.titleFont, align: "center" })); y += L.titleStep;
+  if (story) {
+    layers.push(photoLayer(project, "inv", { x: (w - L.photo) / 2, y, width: L.photo, height: L.photo }, { shape: "circle", zoomState: state.inv, name: "आमंत्रण फोटो" }));
+    if (project.content.assetIds?.inv) y += L.photoStep;
+  } else {
+    layers.push(photoLayer(project, "inv", { x: 66, y: 66, width: L.photo, height: L.photo }, { shape: "circle", zoomState: state.inv, name: "आमंत्रण फोटो" }));
+  }
   const n1 = form.invName1 || type.ph[0], n2 = form.invName2 || type.ph[1];
-  layers.push(t("invitation-name1", type.n1, n1, 90, y, w - 180, 78, { contentKey: "form.invName1", fill: project.design.color, fontFamily: project.design.font, fontSize: story ? 68 : 58, align: "center", shadow: true })); y += 85;
-  layers.push(t("invitation-and", "मधला अलंकार", state.inv.type === "लग्न" || state.inv.type === "साखरपुडा" ? "❧ व ❧" : "❧", 100, y, w - 200, 55, { fill: "#c9962d", fontFamily: '"Yatra One", serif', fontSize: 38, align: "center" })); y += 60;
-  layers.push(t("invitation-name2", type.n2, n2, 90, y, w - 180, 78, { contentKey: "form.invName2", fill: project.design.color, fontFamily: project.design.font, fontSize: story ? 68 : 58, align: "center", shadow: true })); y += 95;
+  layers.push(t("invitation-name1", type.n1, n1, 90, y, w - 180, L.nameH, { contentKey: "form.invName1", fill: project.design.color, fontFamily: project.design.font, fontSize: L.nameFont, align: "center", shadow: true })); y += L.nameStep;
+  layers.push(t("invitation-and", "मधला अलंकार", state.inv.type === "लग्न" || state.inv.type === "साखरपुडा" ? "❧ व ❧" : "❧", 100, y, w - 200, L.andH, { fill: "#c9962d", fontFamily: '"Yatra One", serif', fontSize: story ? 38 : 30, align: "center" })); y += L.andStep;
+  layers.push(t("invitation-name2", type.n2, n2, 90, y, w - 180, L.nameH, { contentKey: "form.invName2", fill: project.design.color, fontFamily: project.design.font, fontSize: L.nameFont, align: "center", shadow: true })); y += L.name2Step;
   const verse = form.invVerse || type.verses[0];
-  layers.push(panel("invitation-verse-panel", "काव्यपंक्ती पार्श्वभूमी", 90, y, w - 180, 250, "rgba(255,248,230,.18)", "rgba(232,180,74,.7)", 24, 5));
-  layers.push(t("invitation-verse", "काव्यपंक्ती", verse, 120, y + 24, w - 240, 205,
-    { contentKey: "form.invVerse", fill: project.design.color, fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: story ? 31 : 27, align: "center", lineHeight: 1.5, shadow: true })); y += 280;
+  layers.push(panel("invitation-verse-panel", "काव्यपंक्ती पार्श्वभूमी", 90, y, w - 180, L.verseH, "rgba(255,248,230,.18)", "rgba(232,180,74,.7)", 24, 5));
+  layers.push(t("invitation-verse", "काव्यपंक्ती", verse, 120, y + L.versePad, w - 240, L.verseText,
+    { contentKey: "form.invVerse", fill: project.design.color, fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: L.verseFont, align: "center", lineHeight: 1.5, shadow: true })); y += L.verseStep;
   const details = [["दिनांक", "invDate"], ["वेळ", "invTime"], ["स्थळ", "invVenue"]];
   for (const [label, key] of details) {
     const value = form[key] || ""; if (!value) continue;
     const icon = key === "invDate" ? "📅" : key === "invTime" ? "🕒" : "📍";
-    layers.push(t(`invitation-${key}`, label, `${icon}  ${value}`, 105, y, w - 210, key === "invVenue" ? 92 : 58,
-      { contentKey: `form.${key}`, fill: project.design.color, fontSize: story ? 32 : 28, align: "center", lineHeight: 1.45, shadow: true }));
-    y += key === "invVenue" ? 100 : 64;
+    const venue = key === "invVenue";
+    layers.push(t(`invitation-${key}`, label, `${icon}  ${value}`, 105, y, w - 210, venue ? L.venueH : L.dateH,
+      { contentKey: `form.${key}`, fill: project.design.color, fontSize: L.detailFont, align: "center", lineHeight: 1.45, shadow: true }));
+    y += venue ? L.venueStep : L.dateStep;
   }
-  layers.push(t("invitation-host-label", "निमंत्रक लेबल", "आपले नम्र / निमंत्रक", 100, Math.min(y + 8, h - 320), w - 200, 42,
-    { fill: "#e8b44a", fontSize: 24, align: "center" }));
-  layers.push(t("invitation-host", "आमंत्रक", form.invHost, 100, Math.min(y + 52, h - 275), w - 200, 60,
-    { contentKey: "form.invHost", fill: project.design.color, fontFamily: project.design.font, fontSize: 36, align: "center" }));
-  layers.push(t("invitation-phone", "संपर्क", form.invPhone ? `📞 ${form.invPhone}` : "", 100, Math.min(y + 110, h - 210), w - 200, 48,
-    { contentKey: "form.invPhone", fill: project.design.color, fontSize: 26, align: "center" }));
-  layers.push(t("invitation-footer", "तळटीप", form.invFooter || "आपली उपस्थिती प्रार्थनीय आहे", 100, h - 155, w - 200, 54,
-    { contentKey: "form.invFooter", fill: project.design.color, fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: 26, align: "center" }));
+  const hostLabelY = story ? Math.min(y + L.gap, h - 320) : y + L.gap;
+  const hostY = story ? Math.min(hostLabelY + 44, h - 275) : hostLabelY + 42;
+  const phoneY = story ? Math.min(hostY + 64, h - 210) : hostY + 60;
+  layers.push(t("invitation-host-label", "निमंत्रक लेबल", "आपले नम्र / निमंत्रक", 100, hostLabelY, w - 200, 42,
+    { fill: "#e8b44a", fontSize: story ? 24 : 20, align: "center" }));
+  layers.push(t("invitation-host", "आमंत्रक", form.invHost, 100, hostY, w - 200, story ? 60 : 46,
+    { contentKey: "form.invHost", fill: project.design.color, fontFamily: project.design.font, fontSize: story ? 36 : 28, align: "center" }));
+  layers.push(t("invitation-phone", "संपर्क", form.invPhone ? `📞 ${form.invPhone}` : "", 100, phoneY, w - 200, story ? 48 : 40,
+    { contentKey: "form.invPhone", fill: project.design.color, fontSize: story ? 26 : 22, align: "center" }));
+  layers.push(t("invitation-footer", "तळटीप", form.invFooter || "आपली उपस्थिती प्रार्थनीय आहे", 100, h - (story ? 155 : 130), w - 200, 54,
+    { contentKey: "form.invFooter", fill: project.design.color, fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: story ? 26 : 22, align: "center" }));
   return layers;
 }
 
@@ -157,30 +176,33 @@ function makeBusiness(project) {
   const nameHeight = story ? 184 : 176, photoY = story ? 350 : 250;
   const photoHeight = story ? 430 : 290, logoSize = story ? 132 : 112;
   const contentY = photoY + photoHeight + (story ? 24 : 18);
-  const footerTop = h - (story ? 245 : 190);
+  const footerTop = h - (story ? 270 : 215);
+  const priceY = story ? h - 420 : contentY + 208;
+  const validityY = story ? h - 330 : contentY + 262;
   const layers = [
     panel("business-header-panel", "व्यवसाय शीर्षक पट्टी", 42, headerY, w - 84, nameHeight + 18, "rgba(255,250,241,.94)", "rgba(185,77,53,.45)", 26, 2),
     photoLayer(project, "logo", { x: 76, y: nameY + 8, width: logoSize, height: logoSize }, { shape: "circle", zoomState: state.logo || {}, name: "व्यवसायाचा लोगो" }),
     t("business-name", "दुकान / व्यवसायाचे नाव", form.bizName || "तुमच्या दुकानाचे नाव", 195, nameY + 2, w - 265, nameHeight - 4,
       { contentKey: "form.bizName", fill: "#26372e", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 46, minFontSize: 14, align: "center", shadow: false, lineHeight: 1.28 }),
     photoLayer(project, "biz", { x: 120, y: photoY, width: w - 240, height: photoHeight }, { shape: "rect", zoomState: state.biz || {}, name: "उत्पादन / दुकान फोटो" }),
+    panel("business-content-panel", "ऑफर मजकूर पट्टी", 60, contentY - 24, w - 120, Math.max(140, footerTop - contentY - 4), "rgba(255,250,241,.92)", "rgba(185,77,53,.28)", 22, 3),
     t("business-headline", "मुख्य हेडलाइन", form.bizHead || "खास ऑफर!", 80, contentY, w - 160, story ? 150 : 112,
       { contentKey: "form.bizHead", fill: category.accent, fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 68, minFontSize: 22, align: "center", shadow: true, lineHeight: 1.3 }),
-    t("business-description", "वर्णन / वस्तूंची यादी", form.bizDesc || "", 100, contentY + (story ? 165 : 122), w - 200, story ? 235 : 105,
+    t("business-description", "वर्णन / वस्तूंची यादी", form.bizDesc || "", 100, contentY + (story ? 165 : 122), w - 200, story ? 235 : 84,
       { contentKey: "form.bizDesc", fill: "#26372e", fontSize: 29, minFontSize: 16, align: "center", shadow: false, lineHeight: 1.45 }),
     t("business-badge", "ऑफर बॅज", form.bizBadge || category.badge, w - 270, photoY + 20, 170, 126,
       { contentKey: "form.bizBadge", fill: "#fffaf1", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 34, minFontSize: 16, align: "center", shadow: true }),
-    t("business-price", "किंमत", form.bizPrice || "", 100, h - (story ? 475 : 310), w - 200, 54,
+    t("business-price", "किंमत", form.bizPrice || "", 100, priceY, w - 200, 54,
       { contentKey: "form.bizPrice", fill: "#b94d35", fontFamily: '"Noto Sans Devanagari", sans-serif', fontSize: 44, minFontSize: 20, align: "center" }),
-    t("business-validity", "वैधता", form.bizValid ? `⏳ ${form.bizValid}` : "", 100, h - (story ? 405 : 254), w - 200, 44,
+    t("business-validity", "वैधता", form.bizValid ? `⏳ ${form.bizValid}` : "", 100, validityY, w - 200, 44,
       { contentKey: "form.bizValid", fill: "#26372e", fontSize: 24, minFontSize: 16, align: "center" }),
     panel("business-contact-strip", "संपर्क पट्टी", 42, footerTop, w - 84, story ? 195 : 170, category.accent, null, 24, 20),
     t("business-phone", "फोन / WhatsApp", form.bizPhone ? `📞 ${form.bizPhone}` : "📞 तुमचा फोन नंबर", 72, footerTop + 22, w - 144, 62,
-      { contentKey: "form.bizPhone", fill: "#ffffff", fontSize: 38, minFontSize: 20, align: "center", fontWeight: 800 }),
+      { contentKey: "form.bizPhone", fill: "#ffffff", fontSize: 38, minFontSize: 20, align: "center", fontWeight: 800, zIndex: 21 }),
     t("business-owner", "मालकाचे नाव", form.bizOwner || "", 72, footerTop + 88, w - 144, 40,
-      { contentKey: "form.bizOwner", fill: "#ffffff", fontSize: 23, minFontSize: 16, align: "center" }),
+      { contentKey: "form.bizOwner", fill: "#ffffff", fontSize: 23, minFontSize: 16, align: "center", zIndex: 21 }),
     t("business-address", "पत्ता", form.bizAddress || "", 72, footerTop + 128, w - 144, 38,
-      { contentKey: "form.bizAddress", fill: "#ffffff", fontSize: 21, minFontSize: 15, align: "center" })
+      { contentKey: "form.bizAddress", fill: "#ffffff", fontSize: 21, minFontSize: 15, align: "center", zIndex: 21 })
   ];
   return layers;
 }
@@ -218,6 +240,8 @@ function matchingLegacyDefaultBoxProperties(layer, box) {
   return box ? ["x", "y", "width", "height"].filter((key) => Math.abs(Number(layer?.[key]) - box[key]) < 0.01) : [];
 }
 
+const CONTACT_TEXT_LAYER_IDS = ["business-phone", "business-owner", "business-address"];
+
 export function syncStudioLayers(project, { forceStyle = null } = {}) {
   if (project.content?.template === "starter") return project;
   const migrateBusinessLayout = project.studioId === "business" && project.content?.state?.biz?.layoutVersion !== 2;
@@ -230,9 +254,13 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
     if (!old) return { ...fresh, templateLayer: true };
     const merged = { ...fresh, ...old, id: fresh.id, type: fresh.type, name: old.name || fresh.name,
       contentKey: fresh.contentKey || old.contentKey, templateLayer: true };
+    let keepOwnBox = false;
     if (migrateBusinessLayout) {
       const defaultBoxProperties = matchingLegacyDefaultBoxProperties(old, legacyBoxes?.[fresh.id]);
       for (const key of defaultBoxProperties) merged[key] = fresh[key];
+      // One box property differs from the old default: the user placed this layer by
+      // hand, so keep its box from now on.
+      if (defaultBoxProperties.length > 0 && defaultBoxProperties.length < 4) keepOwnBox = true;
       if (defaultBoxProperties.length >= 3) {
         for (const key of ["fill", "fontSize", "minFontSize", "fontFamily", "fontWeight", "lineHeight", "align", "shadow", "radius", "stroke", "strokeWidth"]) {
           if (fresh[key] !== undefined) merged[key] = fresh[key];
@@ -240,7 +268,18 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
       }
     }
     if (forceStyle) for (const [key, oldValue] of Object.entries(forceStyle)) if (fresh[key] !== undefined && merged[key] === oldValue) merged[key] = fresh[key];
-    if (fresh.type === "text") merged.text = fresh.text;
+    // Template layers follow the generated layout (rows move when fields are added)
+    // unless the user moved or resized this layer by hand.
+    if (!old.userMoved && !merged.userMoved && !keepOwnBox) { merged.x = fresh.x; merged.y = fresh.y; merged.width = fresh.width; merged.height = fresh.height; }
+    if (fresh.type === "text") {
+      // A template text layer starts hidden while empty. Show it as soon as it has text,
+      // unless the user hid it on purpose.
+      if (!old.text && fresh.text) merged.visible = true;
+      if (!old.userHidden && String(merged.text || "").trim() && merged.visible === false) merged.visible = true;
+      merged.text = fresh.text;
+    }
+    // Contact-strip text sat underneath the strip panel (zIndex 20) and never showed.
+    if (CONTACT_TEXT_LAYER_IDS.includes(fresh.id) && Number(merged.zIndex) < 21) merged.zIndex = 21;
     if (fresh.type === "image") {
       merged.assetId = fresh.assetId; merged.visible = !!fresh.assetId && (!old.assetId || old.visible !== false); merged.slot = fresh.slot;
       merged.zoom = project.content.state?.[fresh.slot === "p" ? "q" : fresh.slot]?.zoom ?? fresh.zoom;

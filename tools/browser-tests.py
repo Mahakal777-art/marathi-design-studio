@@ -299,6 +299,42 @@ def main():
             assert page.locator("#textColors [data-color]").count() == 8
         check("quote category, custom text, counter, theme, fonts and colors", quote_workflow, page)
 
+        def every_form_field_updates_preview():
+            """Every studio form field must change the poster preview."""
+            if page.locator("#btnNewProject").is_visible():
+                page.locator('.tabs [data-tab="quote"]').click()
+                page.locator("#btnNewProject").click()
+                page.wait_for_timeout(800)
+            studios = {"quote": "#view-quote", "biodata": "#view-biodata", "invite": "#view-invite", "business": "#view-business"}
+            non_poster_fields = {"bizTemplatePack", "offerExpiryDate", "bizHours"}
+            checked = 0
+            for tab, root in studios.items():
+                page.locator(f'.tabs [data-tab="{tab}"]').click()
+                page.wait_for_timeout(500)
+                fields = page.locator(f"{root} input[type=text], {root} input[type=tel], {root} input[type=date], {root} textarea, {root} select")
+                for index in range(fields.count()):
+                    field = fields.nth(index)
+                    field_id = field.get_attribute("id") or ""
+                    if field_id in non_poster_fields or not field.is_visible():
+                        continue
+                    before = page.evaluate("() => document.getElementById('preview').toDataURL()")
+                    if field.evaluate("e => e.tagName") == "SELECT":
+                        options = field.locator("option").count()
+                        if options < 2:
+                            continue
+                        field.select_option(index=(field.evaluate("e => e.selectedIndex") + 1) % options)
+                    elif (field.get_attribute("type") or "") == "date":
+                        field.fill("2027-01-15")
+                    else:
+                        field.fill(f"मजकूर चाचणी {tab} {index} मराठी")
+                    page.wait_for_timeout(520)
+                    after = page.evaluate("() => document.getElementById('preview').toDataURL()")
+                    assert before != after, f"{tab} field {field_id or index} did not change the preview"
+                    checked += 1
+                assert checked > 0, f"{tab} exposed no testable fields"
+            assert checked >= 35, f"expected at least 35 studio fields, checked {checked}"
+        check("every studio form field updates the poster preview", every_form_field_updates_preview, page)
+
         def quote_character_limit():
             page.locator('.tabs [data-tab="quote"]').click()
             page.locator("#qText").fill("अ" * 321)
@@ -1093,7 +1129,7 @@ def main():
             try:
                 page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 page.locator("#preview").wait_for(state="visible", timeout=15000)
-                page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+                expect(page.locator("#projectSelect")).not_to_have_value("", timeout=15000)
                 page.locator('.tabs [data-tab="business"]').click()
                 expect(page.locator("#activeStudioName")).to_have_text("बिझनेस बॅनर", timeout=15000)
                 expect(page.locator("#bizTypes [data-biz-type]")).to_have_count(8)

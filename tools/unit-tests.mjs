@@ -266,6 +266,47 @@ test("legacy default business poster geometry migrates to Design A without movin
   assert.ok(byId.has("photo-logo"), "new business logo layer is added during sync");
 });
 
+test("invitation poster text rows never overlap on the square or story page", () => {
+  for (const height of [1080, 1920]) {
+    const project = createStudioProject("invitation");
+    project.document.size = { width: 1080, height };
+    syncStudioLayers(project);
+    Object.assign(project.content.form, {
+      invName1: "सचिन देशमुख", invName2: "प्रिया जोशी", invHost: "देशमुख कुटुंब",
+      invDate: "15 जानेवारी 2027", invTime: "संध्या. ६:३०", invVenue: "श्री गणेश मंगल कार्यालय, पुणे",
+      invPhone: "9876543210",
+      invVerse: "मंगलमूर्ती मोरया\nशुभ विवाह संपन्न होवो\nआनंदाने नटू दोघे"
+    });
+    syncStudioLayers(project);
+    const rows = project.document.layers.filter((layer) => layer.type === "text" && layer.visible && String(layer.text || "").trim());
+    assert.ok(rows.length >= 8, `expected the main invitation rows at height ${height}, found ${rows.length}`);
+    for (let i = 0; i < rows.length; i += 1) {
+      for (let j = i + 1; j < rows.length; j += 1) {
+        const a = rows[i], b = rows[j];
+        const overlaps = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+        assert.equal(overlaps, false, `${a.id} overlaps ${b.id} at height ${height}`);
+      }
+      assert.ok(rows[i].y >= 0 && rows[i].y + rows[i].height <= height + 1, `${rows[i].id} is outside the page at height ${height}`);
+    }
+  }
+});
+
+test("a hand-moved or hand-hidden business layer keeps that state when the poster re-lays out", () => {
+  const project = createStudioProject("business");
+  project.content.state.biz.layoutVersion = 2;
+  syncStudioLayers(project);
+  const name = project.document.layers.find((layer) => layer.id === "business-name");
+  const description = project.document.layers.find((layer) => layer.id === "business-description");
+  name.x = 117; name.userMoved = true;
+  description.visible = false; description.userHidden = true;
+  description.text = "बदललेला मजकूर";
+  syncStudioLayers(project);
+  const byId = new Map(project.document.layers.map((layer) => [layer.id, layer]));
+  assert.equal(byId.get("business-name").x, 117, "a hand-placed layer keeps its x position");
+  assert.equal(byId.get("business-description").visible, false, "a layer hidden by hand stays hidden while it has text");
+  assert.equal(byId.get("business-description").userHidden, true, "the hand-hidden flag survives a re-layout");
+});
+
 test("all advertised themes execute their rendering paths without runtime exceptions", () => {
   const ctx = mockCanvasContext();
   const project = createStudioProject("quote");
@@ -432,7 +473,7 @@ test("manifest is valid and service worker only deletes application-owned cache 
 
 test("the preserved legacy implementation matches the immutable uploaded baseline digest", async () => {
   const expectedSha256 = "8f31206e40f09f9975a4b2759793114ca3b3c4a59593dc50654ea65b5528b374";
-  const current = await readFile(join(root, "legacy/index.legacy.html"));
+  const current = (await readFile(join(root, "legacy/index.legacy.html"), "utf8")).replace(/\r\n/g, "\n");
   assert.equal(createHash("sha256").update(current).digest("hex"), expectedSha256);
 });
 
@@ -514,7 +555,7 @@ test("customer pages do not expose boot diagnostics", async () => {
 
 
 test("mutable app modules and styles are revalidated instead of held stale for an hour", async () => {
-  const headers = await readFile(join(root, "_headers"), "utf8");
+  const headers = (await readFile(join(root, "_headers"), "utf8")).replace(/\r\n/g, "\n");
   assert.ok(headers.includes("/*.mjs\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/*.css\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/js/*\n  Cache-Control: no-cache, must-revalidate"));
