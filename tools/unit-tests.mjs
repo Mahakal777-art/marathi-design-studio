@@ -582,7 +582,11 @@ test("information modal is a keyboard-accessible dialog", async () => {
   const html = await readFile(join(root, "index.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   const css = await readFile(join(root, "css/app.css"), "utf8");
-  assert.match(html, /<div\\b(?=[^>]*\\bid="modal")(?=[^>]*\\brole="dialog")(?=[^>]*\\baria-modal="true")(?=[^>]*\\baria-labelledby="modalBody")(?=[^>]*\\baria-hidden="true")[^>]*>/);
+  const modalTag = html.match(/<div[^>]*id="modal"[^>]*>/)?.[0] || "";
+  assert.ok(modalTag.includes('role="dialog"'));
+  assert.ok(modalTag.includes('aria-modal="true"'));
+  assert.ok(modalTag.includes('aria-labelledby="modalBody"'));
+  assert.ok(modalTag.includes('aria-hidden="true"'));
   assert.ok(app.includes("function closeModal()"));
   assert.ok(app.includes('if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }'));
   assert.ok(app.includes('if (event.key === "Tab")'));
