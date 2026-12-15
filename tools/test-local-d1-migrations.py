@@ -2,6 +2,7 @@
 """Replay every committed D1 migration in a fresh Wrangler-local D1 database."""
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,8 +14,16 @@ WRANGLER = ["npx", "--yes", "wrangler@4.135.0"]
 
 
 def run(args: list[str]) -> str:
+    # Windows exposes npx as a .cmd shim, which CreateProcess cannot launch
+    # directly. Route only that fixed tool invocation through cmd.exe; keep
+    # the argument vector and SQL values quoted by subprocess.
+    command = (
+        ["cmd.exe", "/d", "/c", "npx.cmd", *args[1:]]
+        if os.name == "nt" and args and args[0] == "npx"
+        else args
+    )
     result = subprocess.run(
-        args,
+        command,
         cwd=WORKER,
         text=True,
         stdout=subprocess.PIPE,
