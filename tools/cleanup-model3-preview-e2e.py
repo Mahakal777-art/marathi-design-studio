@@ -201,13 +201,20 @@ def main() -> int:
     preserved_audit = sum(len(values) for values in audit_before.values())
 
     for row in unique_payments.values():
-        changed = delete_one(
-            "DELETE FROM payment_orders WHERE id=? AND payment_ref=? AND business_id=? AND status='pending' AND verified_at IS NULL AND verified_by IS NULL AND reversed_at IS NULL",
+        # Cloudflare D1 meta.changes includes ON DELETE CASCADE rows such as
+        # payment_events. One payment order can therefore report 2+ changes.
+        # Verify the exact primary row is absent instead of requiring changes == 1.
+        delete_one(
+            "DELETE FROM payment_orders WHERE id=? AND payment_ref=? AND business_id=? AND plan_code='pro_monthly' AND amount_paise=9900 AND currency='INR' AND status='pending' AND verified_at IS NULL AND verified_by IS NULL AND reversed_at IS NULL",
             (str(row["id"]), str(row["payment_ref"]), str(row["business_id"])),
         )
-        if changed != 1:
-            raise CleanupError("Exact payment cleanup did not delete exactly one pending synthetic order.")
-        deleted["payment_orders"] += changed
+        remaining_order = rows(
+            "SELECT id FROM payment_orders WHERE id=? AND payment_ref=? AND business_id=?",
+            (str(row["id"]), str(row["payment_ref"]), str(row["business_id"])),
+        )
+        if remaining_order:
+            raise CleanupError("Exact pending synthetic payment order remains after guarded delete.")
+        deleted["payment_orders"] += 1
         if rows("SELECT id FROM payment_events WHERE payment_order_id=?", (str(row["id"]),)):
             raise CleanupError("Payment event rows remain after deleting their exact synthetic order.")
 
