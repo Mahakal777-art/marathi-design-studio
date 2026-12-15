@@ -588,7 +588,7 @@ test("information modal is a keyboard-accessible dialog", async () => {
   assert.ok(modalTag.includes('aria-labelledby="modalBody"'));
   assert.ok(modalTag.includes('aria-hidden="true"'));
   assert.ok(app.includes("function closeModal()"));
-  assert.ok(app.includes("$$(['data-modal']).forEach((button) => button.addEventListener"));
+  assert.ok(app.includes("$$('[data-modal]').forEach((button) => button.addEventListener"));
   assert.ok(app.includes('if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }'));
   assert.ok(app.includes('if (event.key === "Tab")'));
   assert.ok(app.includes('$("#modalX").focus();'));
