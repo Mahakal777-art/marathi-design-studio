@@ -305,6 +305,17 @@ jobs:
       - name: Verify complete Pages runtime and security headers
         run: python tools/deployment-verification.py --base-url "$PAGES_BASE_URL" --commit "$BUILD_SHA" --output artifacts/pages-deployment-verification.json
 
+      - name: Install pinned Playwright for deployed A116 verification
+        run: |
+          python -m pip install --requirement requirements-ci.txt
+          python -m playwright install chromium
+
+      - name: Verify deployed Pages module loading and browser boot (A116)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="$PAGES_BASE_URL" EXPECTED_COMMIT="$BUILD_SHA" python tools/module-load-check.py
+
       - name: Run live Worker API and asset smoke
         run: python tools/live-worker-smoke.py
 

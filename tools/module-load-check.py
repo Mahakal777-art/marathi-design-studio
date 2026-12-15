@@ -1,63 +1,168 @@
 #!/usr/bin/env python3
-"""A116 evidence: every required ES module loads from the served origin and the app boots.
+"""A116 exact-SHA browser verification for the deployed Pages preview.
 
-Usage: BASE_URL=https://<preview> py -3 tools/module-load-check.py
+Usage:
+  BASE_URL=https://<preview> EXPECTED_COMMIT=<40-char-sha> python tools/module-load-check.py
 """
 import json
 import os
 import re
 import sys
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from playwright.sync_api import sync_playwright
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765").rstrip("/")
-UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0"}
+EXPECTED_COMMIT = os.environ.get("EXPECTED_COMMIT", "").strip()
+USER_AGENT = "MDS-A116-preview-verifier/1.0"
+EVIDENCE_DIR = Path(os.environ.get("A116_EVIDENCE_DIR", "artifacts"))
+SCREENSHOT = EVIDENCE_DIR / "a116-preview-business.png"
+REPORT = EVIDENCE_DIR / "a116-result.json"
 
 
 def fetch(path, timeout=30):
-    request = Request(BASE_URL + path, headers=UA)
+    request = Request(BASE_URL + path, headers={"User-Agent": USER_AGENT})
     with urlopen(request, timeout=timeout) as response:
-        return response.status, response.read().decode("utf-8", "replace")
+        return response.status, response.read()
+
+
+def write_report(report):
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
-    status, worker_ok = None, None
-    status, build_info = fetch("/build-info.json")
-    commit = json.loads(build_info).get("commit_sha", "")
-    print("build-info", status, commit[:7])
+    report = {
+        "criterion": "A116",
+        "base_url": BASE_URL,
+        "expected_commit": EXPECTED_COMMIT,
+        "actual_commit": None,
+        "build_info_http": None,
+        "service_worker_http": None,
+        "module_count": 0,
+        "modules_missing": [],
+        "app_booted": False,
+        "business_poster_choices": 0,
+        "failed_requests": [],
+        "page_errors": [],
+        "console_errors": [],
+        "external_font_requests": [],
+        "screenshot": str(SCREENSHOT),
+        "status": "FAIL",
+    }
 
-    seen, missing = set(), []
-    modules = set(re.findall(r'"(/js/[^"]+\.mjs)"', fetch("/sw.js")[1]))
-    for module in sorted(modules):
-        code, _ = fetch(module)
-        seen.add(module)
-        if code != 200:
-            missing.append((module, code))
-    print("core modules checked", len(seen), "missing", missing)
+    try:
+        if not re.fullmatch(r"[0-9a-f]{40}", EXPECTED_COMMIT):
+            raise ValueError("EXPECTED_COMMIT must be a full 40-character lowercase Git SHA.")
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 430, "height": 950})
-        failed, external = [], []
-        page.on("requestfailed", lambda r: failed.append(r.url))
-        page.on("response", lambda r: failed.append(f"{r.status} {r.url}") if r.status >= 400 else None)
-        page.on("request", lambda r: external.append(r.url) if "fonts.g" in r.url else None)
-        page.goto(BASE_URL, wait_until="networkidle", timeout=30000)
-        page.wait_for_function("() => document.querySelector('#projectSelect')?.value", timeout=25000)
-        page.wait_for_timeout(600)
-        page.locator('.tabs [data-tab="business"]').click()
-        page.wait_for_timeout(900)
-        booted = page.locator("#preview").is_visible() and page.locator("#projectSelect").input_value() != ""
-        poster = page.locator("#businessPosterTemplates [data-poster-template]").count()
-        page.screenshot(path="test-results/acceptance/preview-business.png", full_page=False)
-        browser.close()
+        status, build_bytes = fetch("/build-info.json")
+        report["build_info_http"] = status
+        if status != 200:
+            raise RuntimeError(f"/build-info.json returned HTTP {status}.")
+        build_info = json.loads(build_bytes.decode("utf-8"))
+        actual_commit = build_info.get("commit_sha", "")
+        report["actual_commit"] = actual_commit
+        if actual_commit != EXPECTED_COMMIT:
+            raise RuntimeError(
+                f"Deployed Pages commit mismatch: {actual_commit!r} != {EXPECTED_COMMIT!r}."
+            )
 
-    ok = status == 200 and not missing and booted and poster == 6 and not failed and not external
-    print("booted", booted, "poster choices", poster, "failed requests", failed[:4], "external font requests", len(external))
-    print("A116 RESULT:", "PASS" if ok else "FAIL")
-    return 0 if ok else 1
+        sw_status, sw_bytes = fetch("/sw.js")
+        report["service_worker_http"] = sw_status
+        if sw_status != 200:
+            raise RuntimeError(f"/sw.js returned HTTP {sw_status}.")
+        modules = sorted(set(re.findall(
+            rb'"(/js/[^"]+\\.mjs)"', sw_bytes
+        )))
+        if not modules:
+            raise RuntimeError("No application ES modules were found in the deployed service worker.")
+        report["module_count"] = len(modules)
+
+        for raw_module in modules:
+            module = raw_module.decode("ascii")
+            try:
+                module_status, _ = fetch(module)
+            except HTTPError as error:
+                module_status = error.code
+            if module_status != 200:
+                report["modules_missing"].append({"path": module, "http_status": module_status})
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 430, "height": 950})
+            failed = []
+            page_errors = []
+            console_errors = []
+            external_fonts = []
+
+            page.on("requestfailed", lambda request: failed.append({
+                "url": request.url.split("?", 1)[0],
+                "failure": request.failure,
+            }))
+            page.on("response", lambda response: failed.append({
+                "url": response.url.split("?", 1)[0],
+                "http_status": response.status,
+            }) if response.status >= 400 else None)
+            page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.on("console", lambda message: console_errors.append(message.text)
+                    if message.type == "error" else None)
+            page.on("request", lambda request: external_fonts.append(
+                request.url.split("?", 1)[0]
+            ) if "fonts.g" in request.url else None)
+
+            try:
+                response = page.goto(BASE_URL, wait_until="networkidle", timeout=30000)
+                if response is None or response.status != 200:
+                    raise RuntimeError(
+                        f"Application navigation did not return HTTP 200: "
+                        f"{None if response is None else response.status}."
+                    )
+                page.wait_for_function(
+                    "() => document.querySelector('#projectSelect')?.value",
+                    timeout=25000,
+                )
+                page.wait_for_timeout(600)
+                page.locator('.tabs [data-tab="business"]').click()
+                page.wait_for_timeout(900)
+                report["app_booted"] = (
+                    page.locator("#preview").is_visible()
+                    and page.locator("#projectSelect").input_value() != ""
+                )
+                report["business_poster_choices"] = page.locator(
+                    "#businessPosterTemplates [data-poster-template]"
+                ).count()
+                EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(SCREENSHOT), full_page=False)
+            finally:
+                browser.close()
+
+            report["failed_requests"] = failed
+            report["page_errors"] = page_errors
+            report["console_errors"] = console_errors
+            report["external_font_requests"] = external_fonts
+
+        report["status"] = "PASS" if (
+            report["build_info_http"] == 200
+            and report["actual_commit"] == EXPECTED_COMMIT
+            and report["service_worker_http"] == 200
+            and report["module_count"] > 0
+            and not report["modules_missing"]
+            and report["app_booted"]
+            and report["business_poster_choices"] == 6
+            and not report["failed_requests"]
+            and not report["page_errors"]
+            and not report["console_errors"]
+            and not report["external_font_requests"]
+        ) else "FAIL"
+    except Exception as error:
+        report["error"] = f"{type(error).__name__}: {error}"
+
+    write_report(report)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print("A116 RESULT:", report["status"])
+    return 0 if report["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
