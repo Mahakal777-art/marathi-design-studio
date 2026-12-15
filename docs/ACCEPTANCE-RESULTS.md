@@ -31,12 +31,12 @@ All 13 in-app checks were executed on 2026-12-14 by `tools/acceptance-verify.py`
 | A091 | Export contains the actual canvas artwork | Downloaded PNG: valid signature, IEND chunk, 1080×1080, same size as the live canvas |
 | A092 | Export includes the correct photograph and crop | Uploaded photo plus zoom change rendered as a uniform photo region in the exported canvas |
 | A098 | Site-sharing control works | Mocked `navigator.share` captured the site URL, title and text |
-| A116 | Cloudflare Pages root deployment loads all modules | Preview served commit `386f0ed`; 22/22 modules listed in `sw.js` returned HTTP 200; app booted; 0 failed requests; 0 external font requests |
+| A116 | Cloudflare Pages root deployment loads all modules | Run #151 preview SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`; 22/22 service-worker modules loaded; app booted; six business poster choices rendered; zero missing modules, failed requests, page errors, console errors or external font requests |
 | A118 | No user design data is sent to a backend | Zero non-GET requests while editing business fields |
 | A127 | Site-sharing fallback works | With `navigator.share` removed, the control opened the `https://wa.me/?text=…` fallback |
 
 
-## Latest deployed preview evidence — 2026-12-15
+## Earlier deployed preview evidence — workflow run #148 (2026-12-15)
 
 Workflow run [#148](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49610055571) completed successfully for branch `feature/model-3-local-business-offers`, commit [`9ea68fe50e92eef8e11fbe5b05f448c749c35960`](https://github.com/Mahakal777-art/marathi-design-studio/commit/9ea68fe50e92eef8e11fbe5b05f448c749c35960).
 
@@ -75,6 +75,25 @@ Screenshot evidence was captured as `artifacts/a116-preview-business.png` in the
 - Required CI and security audit jobs: PASS.
 
 This updates evidence for A116, which was already included in the existing PASS total. It does not promote any additional acceptance ID or change the register totals.
+
+
+## Latest deployed preview evidence — workflow run #151
+
+[GitHub Actions run #151](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49620227505) completed successfully for feature branch `feature/model-3-local-business-offers`, exact commit [`5f63d5c7c9e3bb76010d37f447d5a260c92172ec`](https://github.com/Mahakal777-art/marathi-design-studio/commit/5f63d5c7c9e3bb76010d37f447d5a260c92172ec).
+
+- Required CI / unit and browser smoke job: PASS.
+- Required security audit: PASS.
+- Additive migration gate, isolated local D1 replay, preview D1 bookmark, remote preview D1 migrations, Worker deployment and Pages deployment: PASS.
+- Worker deployment `0db32de2-2254-441c-80fb-5eb60c80990f`; Version 59 `6cc997a1-4b47-4697-b14f-747c8db1a48c`; 100% of preview Worker traffic; exact SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`.
+- Pages preview deployment `849b3287-1b46-4306-9067-584fccc1e1bb`; URL [https://849b3287.marathi-design-studio-preview.pages.dev](https://849b3287.marathi-design-studio-preview.pages.dev); exact same SHA.
+- Worker `/api/health` and Pages `/build-info.json`: HTTP 200 and exact same SHA.
+- Pages runtime/security-header verification: PASS.
+- A116 Playwright browser check: PASS; 22/22 modules, app booted, six poster choices, zero missing modules, failed requests, page errors, console errors or external font requests.
+- Live Worker smoke: PASS.
+- Worker/Pages route matrix: PASS; 65 static assets, 12 declared API method routes, zero failures, zero blocked checks, exact Worker/Pages SHA match.
+- Deployment evidence artifact: `mds-preview-release-5f63d5c7c9e3bb76010d37f447d5a260c92172ec` (artifact ID `16917153909`).
+
+The existing A001–A127 totals remain 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. This refreshes evidence for an already-PASS A116 and does not promote any additional acceptance ID.
 
 The remaining 34 BLOCKED rows still have no executed evidence. They are physical-device, print/PDF, share-target, theme-reference, migration-failure and browser-API scenarios that no executed test covers yet. No blocked row was promoted without a real run.
 

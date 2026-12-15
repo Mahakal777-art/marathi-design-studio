@@ -123,12 +123,25 @@ GitHub Actions [run #148](https://github.com/Mahakal777-art/marathi-design-studi
 
 - Preview D1 `mds-model3-preview` now records migrations `0001` through `0004`; `idempotency_keys.request_fingerprint_hash` is present.
 - The deployed Worker is bound to the preview D1 and `mds-analytics` queue. The Worker version exposes both `fetch` and `queue` handlers; source includes the analytics producer send and queue consumer writes to `offer_events` / `daily_offer_metrics`.
-- These configuration/source observations do **not** prove an actual queue message was delivered, acknowledged, or counted. No synthetic queue event was sent during this reassessment.
+- A bounded synthetic queue probe was executed through the Cloudflare Queues API using a valid-shaped `page_view` message with a nonexistent offer ID. API push succeeded; backlog was 0 before, 1 immediately after push, then 0 after delivery; DLQ backlog remained 0. A read-only D1 query returned zero matching `offer_events` and `daily_offer_metrics` rows. This is evidence of queue drain and the handler's missing-offer no-write behavior. It does **not** verify the Worker app's `ANALYTICS_QUEUE.send` producer route or a valid offer's metric increment. Probe IDs: event `feedc0ffee1234567890abcdef123456`, nonexistent offer `deadbeefdeadbeefdeadbeefdeadbeef`.
 - No live synthetic offer, payment order, or UTR was created during this reassessment. Valid QR generation, offer CRUD, UTR lifecycle and owner bank-credit verification remain to be proven by the dedicated isolated E2E test. No bank verification or entitlement activation was attempted.
+
+
+### Latest exact-SHA preview deployment — workflow run #151
+
+GitHub Actions [run #151](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49620227505) completed successfully for feature SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`.
+
+- Worker deployment `0db32de2-2254-441c-80fb-5eb60c80990f`; Version 59 `6cc997a1-4b47-4697-b14f-747c8db1a48c`; 100% preview traffic.
+- Pages deployment `849b3287-1b46-4306-9067-584fccc1e1bb`; [preview URL](https://849b3287.marathi-design-studio-preview.pages.dev); service binding `MDS_PLATFORM` → preview Worker.
+- Worker `/api/health` and Pages `/build-info.json`: HTTP 200 with exact SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`.
+- Required CI/browser smoke: PASS; required security audit: PASS; additive migrations, isolated D1 replay, preview D1 migration, Worker and Pages deployment: PASS.
+- Pages runtime/security headers: PASS; A116 Playwright: PASS; live Worker smoke: PASS.
+- Worker/Pages route matrix: PASS, 65 assets, 12 method routes, zero failures, zero blocked checks and exact SHA equality.
+- The Cloudflare Workers API incident was marked resolved at 2026-12-15 18:47 UTC by Cloudflare. The subsequent run #151 deployment completed successfully.
 
 ### Acceptance and release decision
 
-- A001–A127 remains 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. A116 is supported by the newer run #148 evidence; no additional acceptance ID was promoted in this addendum. Certification remains NOT GRANTED.
+- A001–A127 remains 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. A116 is supported by the latest run #151 evidence; no additional acceptance ID was promoted in this addendum. Certification remains NOT GRANTED.
 - GATE-8's deployed A116, Worker smoke, security-header and route-matrix checks have new PASS evidence, but the broader offline/update/physical-device acceptance is not certified by these checks.
 - Production remains **NO-GO**. The Worker and D1 used here are preview resources. No separate production Worker, D1, queues/DLQ, secrets, production Pages service binding, custom domain/route or production backup environment was provisioned. Owner policy decisions (support, retention/deletion, refunds/reversals, pricing and tax treatment) also remain open.
 - No main merge, production deployment, production resource creation or production configuration change was performed.
