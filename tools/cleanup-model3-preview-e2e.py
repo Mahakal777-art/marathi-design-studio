@@ -65,6 +65,12 @@ def main() -> int:
     except (OSError, json.JSONDecodeError) as error:
         raise CleanupError(f"Cannot read E2E cleanup state: {type(error).__name__}.") from None
 
+    if state.get("cleanup_allowed") is not True:
+        report = {"result": "SKIPPED", "reason": "The synthetic-marker collision preflight did not complete successfully; no records may be deleted."}
+        save_report(output_path, report)
+        print(json.dumps(report, indent=2))
+        return 0
+
     marker = str(state.get("run_marker", ""))
     business_name = str(state.get("business_name", ""))
     phone = str(state.get("phone_e164", ""))

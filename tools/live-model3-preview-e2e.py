@@ -122,6 +122,7 @@ def main() -> None:
         "offer_id": None,
         "payment_refs": [],
         "utr": None,
+        "cleanup_allowed": False,
         "started_at_utc": datetime.now(timezone.utc).isoformat(),
         "result": "RUNNING",
     }
@@ -133,6 +134,9 @@ def main() -> None:
     prior_key = d1_one("SELECT COUNT(*) AS count FROM idempotency_keys WHERE scope='offer.create' AND idempotency_key=?",
                        (idempotency_key,))
     require(int(prior_key["count"]) == 0, "synthetic idempotency key has no prior record")
+    # Enable exact-marker cleanup only after both preflight collision checks pass.
+    STATE["cleanup_allowed"] = True
+    save_state()
 
     status, _, created, _ = api_json(
         "POST", "/api/offers", {"owner_token": OWNER_TOKEN, **payload},
