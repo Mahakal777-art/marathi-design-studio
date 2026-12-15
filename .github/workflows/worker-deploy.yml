@@ -80,7 +80,7 @@ jobs:
         run: python tools/test-local-d1-migrations.py
 
       - name: Validate GATE-6 probe and cleanup script syntax
-        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py
+        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py
 
       - name: Verify preview Worker configuration
         run: python tools/verify-worker-config.py
@@ -357,16 +357,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       MDS_D1_DATABASE_ID: ad838324-4b62-46b8-af81-d500471cd72a
       LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
-      BUILD_SHA: \${{ github.sha }}
+      BUILD_SHA: ${{ github.sha }}
     steps:
       - name: Checkout the exact tested feature commit
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
       - name: Require the authorized feature branch and exact SHA
@@ -398,15 +398,15 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          python tools/cleanup-model3-preview-e2e.py \\
-            --state artifacts/model3-preview-e2e-state.json \\
+          python tools/cleanup-model3-preview-e2e.py \
+            --state artifacts/model3-preview-e2e-state.json \
             --output artifacts/model3-preview-e2e-cleanup.json
 
       - name: Upload synthetic E2E and cleanup evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mds-model3-preview-e2e-\${{ github.sha }}
+          name: mds-model3-preview-e2e-${{ github.sha }}
           path: artifacts/model3-preview-e2e-*.json
           if-no-files-found: warn
           retention-days: 30
