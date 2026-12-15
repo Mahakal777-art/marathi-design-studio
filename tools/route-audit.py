@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Source-derived Worker and Pages preview route/asset conformance audit (stdlib only)."""
 from __future__ import annotations
-import argparse, json, re, sys
+import argparse, json, re, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -143,6 +143,7 @@ def classify_result(environment, expected, actual, content_type="", body=b""):
 
 def run(environment, base_url, expected_sha):
     records, failures, blockers, health_sha = [], [], [], None
+    sha_rechecks = []
     for path, method, expected, purpose in route_rows():
         status, content_type, cache_control, location, body = perform_http(base_url, path, method)
         if path == "/api/health" and method == "GET" and status == 200:
@@ -172,6 +173,7 @@ def run(environment, base_url, expected_sha):
             failures.append(message)
         elif result == "BLOCKED":
             blockers.append(message + " — " + cause)
+
     if health_sha is None:
         if environment == "pages-preview":
             if not any("/api/health" in x for x in blockers):
@@ -179,8 +181,47 @@ def run(environment, base_url, expected_sha):
         else:
             failures.append("Worker /api/health did not return a parseable commit SHA")
     elif health_sha != expected_sha:
-        failures.append(f"{environment}: SHA mismatch; expected {expected_sha}, got {health_sha}")
-    return {"base_url": base_url, "health_sha": health_sha, "records": records, "failures": failures, "blockers": blockers}
+        initial_sha = health_sha
+        last_sha = health_sha
+        # A newly promoted Worker version can reach different edge locations at
+        # slightly different times. Keep the exact-SHA requirement, but give the
+        # health endpoint the same bounded propagation window as the deploy smoke.
+        for attempt in range(1, 13):
+            retry_status, retry_type, retry_cache, retry_location, retry_body = perform_http(
+                base_url, "/api/health", "GET"
+            )
+            observed_sha = None
+            if retry_status == 200:
+                try:
+                    observed_sha = json.loads(retry_body).get("commit_sha")
+                except Exception:
+                    observed_sha = None
+            sha_rechecks.append({
+                "attempt": attempt,
+                "status": retry_status,
+                "commit_sha": observed_sha,
+            })
+            if observed_sha:
+                last_sha = observed_sha
+            if retry_status == 200 and observed_sha == expected_sha:
+                health_sha = observed_sha
+                break
+            if attempt < 12:
+                time.sleep(5)
+        if health_sha != expected_sha:
+            health_sha = last_sha
+            failures.append(
+                f"{environment}: SHA mismatch after 12 bounded health checks; "
+                f"expected {expected_sha}, initial {initial_sha}, last {last_sha}"
+            )
+    return {
+        "base_url": base_url,
+        "health_sha": health_sha,
+        "sha_rechecks": sha_rechecks,
+        "records": records,
+        "failures": failures,
+        "blockers": blockers,
+    }
 
 def main():
     parser = argparse.ArgumentParser()
@@ -223,7 +264,9 @@ def main():
         "Route source SHA: " + source_sha, "",
         "Expected deployed Worker SHA: " + args.expected_sha, "",
         "Worker SHA: " + str(worker["health_sha"]), "",
+        "Worker SHA rechecks for propagation: " + str(len(worker["sha_rechecks"])), "",
         "Pages-proxied Worker SHA: " + str(pages["health_sha"]), "",
+        "Pages SHA rechecks for propagation: " + str(len(pages["sha_rechecks"])), "",
         "| Environment | URL | Method | Expected | Actual | Content-Type | Cache-Control | Result | Root cause |",
         "|---|---|---|---:|---:|---|---|---|---|",
     ]
@@ -236,7 +279,10 @@ def main():
         "status": report["status"], "failure_count": len(failures), "blocked_count": len(blockers),
         "worker_sha": worker["health_sha"], "pages_worker_sha": pages["health_sha"],
         "assets": report["source_static_asset_count"], "method_routes": len(METHOD_ROWS),
-        "worker_pages_sha_match": report["pages_worker_sha_matches_worker"], "blockers": blockers,
+        "worker_pages_sha_match": report["pages_worker_sha_matches_worker"],
+        "worker_sha_rechecks": len(worker["sha_rechecks"]),
+        "pages_sha_rechecks": len(pages["sha_rechecks"]),
+        "blockers": blockers,
         "failures": failures,
     }, ensure_ascii=False, indent=2))
     return 1 if failures else 0
