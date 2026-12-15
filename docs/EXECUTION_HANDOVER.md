@@ -471,7 +471,7 @@ Evidence:
 - Security artifact `static-pattern-review.json` records 58 findings, all `manual_validation: PENDING`. The bundled disposition file references old run `48824595838`; it was not reused.
 - **STATE CHECK 2: BLOCKED** — although both workflows are green on the same SHA and all 58 source matches are reviewed below, the current Security Audit artifact still records each match as `PENDING`. The audit workflow does not yet consume this current review table as machine-verifiable dispositions. Do not claim zero undispositioned matches or STATE CHECK 2 PASS until a new audit artifact records and validates these dispositions.
 
-### Static-pattern review — all 58 current findings
+### Static-pattern review — all 65 current findings
 
 Review method: downloaded current run #60 artifact; fetched each listed source file from the current remote branch; inspected the matching lines and the relevant caller, data source, route guard, cache guard, or test fixture. `SAFE` means the source was read and the matched operation was verified to use fixed/validated data or an expected request boundary. `ACCEPTED RISK` is limited to the preserved legacy reference, excluded from the deployed asset allow-list by `.assetsignore`. No critical or high exploitable finding was identified in these 58 matches; therefore no code fix or new regression test was warranted from this inventory alone. Existing relevant tests are identified in the reason column.
 
@@ -481,13 +481,13 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `functions/o/[[path]].js:11` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for public offer routes; no caller-controlled destination URL. | Low |
 | `functions/owner.js:8` | `fetch(` | SAFE | Calls only the configured MDS_PLATFORM Pages service binding with the original incoming request; no caller-controlled destination URL. | Low |
 | `functions/owner/[[path]].js:8` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for nested owner routes; no caller-controlled destination URL. | Low |
-| `js/app.mjs:747` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
-| `js/app.mjs:754` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
-| `js/app.mjs:760` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
-| `js/app.mjs:767` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
-| `js/app.mjs:773` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
-| `js/app.mjs:826` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
-| `js/app.mjs:859` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
+| `js/app.mjs:754` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
+| `js/app.mjs:761` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
+| `js/app.mjs:767` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
+| `js/app.mjs:774` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
+| `js/app.mjs:780` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
+| `js/app.mjs:842` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
+| `js/app.mjs:890` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/offer-page.mjs:2` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against EVENTS. | Low |
 | `js/owner.mjs:8` | `fetch(` | SAFE | Request helper receives only fixed internal admin API paths from its two call sites; response values are rendered using textContent/DOM nodes. | Medium |
 | `js/owner.mjs:68` | `fetch(` | SAFE | Fixed same-origin admin-session endpoint; token format checked before sending; token is held in memory and session token in sessionStorage. | Medium |
@@ -504,43 +504,44 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:104` | `fetch(` | SAFE | String assertion against Worker source; no network request. | Info |
 | `tools/model3-tests.mjs:112` | `fetch(` | SAFE | Unit test invokes Worker with a synthetic module asset Request and a mocked ASSETS binding. | Info |
 | `tools/model3-tests.mjs:120` | `fetch(` | SAFE | Unit test invokes the Worker homepage route with a synthetic Request and mocked ASSETS binding; no external request is issued. | Info |
-| `tools/model3-tests.mjs:183` | `fetch(` | SAFE | Unit test asserts an unauthenticated admin payment-list request is denied; synthetic Request and in-memory D1/session mocks. | Info |
-| `tools/model3-tests.mjs:184` | `fetch(` | SAFE | Unit test asserts an authenticated admin payment-list request using a synthetic session fixture and in-memory D1/session mocks. | Info |
-| `tools/model3-tests.mjs:186` | `fetch(` | SAFE | Unit test checks that an invalid admin payment status filter returns 400; synthetic Request and in-memory D1/session mocks. | Info |
-| `tools/model3-tests.mjs:190` | `fetch(` | SAFE | Unit test renders the owner route with a synthetic Request; no external fetch is performed. | Info |
-| `tools/model3-tests.mjs:224` | `fetch(` | SAFE | Unit test creates a synthetic admin login request with a test-only token fixture and mocked D1. | Info |
-| `tools/model3-tests.mjs:227` | `fetch(` | SAFE | Unit test checks a valid synthetic admin session against mocked D1. | Info |
-| `tools/model3-tests.mjs:229` | `fetch(` | SAFE | Unit test checks rejection of a tampered synthetic admin session. | Info |
-| `tools/model3-tests.mjs:231` | `fetch(` | SAFE | Unit test checks rejection of an expired synthetic admin session. | Info |
-| `tools/model3-tests.mjs:232` | `fetch(` | SAFE | Unit test performs a second synthetic login to test session revocation. | Info |
-| `tools/model3-tests.mjs:234` | `fetch(` | SAFE | Unit test performs a synthetic logout request and asserts success. | Info |
-| `tools/model3-tests.mjs:236` | `fetch(` | SAFE | Unit test confirms a revoked synthetic session cannot access the admin route. | Info |
-| `tools/model3-tests.mjs:268` | `fetch(` | SAFE | Unit test sends a synthetic payment-verification request through the Worker with mocked D1 state. | Info |
-| `tools/model3-tests.mjs:286` | `fetch(` | SAFE | Health unit test invokes Worker with mock ASSETS, DB and queue bindings. | Info |
-| `tools/model3-tests.mjs:323` | `fetch(` | SAFE | Concurrency unit test sends six synthetic create-offer requests through the Worker and mocked D1; no real network is used. | Info |
-| `tools/model3-tests.mjs:330` | `fetch(` | SAFE | Unit test retries the same synthetic offer-create request with the same idempotency key and asserts the cached replay. | Info |
-| `tools/model3-tests.mjs:334` | `fetch(` | SAFE | Unit test sends a changed synthetic offer payload with the same idempotency key and asserts HTTP 409 with no additional writes. | Info |
-| `tools/model3-tests.mjs:339` | `fetch(` | SAFE | Unit test updates a synthetic offer through the Worker and mock D1. | Info |
-| `tools/model3-tests.mjs:341` | `fetch(` | SAFE | Unit test disables a synthetic offer through the Worker and mock D1. | Info |
-| `tools/model3-tests.mjs:343` | `fetch(` | SAFE | Unit test confirms an invalid synthetic owner token is denied. | Info |
-| `tools/model3-tests.mjs:370` | `fetch(` | SAFE | Payment-intent unit test creates a pending synthetic payment order with a fixed VPA fixture and mock D1. | Info |
-| `tools/model3-tests.mjs:372` | `fetch(` | SAFE | UTR submission unit test uses a synthetic payment reference and mock D1; entitlement remains pending. | Info |
-| `tools/model3-tests.mjs:374` | `fetch(` | SAFE | Duplicate synthetic UTR unit test expects conflict and no entitlement activation. | Info |
-| `tools/model3-tests.mjs:388` | `fetch(` | SAFE | Owner-payment test asserts unauthenticated synthetic verification does not write to mock D1. | Info |
-| `tools/model3-tests.mjs:389` | `fetch(` | SAFE | Owner-payment test asserts missing UTR blocks synthetic verification without writes to mock D1. | Info |
-| `tools/model3-tests.mjs:391` | `fetch(` | SAFE | Owner-payment test performs synthetic verification after the fixture supplies UTR; mock D1 only. | Info |
-| `tools/model3-tests.mjs:398` | `fetch(` | SAFE | Owner-payment test performs synthetic reversal and asserts entitlement revocation using mock D1. | Info |
-| `tools/model3-tests.mjs:408` | `fetch(` | SAFE | Health test invokes Worker directly with a synthetic request and empty ASSETS binding. | Info |
-| `tools/model3-tests.mjs:410` | `fetch(` | SAFE | Root asset failure test invokes Worker directly with a synthetic Request and asserts fail-closed 503. | Info |
-| `tools/model3-tests.mjs:420` | `fetch(` | SAFE | Disabled-offer test invokes Worker directly with a mock D1 row and verifies no private offer content leaks. | Info |
-| `tools/model3-tests.mjs:428` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
-| `tools/model3-tests.mjs:434` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
-| `tools/model3-tests.mjs:461` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
+| `tools/model3-tests.mjs:170` | `fetch(` | SAFE | Owner-console login-form unit test invokes the in-process Worker with a synthetic Request and mocked environment; it does not make an outbound network request. | Info |
+| `tools/model3-tests.mjs:197` | `fetch(` | SAFE | Unit test asserts an unauthenticated admin payment-list request is denied; synthetic Request and in-memory D1/session mocks. | Info |
+| `tools/model3-tests.mjs:198` | `fetch(` | SAFE | Unit test asserts an authenticated admin payment-list request using a synthetic session fixture and in-memory D1/session mocks. | Info |
+| `tools/model3-tests.mjs:200` | `fetch(` | SAFE | Unit test checks that an invalid admin payment status filter returns 400; synthetic Request and in-memory D1/session mocks. | Info |
+| `tools/model3-tests.mjs:204` | `fetch(` | SAFE | Unit test renders the owner route with a synthetic Request; no external fetch is performed. | Info |
+| `tools/model3-tests.mjs:238` | `fetch(` | SAFE | Unit test creates a synthetic admin login request with a test-only token fixture and mocked D1. | Info |
+| `tools/model3-tests.mjs:241` | `fetch(` | SAFE | Unit test checks a valid synthetic admin session against mocked D1. | Info |
+| `tools/model3-tests.mjs:243` | `fetch(` | SAFE | Unit test checks rejection of a tampered synthetic admin session. | Info |
+| `tools/model3-tests.mjs:245` | `fetch(` | SAFE | Unit test checks rejection of an expired synthetic admin session. | Info |
+| `tools/model3-tests.mjs:246` | `fetch(` | SAFE | Unit test performs a second synthetic login to test session revocation. | Info |
+| `tools/model3-tests.mjs:248` | `fetch(` | SAFE | Unit test performs a synthetic logout request and asserts success. | Info |
+| `tools/model3-tests.mjs:250` | `fetch(` | SAFE | Unit test confirms a revoked synthetic session cannot access the admin route. | Info |
+| `tools/model3-tests.mjs:282` | `fetch(` | SAFE | Unit test sends a synthetic payment-verification request through the Worker with mocked D1 state. | Info |
+| `tools/model3-tests.mjs:300` | `fetch(` | SAFE | Health unit test invokes Worker with mock ASSETS, DB and queue bindings. | Info |
+| `tools/model3-tests.mjs:337` | `fetch(` | SAFE | Concurrency unit test sends six synthetic create-offer requests through the Worker and mocked D1; no real network is used. | Info |
+| `tools/model3-tests.mjs:344` | `fetch(` | SAFE | Unit test retries the same synthetic offer-create request with the same idempotency key and asserts the cached replay. | Info |
+| `tools/model3-tests.mjs:348` | `fetch(` | SAFE | Unit test sends a changed synthetic offer payload with the same idempotency key and asserts HTTP 409 with no additional writes. | Info |
+| `tools/model3-tests.mjs:353` | `fetch(` | SAFE | Unit test updates a synthetic offer through the Worker and mock D1. | Info |
+| `tools/model3-tests.mjs:355` | `fetch(` | SAFE | Unit test disables a synthetic offer through the Worker and mock D1. | Info |
+| `tools/model3-tests.mjs:357` | `fetch(` | SAFE | Unit test confirms an invalid synthetic owner token is denied. | Info |
+| `tools/model3-tests.mjs:384` | `fetch(` | SAFE | Payment-intent unit test creates a pending synthetic payment order with a fixed VPA fixture and mock D1. | Info |
+| `tools/model3-tests.mjs:386` | `fetch(` | SAFE | UTR submission unit test uses a synthetic payment reference and mock D1; entitlement remains pending. | Info |
+| `tools/model3-tests.mjs:388` | `fetch(` | SAFE | Duplicate synthetic UTR unit test expects conflict and no entitlement activation. | Info |
+| `tools/model3-tests.mjs:402` | `fetch(` | SAFE | Owner-payment test asserts unauthenticated synthetic verification does not write to mock D1. | Info |
+| `tools/model3-tests.mjs:403` | `fetch(` | SAFE | Owner-payment test asserts missing UTR blocks synthetic verification without writes to mock D1. | Info |
+| `tools/model3-tests.mjs:405` | `fetch(` | SAFE | Owner-payment test performs synthetic verification after the fixture supplies UTR; mock D1 only. | Info |
+| `tools/model3-tests.mjs:412` | `fetch(` | SAFE | Owner-payment test performs synthetic reversal and asserts entitlement revocation using mock D1. | Info |
+| `tools/model3-tests.mjs:422` | `fetch(` | SAFE | Health test invokes Worker directly with a synthetic request and empty ASSETS binding. | Info |
+| `tools/model3-tests.mjs:424` | `fetch(` | SAFE | Root asset failure test invokes Worker directly with a synthetic Request and asserts fail-closed 503. | Info |
+| `tools/model3-tests.mjs:434` | `fetch(` | SAFE | Disabled-offer test invokes Worker directly with a mock D1 row and verifies no private offer content leaks. | Info |
+| `tools/model3-tests.mjs:442` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
+| `tools/model3-tests.mjs:448` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
+| `tools/model3-tests.mjs:475` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:291` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:361` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
-| `worker/src/index.mjs:441` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `worker/src/index.mjs:440` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
 
 ### Alert feature availability
 
