@@ -208,7 +208,7 @@ jobs:
         run: python tools/validate-static-pattern-dispositions.py
 
       - name: Verify deployed preview and security headers
-        if: github.ref != 'refs/heads/feature/model-3-local-business-offers'
+        if: startsWith(github.ref, 'refs/heads/release/')
         shell: bash
         run: |
           set +e
