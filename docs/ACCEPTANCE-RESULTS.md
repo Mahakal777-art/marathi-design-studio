@@ -35,6 +35,47 @@ All 13 in-app checks were executed on 2026-12-14 by `tools/acceptance-verify.py`
 | A118 | No user design data is sent to a backend | Zero non-GET requests while editing business fields |
 | A127 | Site-sharing fallback works | With `navigator.share` removed, the control opened the `https://wa.me/?text=…` fallback |
 
+
+## Latest deployed preview evidence — 2026-12-15
+
+Workflow run [#148](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49610055571) completed successfully for branch `feature/model-3-local-business-offers`, commit [`9ea68fe50e92eef8e11fbe5b05f448c749c35960`](https://github.com/Mahakal777-art/marathi-design-studio/commit/9ea68fe50e92eef8e11fbe5b05f448c749c35960).
+
+The run passed the required CI job, security audit, additive-migration checks, isolated local D1 migration replay, preview D1 bookmark, remote preview D1 migration step, Worker deployment, Pages deployment, exact-SHA smoke checks, Pages runtime/security-header verification, deployed A116 browser verification, live Worker smoke, and Worker/Pages route matrix.
+
+### Deployed identities
+
+- Worker deployment: `025f5cfa-adcd-4606-b7a7-d788d0377375`, Version 58 `d898f829-42cb-4258-83ea-6b6b388f846b`, 100% traffic, annotation SHA `9ea68fe50e92eef8e11fbe5b05f448c749c35960`.
+- Pages preview deployment: `e9c15a71-1193-4dc5-b7a6-a22639ce19b5`, URL [https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev](https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev), deployment SHA `9ea68fe50e92eef8e11fbe5b05f448c749c35960`.
+- Worker and Pages `/api/health` and `/build-info.json` returned the exact expected SHA.
+
+### A116 — deployed Pages module loading and browser boot
+
+Executed by `tools/module-load-check.py` against the exact Pages preview URL above.
+
+| Check | Observed result |
+|---|---|
+| Expected commit / actual commit | Both `9ea68fe50e92eef8e11fbe5b05f448c749c35960` |
+| `build-info.json` / `sw.js` | HTTP 200 / HTTP 200 |
+| Modules listed in service worker | 22 |
+| Missing modules | 0 |
+| Application booted | true |
+| Business poster choices rendered | 6 |
+| Failed requests | 0 |
+| Page errors / console errors | 0 / 0 |
+| External font requests | 0 |
+| Result | PASS |
+
+Screenshot evidence was captured as `artifacts/a116-preview-business.png` in the run artifact.
+
+### Additional deployed smoke evidence
+
+- `tools/live-worker-smoke.py`: PASS for Worker health, ASSETS/D1/analytics binding availability, homepage/static assets, MIME types, owner console response, unauthenticated payment-list denial, cache policy and root security headers.
+- `tools/deployment-verification.py`: PASS; zero failures.
+- `tools/route-audit.py`: PASS; 12 declared API method routes checked, zero failures, zero blocked checks; Worker and Pages-proxied Worker SHA matched.
+- Required CI and security audit jobs: PASS.
+
+This updates evidence for A116, which was already included in the existing PASS total. It does not promote any additional acceptance ID or change the register totals.
+
 The remaining 34 BLOCKED rows still have no executed evidence. They are physical-device, print/PDF, share-target, theme-reference, migration-failure and browser-API scenarios that no executed test covers yet. No blocked row was promoted without a real run.
 
 **A001–A127 certification remains NOT GRANTED.**
