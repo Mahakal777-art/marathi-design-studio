@@ -26,6 +26,8 @@ def run(args: list[str]) -> str:
         command,
         cwd=WORKER,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
@@ -130,7 +132,7 @@ def main() -> None:
 
         # D1's SQLite compatibility layer intentionally restricts some reporting PRAGMAs
         # (including integrity_check); schema/history checks above are the supported checks.
-        print("PASS fresh local D1 migration replay: versions 1, 2, 3; remote D1 untouched")
+        print("PASS fresh local D1 migration replay: versions 1, 2, 3, 4; remote D1 untouched")
 
 
 if __name__ == "__main__":
