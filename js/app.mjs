@@ -61,6 +61,7 @@ let dirtyTimer = null;
 let historyTimer = null;
 let saveChain = Promise.resolve();
 let deferredInstallPrompt = null;
+let modalTrigger = null;
 let toastTimer = null;
 let booted = false;
 let bootStage = "module startup";
@@ -218,12 +219,14 @@ function renderProjectSelect() {
   }
   if (activeProject) select.value = activeProject.id;
 }
+function markStep(step) {
+  ["#step1", "#step2", "#step3"].forEach((selector, index) => $(selector)?.classList.toggle("active", index < step));
+}
 function renderStudioTabs() {
   const tab = TAB_BY_STUDIO[currentStudio()];
   $$(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${tab}`));
-  $("#step1")?.classList.add("active");
-  $("#step2")?.classList.toggle("active", false); $("#step3")?.classList.toggle("active", false);
+  markStep(1);
   const isBiodata = currentStudio() === "biodata";
   $("#btnPrint").style.display = isBiodata ? "block" : "none";
 }
@@ -661,6 +664,10 @@ function bindStudioDiscovery() {
   });
 }
 function bindSharedDesignControls() {
+  for (const panel of [$("#designPanel"), $(".editor-panel")]) {
+    if (!panel) continue;
+    for (const type of ["click", "input", "change"]) panel.addEventListener(type, () => markStep(2));
+  }
   $("#themes").addEventListener("click", (event) => { const button = event.target.closest("[data-t]"); if (button) selectTheme(button.dataset.t); });
   $("#fonts").addEventListener("click", (event) => {
     const button = event.target.closest("[data-f]"); if (!button) return;
@@ -792,10 +799,10 @@ function bindOfferControls(){
 }
 
 function bindActions() {
-  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const output = await exportProjectPng(renderer, activeProject); downloadBlob(output.blob, output.fileName); toast(`HD इमेज तयार: ${output.width} × ${output.height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
-  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
-  $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
-  $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });
+  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const output = await exportProjectPng(renderer, activeProject); downloadBlob(output.blob, output.fileName); markStep(3); toast(`HD इमेज तयार: ${output.width} × ${output.height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
+  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); markStep(3); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
+  $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); markStep(3); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
+  $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); markStep(3); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });
   $("#btnReset").addEventListener("click", async () => {
     if (!confirm("सर्व जतन केलेल्या डिझाईन्स, फोटो आणि भरलेली माहिती पुसायची आहे का? हे बदल परत मिळवता येणार नाहीत.")) return;
     try {
@@ -812,21 +819,45 @@ function bindActions() {
       else window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener,noreferrer");
     } catch (error) { if (error.name !== "AbortError") appError("वेबसाइट शेअर करता आली नाही.", error); }
   });
-  $("#modalX").addEventListener("click", () => $("#modal").classList.remove("open"));
-  $("#modal").addEventListener("click", (event) => { if (event.target.id === "modal") $("#modal").classList.remove("open"); });
-  $$('[data-modal]').forEach((button) => button.addEventListener("click", () => openModal(button.dataset.modal)));
+  $("#modalX").addEventListener("click", closeModal);
+  $("#modal").addEventListener("click", (event) => { if (event.target.id === "modal") closeModal(); });
+  $('[data-modal]').forEach((button) => button.addEventListener("click", () => openModal(button.dataset.modal, button)));
 }
-function openModal(type) {
+function closeModal() {
+  const modal = $("#modal");
+  if (!modal?.classList.contains("open")) return;
+  modal.classList.remove("open"); modal.setAttribute("aria-hidden", "true"); document.body.classList.remove("modal-open");
+  if (modalTrigger && document.contains(modalTrigger)) modalTrigger.focus();
+  modalTrigger = null;
+}
+function openModal(type, trigger = null) {
   const content = {
     about: "<h2>आमच्याबद्दल</h2><p>मराठी डिझाईन स्टुडिओमध्ये सुविचार कार्ड, सणांच्या शुभेच्छा, लग्न बायोडाटा, आमंत्रण पत्रिका आणि व्यवसाय पोस्टर स्वतः तयार करा. तुमच्या आवडीचे रंग, अक्षरशैली आणि फोटो निवडून डिझाईन डाउनलोड करा.</p>",
     privacy: "<h2>गोपनीयता धोरण</h2><h3>तुमची डिझाईन्स आणि फोटो</h3><p>तुमची अपूर्ण डिझाईन्स आणि संपादनासाठी निवडलेले फोटो तुमच्या डिव्हाइसवर जतन होतात. ते आमच्या सेवेकडे अपलोड केले जात नाहीत. अक्षरांचे स्वरूप दाखवण्यासाठी Google Fonts ही बाह्य सेवा वापरली जाऊ शकते.</p><h3>सार्वजनिक व्यवसाय ऑफर</h3><p>ऑफर प्रकाशित करताना व्यवसायाचे नाव, मालकाचे नाव, फोन, पत्ता, व्यवसायाची वेळ, ऑफरचा मजकूर, मुदत आणि सार्वजनिक लिंक ऑनलाइन जतन केली जाते. ही माहिती सार्वजनिक लिंक उघडणाऱ्या कोणालाही दिसू शकते. व्यवसायाचे फोटो सार्वजनिक ऑफरवर अपलोड केले जात नाहीत. ऑफर पाहणे, WhatsApp वर जाणे, शेअर करणे आणि QR कोड वापरणे यांची नोंद सेवेत ठेवली जाऊ शकते.</p><h3>पेमेंटची माहिती</h3><p>पेमेंट संदर्भ क्रमांक, तुम्ही दिलेला UTR आणि पेमेंटची स्थिती नोंदवली जाते. ही माहिती पेमेंट तपासणीसाठी अधिकृत व्यवस्थापकाला दिसते. UTR दिल्याने पेमेंट आपोआप पूर्ण होत नाही; बँकेत रक्कम जमा झाल्याची खात्री झाल्यानंतरच पेमेंट मंजूर केले जाते.</p><h3>माहिती हटवणे आणि साठवण</h3><p>ऑफर हटवल्यावर संबंधित सार्वजनिक ऑफर आणि तिची पाहणीविषयक नोंद हटवली जाते. पेमेंट व तपासणीशी संबंधित नोंदी आवश्यक नोंद म्हणून कायम राहू शकतात. सर्व प्रकारची माहिती किती काळ जतन केली जाईल, याचा अंतिम कालावधी अद्याप निश्चित केलेला नाही.</p><h3>सेवा पुरवठादार</h3><p>वेबसाइट होस्टिंग आणि सार्वजनिक ऑफरची माहिती सुरक्षितपणे साठवण्यासाठी Cloudflare ही सेवा पुरवठादार कंपनी वापरली जाते. ही माहिती सेवा चालवणे, सुरक्षितता आणि देखभाल यासाठी आवश्यक मर्यादेत प्रक्रिया केली जाते.</p>",
     terms: "<h2>वापराच्या अटी</h2><p>तुम्ही तयार केलेल्या डिझाईन्स, दिलेली व्यवसाय माहिती, फोटो आणि प्रकाशित ऑफरची अचूकता व वापराचे अधिकार यांची जबाबदारी तुमची आहे. प्रकाशित ऑफर लिंक सार्वजनिकपणे उघडता येते.</p><p>UPI अ‍ॅप उघडणे किंवा UTR क्रमांक देणे म्हणजे पेमेंट पूर्ण झाले असे नाही. बँकेत रक्कम जमा झाल्याची खात्री झाल्यानंतरच सदस्यता मंजूर केली जाईल. परतावा नियम आणि माहिती किती काळ जतन केली जाईल याचे अंतिम तपशील अद्याप निश्चित केलेले नाहीत. पेमेंट करण्यापूर्वी दाखवलेली रक्कम आणि अटी काळजीपूर्वक वाचा.</p>",
     contact: "<h2>संपर्क</h2><p>सध्या या आवृत्तीत थेट संपर्क सुविधा उपलब्ध नाही. कृपया तुमच्या डिझाईनमधील माहिती आणि डाउनलोड करण्यापूर्वीचा नमुना काळजीपूर्वक तपासा.</p>"
   };
-  $("#modalBody").innerHTML = content[type] || ""; $("#modal").classList.add("open");
+  const modal = $("#modal");
+  modalTrigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  $("#modalBody").innerHTML = content[type] || "";
+  modal.classList.add("open"); modal.setAttribute("aria-hidden", "false"); document.body.classList.add("modal-open");
+  $("#modalX").focus();
 }
 function bindKeyboard() {
   document.addEventListener("keydown", (event) => {
+    const openDialog = $("#modal");
+    if (openDialog?.classList.contains("open")) {
+      if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }
+      if (event.key === "Tab") {
+        const focusable = Array.from(openDialog.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter((element) => !element.disabled && element.offsetParent !== null);
+        if (!focusable.length) { event.preventDefault(); openDialog.querySelector(".box")?.focus(); return; }
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !openDialog.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && (document.activeElement === last || !openDialog.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+        return;
+      }
+      return;
+    }
     const target = event.target;
     const isTyping = target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
     const mod = event.ctrlKey || event.metaKey;
@@ -852,10 +883,10 @@ function setupFestivalBanner() {
     if (difference >= 0 && difference <= 10 && (!next || difference < next.difference)) next = { difference, festival };
   }
   const strip = $("#festivalStrip");
-  if (!next) { strip.hidden = true; return; }
+  if (!next) { strip.hidden = true; strip.style.display = "none"; return; }
   const [difference, festival] = [next.difference, next.festival];
   const toMarathiDigits = (value) => String(value).replace(/\d/g, (digit) => "०१२३४५६७८९"[Number(digit)]);
-  strip.hidden = false;
+  strip.hidden = false; strip.style.display = "block";
   strip.innerHTML = `${difference === 0 ? `🪔 आज <b>${festival[1]}</b>! शुभेच्छा कार्ड बनवा` : `🪔 <b>${festival[1]}</b> अजून ${toMarathiDigits(difference)} दिवसांवर! आताच शुभेच्छा कार्ड तयार ठेवा`} <button type="button" class="btn btn-gold btn-sm" id="festivalQuote">कार्ड बनवा →</button>`;
   $("#festivalQuote").addEventListener("click", async () => {
     try { await switchStudio("quote"); selectQuoteCategory(festival[2]); }

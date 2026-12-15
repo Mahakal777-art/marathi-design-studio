@@ -4,7 +4,14 @@ const bootStatus = document.querySelector("#saveStatus");
 bootStatus?.classList.add("sw-bootstrap-loaded");
 
 if ("serviceWorker" in navigator) {
+  let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // First install: this page was loaded fresh from the network, so claiming it needs no reload.
+    // Only a page that was already controlled by an older worker reloads to avoid mixed modules.
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
     try {
       const key = "mds-sw-reload-v22";
       if (sessionStorage.getItem(key) === "1") return;
@@ -14,7 +21,7 @@ if ("serviceWorker" in navigator) {
     }
     bootStatus?.classList.add("sw-controller-updated");
     window.location.reload();
-  }, { once: true });
+  });
 
   navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
     .then(async (registration) => {

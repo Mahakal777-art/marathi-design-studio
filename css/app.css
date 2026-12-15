@@ -150,7 +150,7 @@ footer a:hover,footer button:hover{color:#fff}
 footer .copy{border-top:1px solid rgba(255,255,255,.15);padding-top:14px;text-align:center;font-size:12px;opacity:.8}
 /* Modal */
 .modal{position:fixed;inset:0;background:rgba(20,12,50,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:200;backdrop-filter:blur(2px)}
-.modal.open{display:flex}
+.modal.open{display:flex}body.modal-open{overflow:hidden}
 .modal .box{background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:22px;position:relative}
 .modal h3{color:var(--indigo);font-size:20px;margin-bottom:10px;font-family:'Rozha One',serif;font-weight:400}
 .modal p,.modal li{font-size:14px;color:#3e3850;margin-bottom:8px}

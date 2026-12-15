@@ -166,6 +166,20 @@ test("owner console uses expiring server-side sessions instead of persisting the
  assert.ok(ownerSource.includes('sessionStorage.removeItem("mds_owner_admin_token")'));
 });
 
+test("owner console login password field is inside a submitting form",async()=>{
+ const response=await worker.fetch(new Request("https://studio.test/owner"),{});
+ const html=await response.text();
+ assert.ok(html.includes('<form id="loginForm" novalidate>'));
+ assert.ok(html.includes('<input id="token" name="token" type="password" autocomplete="current-password" spellcheck="false" required>'));
+ assert.ok(html.includes('<button id="loginButton" type="submit">Unlock owner console</button>'));
+ assert.ok(html.includes('$("loginForm").addEventListener("submit",e=>{e.preventDefault();login();});'));
+ assert.ok(!html.includes('$("token").addEventListener("keydown"'));
+ const formStart=html.indexOf('<form id="loginForm"');
+ const formEnd=html.indexOf('</form>',formStart);
+ const inputAt=html.indexOf('<input id="token"');
+ assert.ok(formStart>=0&&formEnd>formStart&&inputAt>formStart&&inputAt<formEnd,"password input must be inside the form");
+});
+
 test("owner payment transitions write events only after a conditional state change",()=>{
  assert.ok(workerSource.includes("if(Number(result[0]?.meta?.changes||0)!==1)return fail(\"Payment could not be verified"));
  assert.ok(workerSource.includes("WHERE id=? AND status='verified' AND verified_at=?"));
