@@ -473,7 +473,7 @@ Evidence:
 
 ### Static-pattern review — all 65 current findings
 
-Review method: downloaded current run #60 artifact; fetched each listed source file from the current remote branch; inspected the matching lines and the relevant caller, data source, route guard, cache guard, or test fixture. `SAFE` means the source was read and the matched operation was verified to use fixed/validated data or an expected request boundary. `ACCEPTED RISK` is limited to the preserved legacy reference, excluded from the deployed asset allow-list by `.assetsignore`. No critical or high exploitable finding was identified in these 58 matches; therefore no code fix or new regression test was warranted from this inventory alone. Existing relevant tests are identified in the reason column.
+Review method: downloaded current run #60 artifact; fetched each listed source file from the current remote branch; inspected the matching lines and the relevant caller, data source, route guard, cache guard, or test fixture. `SAFE` means the source was read and the matched operation was verified to use fixed/validated data or an expected request boundary. `ACCEPTED RISK` is limited to the preserved legacy reference, excluded from the deployed asset allow-list by `.assetsignore`. No critical or high exploitable finding was identified in these 65 matches; therefore no code fix or new regression test was warranted from this inventory alone. Existing relevant tests are identified in the reason column.
 
 | file:line | pattern | disposition | reason | priority |
 |---|---|---|---|---|
@@ -898,7 +898,7 @@ This section supersedes the earlier statement above that no 20-concurrent round 
 - HTTP responses: exactly one HTTP 201 creator and 19 HTTP 200 cached replays. No participant error or rate-limit response.
 - Cloudflare Observability query on the deployed version recorded 20 POST `/api/offers` events, participants 1–20, 20 distinct egress IPs, 19 HTTP 200 and one HTTP 201. Reconstructed request intervals using each event's `wallTimeMs` yielded **peak in-flight = 20**; first Worker interval began at `18:51:45.047Z`, last ended at `18:51:46.794Z`.
 - Read-only preview D1 verification:
-  - key: `ba430e739926d576f7adc68f5e3916e8`
+  - idempotency key value omitted from retained evidence; read-only verification confirmed one common key across all 20 requests.
   - business ID: `ce802ff9ff4ab5da0bd3ffcc1e7d8d9c`; name `MDS-GATE6-49011285965-R1`; phone `+919013098920`
   - offer ID/resource ID: `ea2ab4c730f85b385ca8729ff6832aca`; slug matches all 20 responses; state `published`
   - exactly one generated poster SVG asset: `5e212d9b39d58ba6e36bda6993fe35db`
