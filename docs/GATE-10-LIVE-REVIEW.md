@@ -101,3 +101,34 @@ The Privacy and Terms UI were not edited. The actual customer-facing text remain
 ## 6. Final release decision
 
 **NO-GO.** The missing separate production environment is an open P0 and independently blocks release. GATE-6, GATE-7 and GATE-8 are also open. This review did not change customer-facing Privacy/Terms text, deploy a Worker, apply a D1 migration, create a preview tag, alter Pages Production or merge to main.
+
+
+## 2026-12-16 — Preview-only reassessment addendum
+
+This addendum records new evidence after the 2026-12-13 historical review above. It does not rewrite that review's findings as if they had been observed on the earlier date, and it does not change the production release decision.
+
+### Exact preview deployment
+
+GitHub Actions [run #148](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49610055571) completed successfully for feature-branch source SHA `9ea68fe50e92eef8e11fbe5b05f448c749c35960`.
+
+- Preview Worker deployment: `025f5cfa-adcd-4606-b7a7-d788d0377375`; Version 58 `d898f829-42cb-4258-83ea-6b6b388f846b`; 100% of the preview Worker route; exact source SHA `9ea68fe50e92eef8e11fbe5b05f448c749c35960`.
+- Pages preview deployment: `e9c15a71-1193-4dc5-b7a6-a22639ce19b5`; preview URL `https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev`; exact same source SHA.
+- Worker `/api/health` and Pages `/build-info.json` returned the expected SHA. Worker health reported ASSETS, D1 and analytics bindings present.
+- Pages runtime and security-header verification: PASS, zero failures.
+- A116 Playwright verification: PASS; 22/22 service-worker modules available, app booted, six business poster choices rendered, zero missing modules, failed requests, page errors, console errors or external font requests.
+- Live Worker smoke and Worker/Pages route matrix: PASS; route matrix reported 12 declared API method routes, zero failures, zero blocked checks and exact Worker/Pages SHA equality.
+- Required CI and security audit jobs: PASS.
+
+### Preview database and queue observations
+
+- Preview D1 `mds-model3-preview` now records migrations `0001` through `0004`; `idempotency_keys.request_fingerprint_hash` is present.
+- The deployed Worker is bound to the preview D1 and `mds-analytics` queue. The Worker version exposes both `fetch` and `queue` handlers; source includes the analytics producer send and queue consumer writes to `offer_events` / `daily_offer_metrics`.
+- These configuration/source observations do **not** prove an actual queue message was delivered, acknowledged, or counted. No synthetic queue event was sent during this reassessment.
+- No live synthetic offer, payment order, or UTR was created during this reassessment. Valid QR generation, offer CRUD, UTR lifecycle and owner bank-credit verification remain to be proven by the dedicated isolated E2E test. No bank verification or entitlement activation was attempted.
+
+### Acceptance and release decision
+
+- A001–A127 remains 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. A116 is supported by the newer run #148 evidence; no additional acceptance ID was promoted in this addendum. Certification remains NOT GRANTED.
+- GATE-8's deployed A116, Worker smoke, security-header and route-matrix checks have new PASS evidence, but the broader offline/update/physical-device acceptance is not certified by these checks.
+- Production remains **NO-GO**. The Worker and D1 used here are preview resources. No separate production Worker, D1, queues/DLQ, secrets, production Pages service binding, custom domain/route or production backup environment was provisioned. Owner policy decisions (support, retention/deletion, refunds/reversals, pricing and tax treatment) also remain open.
+- No main merge, production deployment, production resource creation or production configuration change was performed.
