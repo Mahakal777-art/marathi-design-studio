@@ -74,7 +74,7 @@ def main():
         if sw_status != 200:
             raise RuntimeError(f"/sw.js returned HTTP {sw_status}.")
         modules = sorted(set(re.findall(
-            rb'"(/js/[^"]+\\.mjs)"', sw_bytes
+            rb'"(/js/[^"]+\.mjs)"', sw_bytes
         )))
         if not modules:
             raise RuntimeError("No application ES modules were found in the deployed service worker.")
