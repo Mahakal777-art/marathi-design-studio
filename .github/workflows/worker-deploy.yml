@@ -1,9 +1,13 @@
 name: Marathi Design Studio Preview Release
 
 on:
-  push:
-    branches:
-      - feature/model-3-local-business-offers
+  workflow_dispatch:
+    inputs:
+      apply_preview_migrations:
+        description: "Apply additive D1 migrations to the dedicated preview database"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = "refs/heads/feature/model-3-local-business-offers"
+          test "$GITHUB_REF" = "refs/heads/go/launch-readiness"
           test "$(git rev-parse HEAD)" = "$BUILD_SHA"
           [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
 
@@ -55,13 +59,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          remote_sha="$(git ls-remote --heads origin refs/heads/feature/model-3-local-business-offers | awk 'NR == 1 { print $1 }')"
-          test -n "$remote_sha"
-          if [[ "$remote_sha" != "$BUILD_SHA" ]]; then
-            echo "::error::Superseded preview commit $BUILD_SHA; current feature-branch HEAD is $remote_sha."
-            exit 1
-          fi
-          echo "PASS: this tested SHA is still the current feature-branch HEAD."
+          test "${{ github.event_name }}" = "workflow_dispatch"
+          test "$GITHUB_REF" = "refs/heads/go/launch-readiness"
+          echo "PASS: manually dispatched launch-readiness preview commit."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -94,6 +94,7 @@ jobs:
           echo "Cloudflare credential presence verified."
 
       - name: Record preview D1 Time Travel bookmark before migration
+        if: ${{ inputs.apply_preview_migrations }}
         id: d1_bookmark
         shell: bash
         run: |
@@ -149,6 +150,7 @@ jobs:
           echo "Captured the active Worker version for failure rollback."
 
       - name: Apply preview D1 migrations after additive-only gate
+        if: ${{ inputs.apply_preview_migrations }}
         working-directory: worker
         shell: bash
         run: |
