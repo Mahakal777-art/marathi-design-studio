@@ -821,7 +821,7 @@ function bindActions() {
   });
   $("#modalX").addEventListener("click", closeModal);
   $("#modal").addEventListener("click", (event) => { if (event.target.id === "modal") closeModal(); });
-  $('[data-modal]').forEach((button) => button.addEventListener("click", () => openModal(button.dataset.modal, button)));
+  $$('[data-modal]').forEach((button) => button.addEventListener("click", () => openModal(button.dataset.modal, button)));
 }
 function closeModal() {
   const modal = $("#modal");
