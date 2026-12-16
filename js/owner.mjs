@@ -1,3 +1,7 @@
+import { PRODUCTION_BUILD } from "./core/build-mode.mjs";
+if (PRODUCTION_BUILD) {
+ document.body.innerHTML = '<main style="font-family:sans-serif;padding:24px;"><h1>मराठी पोस्टर</h1><p>हे पृष्ठ या आवृत्तीत उपलब्ध नाही.</p><a href="/">मुख्य पृष्ठावर जा</a></main>';
+} else {
 const $=id=>document.getElementById(id);
 sessionStorage.removeItem("mds_owner_admin_token");
 const STORAGE_KEY="mds_owner_session_token";
@@ -76,3 +80,5 @@ $("logoutBtn").addEventListener("click",async()=>{try{await request("/api/admin/
 $("refreshBtn").addEventListener("click",loadPayments);
 $("filters").addEventListener("click",event=>{const button=event.target.closest("button[data-status]");if(!button)return;activeStatus=button.dataset.status;for(const item of $("filters").querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===button));loadPayments();});
 if(token){$("loginPanel").hidden=true;$("dashboard").hidden=false;loadPayments();}else showLogin();
+
+}
