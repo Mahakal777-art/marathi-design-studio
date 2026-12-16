@@ -6,3 +6,5 @@ __pycache__/
 
 .dev.vars
 worker/.wrangler/
+
+dist-v1/
