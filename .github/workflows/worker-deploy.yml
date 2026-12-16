@@ -80,7 +80,7 @@ jobs:
         run: python tools/test-local-d1-migrations.py
 
       - name: Validate GATE-6 probe and cleanup script syntax
-        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py
+        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py tools/route-audit.py
 
       - name: Verify preview Worker configuration
         run: python tools/verify-worker-config.py
@@ -307,6 +307,17 @@ jobs:
       - name: Verify complete Pages runtime and security headers
         run: python tools/deployment-verification.py --base-url "$PAGES_BASE_URL" --commit "$BUILD_SHA" --output artifacts/pages-deployment-verification.json
 
+      - name: Install pinned Playwright for deployed A116 verification
+        run: |
+          python -m pip install --requirement requirements-ci.txt
+          python -m playwright install chromium
+
+      - name: Verify deployed Pages module loading and browser boot (A116)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="$PAGES_BASE_URL" EXPECTED_COMMIT="$BUILD_SHA" python tools/module-load-check.py
+
       - name: Run live Worker API and asset smoke
         run: python tools/live-worker-smoke.py
 
@@ -339,3 +350,65 @@ jobs:
           path: artifacts/
           if-no-files-found: warn
           retention-days: 7
+
+
+  model3-preview-e2e:
+    name: One-time isolated Model 3 preview CRUD, analytics and UPI-pending E2E
+    needs: [ci, security, deploy-preview]
+    if: contains(github.event.head_commit.message, 'one-time-model3-preview-e2e')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      MDS_D1_DATABASE_ID: ad838324-4b62-46b8-af81-d500471cd72a
+      LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+      BUILD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout the exact tested feature commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Require the authorized feature branch and exact SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/feature/model-3-local-business-offers"
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Validate synthetic E2E and exact cleanup scripts
+        run: |
+          python -m py_compile tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py
+          mkdir -p artifacts
+
+      - name: Run synthetic offer, analytics, UPI and pending-UTR E2E
+        id: model3_e2e
+        run: |
+          set -euo pipefail
+          python tools/live-model3-preview-e2e.py --state artifacts/model3-preview-e2e-state.json
+
+      - name: Remove only exact synthetic Model 3 rows and preserve audit history
+        id: model3_cleanup
+        if: always()
+        run: |
+          set -euo pipefail
+          python tools/cleanup-model3-preview-e2e.py \
+            --state artifacts/model3-preview-e2e-state.json \
+            --output artifacts/model3-preview-e2e-cleanup.json
+
+      - name: Upload synthetic E2E and cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mds-model3-preview-e2e-${{ github.sha }}
+          path: artifacts/model3-preview-e2e-*.json
+          if-no-files-found: warn
+          retention-days: 30

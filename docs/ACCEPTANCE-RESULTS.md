@@ -31,9 +31,69 @@ All 13 in-app checks were executed on 2026-12-14 by `tools/acceptance-verify.py`
 | A091 | Export contains the actual canvas artwork | Downloaded PNG: valid signature, IEND chunk, 1080×1080, same size as the live canvas |
 | A092 | Export includes the correct photograph and crop | Uploaded photo plus zoom change rendered as a uniform photo region in the exported canvas |
 | A098 | Site-sharing control works | Mocked `navigator.share` captured the site URL, title and text |
-| A116 | Cloudflare Pages root deployment loads all modules | Preview served commit `386f0ed`; 22/22 modules listed in `sw.js` returned HTTP 200; app booted; 0 failed requests; 0 external font requests |
+| A116 | Cloudflare Pages root deployment loads all modules | Run #151 preview SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`; 22/22 service-worker modules loaded; app booted; six business poster choices rendered; zero missing modules, failed requests, page errors, console errors or external font requests |
 | A118 | No user design data is sent to a backend | Zero non-GET requests while editing business fields |
 | A127 | Site-sharing fallback works | With `navigator.share` removed, the control opened the `https://wa.me/?text=…` fallback |
+
+
+## Earlier deployed preview evidence — workflow run #148 (2026-12-15)
+
+Workflow run [#148](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49610055571) completed successfully for branch `feature/model-3-local-business-offers`, commit [`9ea68fe50e92eef8e11fbe5b05f448c749c35960`](https://github.com/Mahakal777-art/marathi-design-studio/commit/9ea68fe50e92eef8e11fbe5b05f448c749c35960).
+
+The run passed the required CI job, security audit, additive-migration checks, isolated local D1 migration replay, preview D1 bookmark, remote preview D1 migration step, Worker deployment, Pages deployment, exact-SHA smoke checks, Pages runtime/security-header verification, deployed A116 browser verification, live Worker smoke, and Worker/Pages route matrix.
+
+### Deployed identities
+
+- Worker deployment: `025f5cfa-adcd-4606-b7a7-d788d0377375`, Version 58 `d898f829-42cb-4258-83ea-6b6b388f846b`, 100% traffic, annotation SHA `9ea68fe50e92eef8e11fbe5b05f448c749c35960`.
+- Pages preview deployment: `e9c15a71-1193-4dc5-b7a6-a22639ce19b5`, URL [https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev](https://feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev), deployment SHA `9ea68fe50e92eef8e11fbe5b05f448c749c35960`.
+- Worker and Pages `/api/health` and `/build-info.json` returned the exact expected SHA.
+
+### A116 — deployed Pages module loading and browser boot
+
+Executed by `tools/module-load-check.py` against the exact Pages preview URL above.
+
+| Check | Observed result |
+|---|---|
+| Expected commit / actual commit | Both `9ea68fe50e92eef8e11fbe5b05f448c749c35960` |
+| `build-info.json` / `sw.js` | HTTP 200 / HTTP 200 |
+| Modules listed in service worker | 22 |
+| Missing modules | 0 |
+| Application booted | true |
+| Business poster choices rendered | 6 |
+| Failed requests | 0 |
+| Page errors / console errors | 0 / 0 |
+| External font requests | 0 |
+| Result | PASS |
+
+Screenshot evidence was captured as `artifacts/a116-preview-business.png` in the run artifact.
+
+### Additional deployed smoke evidence
+
+- `tools/live-worker-smoke.py`: PASS for Worker health, ASSETS/D1/analytics binding availability, homepage/static assets, MIME types, owner console response, unauthenticated payment-list denial, cache policy and root security headers.
+- `tools/deployment-verification.py`: PASS; zero failures.
+- `tools/route-audit.py`: PASS; 12 declared API method routes checked, zero failures, zero blocked checks; Worker and Pages-proxied Worker SHA matched.
+- Required CI and security audit jobs: PASS.
+
+This updates evidence for A116, which was already included in the existing PASS total. It does not promote any additional acceptance ID or change the register totals.
+
+
+## Latest deployed preview evidence — workflow run #151
+
+[GitHub Actions run #151](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/49620227505) completed successfully for feature branch `feature/model-3-local-business-offers`, exact commit [`5f63d5c7c9e3bb76010d37f447d5a260c92172ec`](https://github.com/Mahakal777-art/marathi-design-studio/commit/5f63d5c7c9e3bb76010d37f447d5a260c92172ec).
+
+- Required CI / unit and browser smoke job: PASS.
+- Required security audit: PASS.
+- Additive migration gate, isolated local D1 replay, preview D1 bookmark, remote preview D1 migrations, Worker deployment and Pages deployment: PASS.
+- Worker deployment `0db32de2-2254-441c-80fb-5eb60c80990f`; Version 59 `6cc997a1-4b47-4697-b14f-747c8db1a48c`; 100% of preview Worker traffic; exact SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`.
+- Pages preview deployment `849b3287-1b46-4306-9067-584fccc1e1bb`; URL [https://849b3287.marathi-design-studio-preview.pages.dev](https://849b3287.marathi-design-studio-preview.pages.dev); exact same SHA.
+- Worker `/api/health` and Pages `/build-info.json`: HTTP 200 and exact same SHA.
+- Pages runtime/security-header verification: PASS.
+- A116 Playwright browser check: PASS; 22/22 modules, app booted, six poster choices, zero missing modules, failed requests, page errors, console errors or external font requests.
+- Live Worker smoke: PASS.
+- Worker/Pages route matrix: PASS; 65 static assets, 12 declared API method routes, zero failures, zero blocked checks, exact Worker/Pages SHA match.
+- Deployment evidence artifact: `mds-preview-release-5f63d5c7c9e3bb76010d37f447d5a260c92172ec` (artifact ID `16917153909`).
+
+The existing A001–A127 totals remain 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. This refreshes evidence for an already-PASS A116 and does not promote any additional acceptance ID.
 
 The remaining 34 BLOCKED rows still have no executed evidence. They are physical-device, print/PDF, share-target, theme-reference, migration-failure and browser-API scenarios that no executed test covers yet. No blocked row was promoted without a real run.
 

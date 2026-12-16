@@ -314,7 +314,7 @@
       <div id="ad-mid-studio" class="ad"></div>
 
       <!-- SHARED DESIGN PANEL -->
-      <div class="panel" style="margin-top:14px">
+      <div class="panel" id="designPanel" style="margin-top:14px">
         <div class="panel-h"><h2>२. डिझाईन निवडा</h2><span class="kbd">Ctrl+Z / Ctrl+Y</span></div>
         <div class="panel-b">
           <div class="field"><label>थीम</label>
@@ -442,7 +442,7 @@
 <div id="printArea"><img id="printImg" alt="बायोडाटा"></div>
 
 <!-- Modals -->
-<div class="modal" id="modal"><div class="box"><button class="x" id="modalX" aria-label="बंद करा">×</button><div id="modalBody"></div></div></div>
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalBody" aria-hidden="true"><div class="box" tabindex="-1"><button class="x" id="modalX" type="button" aria-label="बंद करा">×</button><div id="modalBody"></div></div></div>
 
 
 <script src="/js/register-sw.js?v=22" defer></script>

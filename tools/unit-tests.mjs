@@ -544,6 +544,10 @@ test("service worker bootstrap runs independently of app module initialization",
   assert.ok(bootstrap.includes('controllerchange'));
   assert.ok(bootstrap.includes('registration.update()'));
   assert.ok(bootstrap.includes('mds-sw-reload-v22'));
+  // First install must not reload a freshly loaded page; only a real update does.
+  assert.ok(bootstrap.includes('let hadController = !!navigator.serviceWorker.controller;'));
+  assert.ok(bootstrap.includes('if (!hadController) {'));
+  assert.ok(!bootstrap.includes('}, { once: true });'));
   assert.ok(sw.includes('"/js/register-sw.js"'));
   assert.ok(!app.includes("registerServiceWorker();"));
 });
@@ -556,6 +560,42 @@ test("customer pages do not expose boot diagnostics", async () => {
   assert.ok(!app.includes("dataset.appBootStage"));
 });
 
+
+test("festival banner is displayed and the three-step indicator advances with user actions", async () => {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  const css = await readFile(join(root, "css/app.css"), "utf8");
+  // .festival is display:none by default, so showing it requires an explicit display value.
+  assert.ok(/\.festival\{[^}]*display:none/.test(css));
+  assert.ok(app.includes('strip.hidden = false; strip.style.display = "block";'));
+  assert.ok(app.includes('strip.style.display = "none"; return;'));
+  // Steps 2 and 3 must react to design and export actions instead of staying inactive.
+  assert.ok(app.includes("function markStep(step)"));
+  assert.ok(app.includes('for (const panel of [$("#designPanel"), $(".editor-panel")])'));
+  assert.ok(html.includes('id="designPanel"'));
+  assert.ok(app.includes('downloadBlob(output.blob, output.fileName); markStep(3);'));
+  assert.ok(app.includes('await printProject(renderer, activeProject, $("#printImg")); markStep(3);'));
+  assert.ok(app.includes('markStep(1);'));
+});
+
+test("information modal is a keyboard-accessible dialog", async () => {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  const css = await readFile(join(root, "css/app.css"), "utf8");
+  const modalTag = html.match(/<div[^>]*id="modal"[^>]*>/)?.[0] || "";
+  assert.ok(modalTag.includes('role="dialog"'));
+  assert.ok(modalTag.includes('aria-modal="true"'));
+  assert.ok(modalTag.includes('aria-labelledby="modalBody"'));
+  assert.ok(modalTag.includes('aria-hidden="true"'));
+  assert.ok(app.includes("function closeModal()"));
+  assert.ok(app.includes("$$('[data-modal]').forEach((button) => button.addEventListener"));
+  assert.ok(app.includes('if (event.key === "Escape") { event.preventDefault(); closeModal(); return; }'));
+  assert.ok(app.includes('if (event.key === "Tab")'));
+  assert.ok(app.includes('$("#modalX").focus();'));
+  assert.ok(app.includes('modal.setAttribute("aria-hidden", "false")'));
+  assert.ok(app.includes('modal.setAttribute("aria-hidden", "true")'));
+  assert.ok(css.includes('body.modal-open{overflow:hidden}'));
+});
 
 test("mutable app modules and styles are revalidated instead of held stale for an hour", async () => {
   const headers = (await readFile(join(root, "_headers"), "utf8")).replace(/\r\n/g, "\n");
