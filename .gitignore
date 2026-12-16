@@ -8,3 +8,4 @@ __pycache__/
 worker/.wrangler/
 
 dist-v1/
+dist-full/

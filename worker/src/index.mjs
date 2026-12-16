@@ -173,9 +173,12 @@ async function recordEvent(req,env,slug){
  await env.ANALYTICS_QUEUE.send({event_id:randomHex(),offer_id:row.id,event_type:item.event_type,event_day:new Date().toISOString().slice(0,10)});
  return json({accepted:true},202);
 }
+export function paymentsEnabled(env){return String(env?.PAYMENTS_ENABLED||"false").trim().toLowerCase()==="true";}
+const PAYMENTS_DISABLED_MR="UPI पेमेंट सध्या बंद आहे. कृपया नंतर प्रयत्न करा.";
 async function createPayment(req,env,slug){
  const row=await getOffer(env,slug);if(!row)return fail("Offer not found.",404);
  if(!equal(await ownerHash(req),row.edit_token_hash))return fail("Owner token is invalid.",403);
+ if(!paymentsEnabled(env))return fail(PAYMENTS_DISABLED_MR,503);
  const input=await readBody(req,2048),plan=PLANS[input.plan_code];if(!plan)throw new Error("Unknown plan.");
  if(!env.PAYMENT_UPI_VPA)return fail("Direct UPI receiving VPA is not configured.",503);
  await limit(req,env,"payment-create:"+slug,4,3600000);
@@ -301,6 +304,7 @@ async function serveStaticAsset(req,env){
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 async function paymentQr(env,ref){
+ if(!paymentsEnabled(env))return fail(PAYMENTS_DISABLED_MR,503);
  const order=await env.DB.prepare("SELECT payment_ref,amount_paise,description,status FROM payment_orders WHERE payment_ref=?").bind(ref).first();
  if(!order)return fail("Payment reference not found.",404);
  if(order.status!=="pending")return fail("Payment QR is available only while the order is pending.",410);
@@ -414,7 +418,7 @@ async function routeApi(req,env,url){
  if(!allowed)return fail("API route not found.",404);
  if(!allowed.includes(req.method))return fail("Method not allowed.",405,{allow:allowed.join(", ")});
  if(req.method!=="GET")sameOrigin(req,url);
- if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE});
+ if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE,payments_enabled:paymentsEnabled(env)});
  if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
  if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);

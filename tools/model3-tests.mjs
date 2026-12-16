@@ -299,7 +299,28 @@ test("UTR submission remains pending and writes audit rows only for its winning 
 test("health endpoint reports the actual ASSETS, D1 and queue bindings",async()=>{
  const response=await worker.fetch(new Request("https://studio.test/api/health"),{BUILD_SHA:"b".repeat(40),ASSETS:{fetch:async()=>new Response("ok")},DB:{},ANALYTICS_QUEUE:{send:async()=>{}}});
  assert.equal(response.status,200);
- const health=await response.json();assert.equal(health.commit_sha,"b".repeat(40));assert.equal(health.assets,true);assert.equal(health.db,true);assert.equal(health.analytics,true);
+ const health=await response.json();assert.equal(health.commit_sha,"b".repeat(40));assert.equal(health.assets,true);assert.equal(health.db,true);assert.equal(health.analytics,true);assert.equal(health.payments_enabled,false);
+});
+
+test("PAYMENTS_ENABLED=false returns 503 with a Marathi message and offers still work",async()=>{
+ const ownerToken="e".repeat(64),slug="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+ const digest=await sha256Hex(ownerToken);
+ const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",edit_token_hash:digest,business_name:"QA Merchant",phone_e164:"+919876543210",version:1};
+ const db={prepare(sql){return{bind(){return{first:async()=>{
+  if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+  if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+  return null;
+ },run:async()=>({meta:{changes:1}})};}};},batch:async s=>s.map(()=>({meta:{changes:1}}))};
+ const make=(path,body,headers={})=>new Request("https://studio.test"+path,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+ for(const env of [{DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",PAYMENT_UPI_VPA:"qa@example"},{DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",PAYMENT_UPI_VPA:"qa@example",PAYMENTS_ENABLED:"false"}]){
+  const response=await worker.fetch(make("/api/offers/"+slug+"/payments",{plan_code:"pro_monthly"},{"X-Offer-Edit-Token":ownerToken}),env);
+  assert.equal(response.status,503);
+  const body=await response.json();assert.match(body.error,/UPI/);assert.match(body.error,/[\u0900-\u097F]/);
+ }
+ const health=await worker.fetch(new Request("https://studio.test/api/health"),{DB:db,PAYMENTS_ENABLED:"false",ASSETS:{fetch:async()=>new Response("ok")},ANALYTICS_QUEUE:{send:async()=>{}}});
+ assert.equal((await health.json()).payments_enabled,false);
+ const healthOn=await worker.fetch(new Request("https://studio.test/api/health"),{DB:db,PAYMENTS_ENABLED:"true",ASSETS:{fetch:async()=>new Response("ok")},ANALYTICS_QUEUE:{send:async()=>{}}});
+ assert.equal((await healthOn.json()).payments_enabled,true);
 });
 
 
@@ -379,7 +400,7 @@ test("UPI order creation and UTR submission never activate an entitlement",async
    return statements.map(()=>({meta:{changes:1}}));
   }
  };
- const env={DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",PAYMENT_UPI_VPA:"qa@example"};
+ const env={DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",PAYMENT_UPI_VPA:"qa@example",PAYMENTS_ENABLED:"true"};
  const make=(path,body,headers={})=>new Request("https://studio.test"+path,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...headers},body:JSON.stringify(body)});
  const created=await worker.fetch(make("/api/offers/"+slug+"/payments",{plan_code:"pro_monthly"},{"X-Offer-Edit-Token":ownerToken}),env);
  assert.equal(created.status,201);const intent=await created.json();assert.equal(intent.status,"pending");assert.equal(intent.amount_paise,9900);assert.ok(intent.upi_uri.startsWith("upi://pay?"));assert.equal(order.status,"pending");
@@ -485,6 +506,7 @@ test("API method inventory is declared once in Worker source",()=>{
 
 test("service worker update and offline fallback are route-safe",()=>{
  assert.match(serviceWorker,/v32-v1-full-candidate/);
+ assert.match(serviceWorker,/\/js\/offer-page\.mjs/);
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
