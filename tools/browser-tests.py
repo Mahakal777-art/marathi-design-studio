@@ -282,7 +282,7 @@ def main():
             }""")
             assert shared
             page.locator("#btnShareSite").click()
-            page.wait_for_function("!!window.__designAShared?.url")
+            page.wait_for_function("() => !!window.__designAShared?.url")
             assert page.evaluate("new URL(window.__designAShared.url).origin") == page.evaluate("location.origin")
             assert page.evaluate("new URL(window.__designAShared.url).pathname") == "/"
             page.locator('.tabs [data-tab="quote"]').click()
@@ -358,7 +358,7 @@ def main():
             page.locator("#qText").fill("A016 मराठी सुविचार मजकूर रीलोड चाचणी")
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#pName")).to_have_value("A011 हेमंत पाटील")
             expect(page.locator("#pSub")).to_have_value("A011 उपशीर्षक")
             expect(page.locator("#qText")).to_have_value("A016 मराठी सुविचार मजकूर रीलोड चाचणी")
@@ -530,7 +530,7 @@ def main():
             assert "bd" not in redone["project"]["content"]["assetIds"], "Redo did not reapply cleared asset reference"
 
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bdName")).to_have_value("")
             expect(page.locator("#bdHeader")).to_have_value(saved_header)
             expect(page.locator("#bdGender")).to_have_value(saved_gender)
@@ -589,7 +589,7 @@ def main():
             page.locator("#bdPhone").fill("9876543210")
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bdName")).to_have_value("A025 चि. आर्यन देशमुख")
             expect(page.locator("#bdFather")).to_have_value("सुरेश देशमुख")
             expect(page.locator("#bdPhone")).to_have_value("9876543210")
@@ -700,7 +700,7 @@ def main():
             page.locator("#btnRedo").click()
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bizName")).to_have_value(long_name)
             expect(page.locator("#bizHead")).to_have_value("सणासुदीची खास ऑफर")
             expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह")
@@ -815,7 +815,7 @@ def main():
             page.locator("#bizAddress").fill("मुख्य बाजारपेठ, पुणे")
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bizName")).to_have_value("A043 शिवगंगा व्यवसाय")
             expect(page.locator("#bizOwner")).to_have_value("हेमंत पाटील")
             expect(page.locator("#bizAddress")).to_have_value("मुख्य बाजारपेठ, पुणे")
@@ -1057,7 +1057,7 @@ def main():
             page.evaluate("window.print = () => { window.__printCalled = true; }")
             page.locator('.tabs [data-tab="biodata"]').click()
             page.locator("#btnPrint").click()
-            page.wait_for_function("window.__printCalled === true", timeout=10000)
+            page.wait_for_function("() => window.__printCalled === true", timeout=10000)
         check("PNG download and biodata print invocation", export_workflow, page)
 
         def print_image_integrity():
@@ -1067,7 +1067,7 @@ def main():
             expect(page.locator("#canvasSizeLabel")).to_contain_text("1240 × 1754")
             page.evaluate("window.print = () => { window.__printCalled = true; }")
             page.locator("#btnPrint").click()
-            page.wait_for_function("window.__printCalled === true", timeout=10000)
+            page.wait_for_function("() => window.__printCalled === true", timeout=10000)
             dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
             assert dimensions == [1240, 1754], f"A4 canvas dimensions are wrong: {dimensions}"
             print_result = page.locator("#printImg").evaluate("""async (img) => {
