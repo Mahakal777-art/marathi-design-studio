@@ -93,7 +93,7 @@ for (const file of [...visited].sort()) {
   // not corrupted by a UTF-8 decode/encode round trip.
   const output = (file.endsWith(".html") || file === "sw.js")
     ? Buffer.from(decoded, "utf8")
-    : content;
+    : source;
   await fs.writeFile(dest, output);
   total += output.byteLength;
 }
