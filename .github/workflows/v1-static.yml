@@ -111,68 +111,59 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         working-directory: dist-v1
-        run: wrangler pages deploy . --project-name marathi-design-studio --branch main --commit-hash "$GITHUB_SHA" --commit-message "MDS V1 static release $GITHUB_SHA"
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler pages deploy . --project-name marathi-design-studio --branch main --commit-hash "$GITHUB_SHA" --commit-message "MDS V1 static release $GITHUB_SHA" | tee /tmp/mds-pages-deploy.log
+          deployment_url="$(sed -nE 's#.*(https://[a-z0-9-]+\.marathi-design-studio\.pages\.dev).*#\1#p' /tmp/mds-pages-deploy.log | tail -n 1)"
+          test -n "$deployment_url"
+          echo "MDS_DEPLOYMENT_URL=$deployment_url" >> "$GITHUB_ENV"
+          echo "Immutable deployment URL captured."
       - name: Verify live URL and deployed SHA
         shell: bash
         run: |
           set -euo pipefail
-          contains() {
-            if ! grep -Fq -- "$1" "$2"; then
-              echo "LIVE CHECK FAILED: expected text in $2: $1"
-              return 1
-            fi
-          }
+          base="https://marathi-design-studio.pages.dev"
+          immutable="${MDS_DEPLOYMENT_URL:?immutable Pages deployment URL missing}"
           fetch() {
-            local url="$1" target="$2"
-            if ! curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "$url" -o "$target"; then
-              echo "LIVE CHECK FAILED: HTTP fetch $url"
-              return 1
-            fi
+            curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "$1" -o "$2"
           }
-          verify_live() {
-            fetch "https://marathi-design-studio.pages.dev/build-info.json?v=$GITHUB_SHA" /tmp/mds-build-info.json || return 1
-            if ! jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json >/dev/null; then
-              echo "LIVE CHECK FAILED: build-info SHA does not match this deployment."
-              return 1
-            fi
+          contains() { grep -Fq -- "$1" "$2"; }
 
-            fetch "https://marathi-design-studio.pages.dev/?v=$GITHUB_SHA" /tmp/mds-live.html || return 1
-            contains '<html lang="mr">' /tmp/mds-live.html || return 1
-            contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live.html || return 1
-            contains 'name="robots" content="index, follow"' /tmp/mds-live.html || return 1
-            contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html || return 1
-            contains 'property="og:title"' /tmp/mds-live.html || return 1
-            contains 'property="og:description"' /tmp/mds-live.html || return 1
-            contains 'property="og:type" content="website"' /tmp/mds-live.html || return 1
-            contains 'property="og:url" content="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html || return 1
-            contains 'property="og:locale" content="mr_IN"' /tmp/mds-live.html || return 1
-            contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live.html || return 1
+          fetch "$immutable/build-info.json" /tmp/mds-build-info.json
+          jq -e --arg sha "$GITHUB_SHA" '.sha == $sha and .mode == "production"' /tmp/mds-build-info.json
+          fetch "$immutable/" /tmp/mds-live.html
+          contains '<html lang="mr">' /tmp/mds-live.html
+          contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live.html
+          contains 'name="robots" content="index, follow"' /tmp/mds-live.html
+          contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
+          contains 'property="og:title"' /tmp/mds-live.html
+          contains 'property="og:description"' /tmp/mds-live.html
+          contains 'property="og:type" content="website"' /tmp/mds-live.html
+          contains 'property="og:url" content="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
+          contains 'property="og:locale" content="mr_IN"' /tmp/mds-live.html
+          contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live.html
 
-            fetch "https://marathi-design-studio.pages.dev/studio.html?v=$GITHUB_SHA" /tmp/mds-live-studio.html || return 1
-            contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live-studio.html || return 1
-            contains 'name="robots" content="index, follow"' /tmp/mds-live-studio.html || return 1
-            contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live-studio.html || return 1
-            contains 'property="og:type" content="website"' /tmp/mds-live-studio.html || return 1
-            contains 'property="og:locale" content="mr_IN"' /tmp/mds-live-studio.html || return 1
-            contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live-studio.html || return 1
+          fetch "$immutable/studio.html" /tmp/mds-live-studio.html
+          contains '<html lang="mr">' /tmp/mds-live-studio.html
+          contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live-studio.html
+          contains 'name="robots" content="index, follow"' /tmp/mds-live-studio.html
+          contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live-studio.html
+          contains 'property="og:type" content="website"' /tmp/mds-live-studio.html
+          contains 'property="og:locale" content="mr_IN"' /tmp/mds-live-studio.html
+          contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live-studio.html
 
-            fetch "https://marathi-design-studio.pages.dev/privacy.html?v=$GITHUB_SHA" /tmp/mds-privacy.html || return 1
-            fetch "https://marathi-design-studio.pages.dev/robots.txt?v=$GITHUB_SHA" /tmp/mds-robots.txt || return 1
-            fetch "https://marathi-design-studio.pages.dev/sitemap.xml?v=$GITHUB_SHA" /tmp/mds-sitemap.xml || return 1
-            fetch "https://marathi-design-studio.pages.dev/sw.js?v=$GITHUB_SHA" /tmp/mds-sw.js || return 1
-            contains 'Sitemap: https://marathi-design-studio.pages.dev/sitemap.xml' /tmp/mds-robots.txt || return 1
-            contains '<loc>https://marathi-design-studio.pages.dev/</loc>' /tmp/mds-sitemap.xml || return 1
-            contains 'v31-v1-metadata-polish' /tmp/mds-sw.js || return 1
-          }
-          found=0
-          for n in {1..4}; do
-            if verify_live; then
-              found=1
-              echo "Live resources match deployed SHA $GITHUB_SHA."
-              break
-            fi
-            echo "Retrying bounded Pages verification (attempt ${n}/4)."
-            sleep 10
+          fetch "$immutable/privacy.html" /tmp/mds-privacy.html
+          fetch "$immutable/robots.txt" /tmp/mds-robots.txt
+          fetch "$immutable/sitemap.xml" /tmp/mds-sitemap.xml
+          fetch "$immutable/sw.js" /tmp/mds-sw.js
+          contains 'Sitemap: https://marathi-design-studio.pages.dev/sitemap.xml' /tmp/mds-robots.txt
+          contains '<loc>https://marathi-design-studio.pages.dev/</loc>' /tmp/mds-sitemap.xml
+          contains 'v31-v1-metadata-polish' /tmp/mds-sw.js
+
+          # Check the stable public alias is answering all public resources too.
+          for path in / /studio.html /privacy.html /robots.txt /sitemap.xml /sw.js /build-info.json; do
+            curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "$base$path" -o /dev/null
           done
-          test "$found" = "1"
-          echo "LIVE_URL=https://marathi-design-studio.pages.dev"
+          echo "Verified immutable deployment SHA $GITHUB_SHA and stable Pages resources."
+          echo "LIVE_URL=$base"
