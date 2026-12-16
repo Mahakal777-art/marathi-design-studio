@@ -3,7 +3,7 @@ import { buildBusinessPosterLayers } from "../js/core/business-poster-layouts.mj
 import { createStudioProject } from "../js/core/studio-content.mjs";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
-import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg, sha256Hex } from "../worker/src/index.mjs";
+import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg, sha256Hex, paymentsEnabled } from "../worker/src/index.mjs";
 
 test("six business template packs preserve business identity fields",()=>{
  assert.equal(BUSINESS_TEMPLATE_PACKS.length,6);
@@ -190,8 +190,9 @@ test("owner payment transitions write events only after a conditional state chan
 
 test("owner payment list requires an active server session and validates status filters",async()=>{
  const admin="a".repeat(64),session="b".repeat(64);let queried=false;
- const env={ADMIN_VERIFICATION_TOKEN:admin,DB:{prepare(sql){return{bind(...values){return{
-  first:async()=>sql.includes("FROM admin_sessions")?{active:1}:null,
+ const env={ADMIN_VERIFICATION_TOKEN:admin,RATE_LIMIT_SALT:"admin-list-rate-limit-salt",DB:{prepare(sql){return{bind(...values){return{
+  first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:1}:sql.includes("FROM admin_sessions")?{active:1}:null,
+  run:async()=>({meta:{changes:1}}),
   all:async()=>{queried=true;assert.deepEqual(values,["pending","pending"]);return{results:[{payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",amount_paise:9900}]};}
  };}};}}};
  const denied=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending"),env);assert.equal(denied.status,403);
@@ -255,6 +256,7 @@ test("manual verification rejects a concurrent state change without reporting su
  const token="b".repeat(64),session="c".repeat(64),sqls=[];
  const env={
   ADMIN_VERIFICATION_TOKEN:token,
+  RATE_LIMIT_SALT:"manual-verify-rate-limit-salt",
   DB:{
    prepare(sql){
     return {
@@ -263,7 +265,8 @@ test("manual verification rejects a concurrent state change without reporting su
       return {
        sql,
        values,
-       first:async()=>({id:"22222222222222222222222222222222",status:"pending",utr:"SYNTHETICUTR123456",validity_days:30,amount_paise:9900})
+       first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:1}:({id:"22222222222222222222222222222222",status:"pending",utr:"SYNTHETICUTR123456",validity_days:30,amount_paise:9900}),
+       run:async()=>({meta:{changes:1}})
       };
      }
     };
@@ -394,8 +397,8 @@ test("UPI order creation and UTR submission never activate an entitlement",async
 test("manual owner verification activates entitlement only after pending UTR and reversal revokes it",async()=>{
  const token="f".repeat(64),session="e".repeat(64),sqlBatches=[];
  const order={id:"33333333333333333333333333333333",payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",utr:null,amount_paise:9900,validity_days:30};
- const env={ADMIN_VERIFICATION_TOKEN:token,DB:{
-  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>order,run:async()=>({meta:{changes:1}})};}};},
+ const env={ADMIN_VERIFICATION_TOKEN:token,RATE_LIMIT_SALT:"owner-verify-rate-limit-salt",DB:{
+  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:1}:order,run:async()=>({meta:{changes:1}})};}};},
   batch:async statements=>{sqlBatches.push(statements.map(x=>x.sql));return statements.map(()=>({meta:{changes:1}}));}
  }};
  const request=(action,auth,body)=>new Request("https://studio.test/api/admin/payments/"+order.payment_ref+"/"+action,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(body||{})});
@@ -526,4 +529,130 @@ test("business poster photo and contact rows appear only when their fields exist
   assert.equal(byId.get("business-phone").visible, true);
   assert.equal(byId.get("business-address").visible, true);
   assert.equal(byId.get("business-headline").visible, true);
+});
+
+const atomicMigration=readFileSync(new URL("../worker/migrations/0005_offer_event_daily_metrics_atomic.sql",import.meta.url),"utf8");
+
+test("request body limit is enforced on streamed bytes without Content-Length",async()=>{
+ const slug="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+ const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",expires_at:Date.now()+86400000,business_name:"QA Merchant"};
+ const env={RATE_LIMIT_SALT:"body-limit-test-salt",DB:{prepare(sql){return{sql,bind(){return{
+  first:async()=>sql.includes("SELECT o.*")?offer:{hits:1},
+  run:async()=>({meta:{changes:1}}),
+  all:async()=>({results:[]})
+ };}};}}};
+ const makeStreamRequest=(payload)=>{
+  const bytes=new TextEncoder().encode(payload);
+  const stream=new ReadableStream({start(controller){controller.enqueue(bytes);controller.close();}});
+  return new Request("https://studio.test/api/offers/"+slug+"/events",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:stream,duplex:"half"});
+ };
+ const oversized=makeStreamRequest(JSON.stringify({event_type:"page_view",padding:"x".repeat(4096)}));
+ assert.equal(oversized.headers.get("Content-Length"),null,"test must not rely on Content-Length");
+ const tooLarge=await worker.fetch(oversized,env);
+ assert.equal(tooLarge.status,413);
+ assert.match((await tooLarge.json()).error,/too large/i);
+ const multibyte=makeStreamRequest(JSON.stringify({event_type:"page_view",padding:"म".repeat(700)}));
+ assert.equal(multibyte.headers.get("Content-Length"),null);
+ const tooManyBytes=await worker.fetch(multibyte,env);
+ assert.equal(tooManyBytes.status,413,"UTF-8 bytes, not UTF-16 characters, must count toward the limit");
+});
+
+test("origin checks reject hostile browser origins and allow server-to-server requests",async()=>{
+ const admin="a".repeat(64);
+ const env={ADMIN_VERIFICATION_TOKEN:admin,RATE_LIMIT_SALT:"origin-test-salt",DB:{prepare(sql){return{sql,bind(){return{
+  first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:1}:null,
+  run:async()=>({meta:{changes:1}}),
+  all:async()=>({results:[]})
+ };}};}}};
+ const call=(headers)=>worker.fetch(new Request("https://studio.test/api/admin/session",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:"{}"}),env);
+ const hostile=await call({Origin:"https://evil.example"});
+ assert.equal(hostile.status,403);
+ assert.match((await hostile.json()).error,/Cross-origin/);
+ const serverToServer=await call({});
+ assert.equal(serverToServer.status,403);
+ assert.match((await serverToServer.json()).error,/Owner authorization required/);
+ const sameOrigin=await call({Origin:"https://studio.test"});
+ assert.equal(sameOrigin.status,403);
+ assert.match((await sameOrigin.json()).error,/Owner authorization required/);
+ const wrongType=await worker.fetch(new Request("https://studio.test/api/admin/session",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"text/plain"},body:"{}"}),env);
+ assert.equal(wrongType.status,400);
+ assert.match((await wrongType.json()).error,/Content-Type must be application\/json/);
+});
+
+test("unexpected internal errors return a generic message without leaking details",async()=>{
+ const env={DB:{prepare(){throw new Error("SQLITE_ERROR: no such table: internal_secret_table");}}};
+ const original=console.error;const logged=[];console.error=(...args)=>logged.push(args.join(" "));
+ try{
+  const response=await worker.fetch(new Request("https://studio.test/o/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),env);
+  assert.equal(response.status,500);
+  const text=await response.text();
+  assert.equal(text.includes("SQLITE"),false);
+  assert.equal(text.includes("internal_secret_table"),false);
+  assert.deepEqual(JSON.parse(text),{error:"Unexpected server error."});
+  assert.equal(logged.length,1);
+ }finally{console.error=original;}
+});
+
+test("admin payment endpoints are rate limited",async()=>{
+ const admin="a".repeat(64),session="b".repeat(64);
+ const env={ADMIN_VERIFICATION_TOKEN:admin,RATE_LIMIT_SALT:"admin-rate-limit-salt",DB:{prepare(sql){return{sql,bind(){return{
+  first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:121}:sql.includes("FROM admin_sessions")?{active:1}:null,
+  run:async()=>({meta:{changes:1}}),
+  all:async()=>({results:[]})
+ };}};}}};
+ const list=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+session}}),env);
+ assert.equal(list.status,429);
+ const action=await worker.fetch(new Request("https://studio.test/api/admin/payments/MDS-0123456789ABCDEF01234567/verify",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",Authorization:"Bearer "+session},body:"{}"}),env);
+ assert.equal(action.status,429);
+ assert.match(workerSource,/await limit\(req,env,"admin-payments",120,60000\)/);
+ assert.match(workerSource,/await limit\(req,env,"admin-payment-action",30,60000\)/);
+});
+
+test("payments honor PAYMENTS_ENABLED=false while preview defaults to enabled",async()=>{
+ assert.equal(paymentsEnabled({}),true);
+ assert.equal(paymentsEnabled({PAYMENTS_ENABLED:"false"}),false);
+ assert.equal(paymentsEnabled({PAYMENTS_ENABLED:"true"}),true);
+ const ownerToken="e".repeat(64),slug="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+ const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",edit_token_hash:await sha256Hex(ownerToken),business_name:"QA Merchant",phone_e164:"+919876543210",version:1};
+ const env={RATE_LIMIT_SALT:"payments-gate-salt",PAYMENT_UPI_VPA:"qa@example",PAYMENTS_ENABLED:"false",DB:{prepare(sql){return{sql,bind(){return{
+  first:async()=>sql.includes("SELECT o.*")?offer:{hits:1},
+  run:async()=>({meta:{changes:1}}),
+  all:async()=>({results:[]})
+ };}};}}};
+ const created=await worker.fetch(new Request("https://studio.test/api/offers/"+slug+"/payments",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json","X-Offer-Edit-Token":ownerToken},body:JSON.stringify({plan_code:"pro_monthly"})}),env);
+ assert.equal(created.status,503);
+ const qr=await worker.fetch(new Request("https://studio.test/api/payments/MDS-0123456789ABCDEF01234567/qr.svg"),env);
+ assert.equal(qr.status,503);
+});
+
+test("queue consumer persists all four event types once and retries on failure",async()=>{
+ const calls=[];let fail=false;
+ const env={DB:{prepare(sql){calls.push(sql);return{sql,bind(){return{run:async()=>{if(fail)throw new Error("D1 unavailable");return{meta:{changes:1}};}};}};}}};
+ const acked=[],retried=[];
+ const message=(body)=>({body,ack:()=>acked.push(body.event_id),retry:()=>retried.push(body.event_id)});
+ const base={offer_id:"b".repeat(32),event_day:"2026-12-16"};
+ const valid=["page_view","whatsapp_click","share","qr_scan"].map((event_type,index)=>({...base,event_id:String(index+1).repeat(32),event_type}));
+ const invalid=[
+  {...base,event_id:"a".repeat(32),event_type:"page_view",event_day:"2026-02-30"},
+  {...base,event_id:"c".repeat(32),event_type:"bogus"},
+  {...base,event_id:"d".repeat(32),offer_id:"not-hex",event_type:"share"},
+  {...base,event_id:"e".repeat(32),event_type:"share",event_day:"2026-12-16T00:00:00Z"}
+ ];
+ await worker.queue({messages:[...valid,...invalid].map(message)},env);
+ assert.deepEqual(acked,[...valid,...invalid].map(item=>item.event_id));
+ assert.equal(calls.length,4,"only valid events reach the database");
+ assert.ok(calls.every(sql=>sql.startsWith("INSERT OR IGNORE INTO offer_events")));
+ assert.ok(!calls.some(sql=>sql.includes("daily_offer_metrics")),"metrics must be updated by the atomic trigger, not a second statement");
+ assert.match(atomicMigration,/CREATE TRIGGER IF NOT EXISTS trg_offer_events_daily_metrics/);
+ assert.match(atomicMigration,/AFTER INSERT ON offer_events/);
+ assert.match(atomicMigration,/ON CONFLICT\(offer_id,event_day\) DO UPDATE SET/);
+ assert.match(atomicMigration,/VALUES\(5,'offer-event-daily-metrics-atomic'/);
+ fail=true;
+ const retryMessage=message(valid[0]);
+ await worker.queue({messages:[retryMessage]},env);
+ assert.deepEqual(retried,[valid[0].event_id]);
+ fail=false;
+ await worker.queue({messages:[message(valid[0])]},env);
+ assert.equal(acked.filter(id=>id===valid[0].event_id).length,2,"duplicate delivery is acknowledged after the database ignores it");
+ assert.equal(retried.length,1);
 });

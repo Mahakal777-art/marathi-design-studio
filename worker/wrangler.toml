@@ -38,3 +38,43 @@ invocation_logs = true
 
 [vars]
 BUILD_SHA = "unversioned"
+
+[env.production]
+name = "marathi-design-studio-platform-prod"
+
+[env.production.assets]
+directory = "../"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "mds-prod"
+database_id = "f5c0b6a8-bfa3-446e-8784-1800bb5dd55a"
+migrations_dir = "migrations"
+
+[[env.production.queues.producers]]
+binding = "ANALYTICS_QUEUE"
+queue = "mds-prod-analytics"
+
+[[env.production.queues.consumers]]
+queue = "mds-prod-analytics"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 5
+max_concurrency = 10
+dead_letter_queue = "mds-prod-analytics-dlq"
+
+[env.production.observability]
+enabled = true
+head_sampling_rate = 1.0
+
+[env.production.observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.production.vars]
+BUILD_SHA = "unversioned"
+PAYMENTS_ENABLED = "false"

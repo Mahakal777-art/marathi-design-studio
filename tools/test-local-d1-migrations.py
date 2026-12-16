@@ -64,6 +64,7 @@ def main() -> None:
             "0002_payment_event_idempotency.sql",
             "0003_admin_sessions.sql",
             "0004_idempotency_request_fingerprint.sql",
+            "0005_offer_event_daily_metrics_atomic.sql",
         ):
             expect(apply_output, migration, f"{migration} applied to fresh local D1")
 
@@ -84,6 +85,7 @@ def main() -> None:
             "2:payment-event-idempotency",
             "3:short-lived-admin-sessions",
             "4:offer-create-request-fingerprint",
+            "5:offer-event-daily-metrics-atomic",
         ):
             expect(history, expected, "complete ordered migration history")
 
@@ -130,9 +132,15 @@ def main() -> None:
         )
         expect(explicit_indexes, "13", "all 13 migration-created indexes present")
 
+        event_trigger = query(
+            "SELECT name FROM sqlite_master WHERE type='trigger' "
+            "AND name='trg_offer_events_daily_metrics'"
+        )
+        expect(event_trigger, "trg_offer_events_daily_metrics", "migration 0005 atomic event metrics trigger")
+
         # D1's SQLite compatibility layer intentionally restricts some reporting PRAGMAs
         # (including integrity_check); schema/history checks above are the supported checks.
-        print("PASS fresh local D1 migration replay: versions 1, 2, 3, 4; remote D1 untouched")
+        print("PASS fresh local D1 migration replay: versions 1, 2, 3, 4, 5; remote D1 untouched")
 
 
 if __name__ == "__main__":

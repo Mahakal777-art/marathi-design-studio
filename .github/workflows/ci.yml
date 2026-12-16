@@ -96,6 +96,12 @@ jobs:
       - name: Run Model 3 worker and template unit tests
         run: npm run test:model3
 
+      - name: Run Worker ASSETS binding regression tests
+        run: node --test worker/tests/assets-binding.test.mjs
+
+      - name: Verify atomic offer event metrics in disposable local D1
+        run: python tools/test-offer-events-atomic.py
+
       - name: Run source verifier and Node unit tests
         run: |
           mkdir -p artifacts
