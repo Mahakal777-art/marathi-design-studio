@@ -88,8 +88,14 @@ for (const file of [...visited].sort()) {
   if (/owner\.html|\/owner(?:\/|["'])|offer-page|payment(?:s|[-_/])/i.test(file)) throw new Error("Forbidden owner/payment code path: " + file);
   const dest = path.join(OUT, file);
   await fs.mkdir(path.dirname(dest), { recursive: true });
-  await fs.writeFile(dest, decoded);
-  total += Buffer.byteLength(decoded);
+  // Only HTML and the service worker are rewritten above. Preserve every other
+  // asset as its original Buffer so WOFF2/PNG/JPEG and other binary files are
+  // not corrupted by a UTF-8 decode/encode round trip.
+  const output = (file.endsWith(".html") || file === "sw.js")
+    ? Buffer.from(decoded, "utf8")
+    : content;
+  await fs.writeFile(dest, output);
+  total += output.byteLength;
 }
 let outputCount = visited.size;
 const headers = await fs.readFile(path.join(ROOT, "_headers"));
