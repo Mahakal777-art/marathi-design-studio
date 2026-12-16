@@ -8,16 +8,30 @@ OUT=Path("artifacts/v1-smoke"); OUT.mkdir(parents=True,exist_ok=True)
 results=[]; errors=[]; api=[]; external_hosts=set(); share_destinations=set()
 FONT_SPECS = ["400 16px \"Noto Sans Devanagari\"","500 16px \"Noto Sans Devanagari\"","600 16px \"Noto Sans Devanagari\"","700 16px \"Noto Sans Devanagari\"","800 16px \"Noto Sans Devanagari\"","900 16px \"Noto Sans Devanagari\"","400 16px \"Tiro Devanagari Marathi\"","400 16px \"Rozha One\"","400 16px \"Yatra One\"","400 16px \"Kalam\"","700 16px \"Kalam\""]
 def wait_for_devanagari_fonts(page):
-    page.evaluate("""async (specs) => {
+    report = page.evaluate("""async (specs) => {
       await document.fonts.ready;
+      const loads = [];
       for (const spec of specs) {
-        const faces = await document.fonts.load(spec, "मराठी");
-        if (!faces.length) throw new Error("No loaded font face for " + spec);
+        try {
+          const faces = await document.fonts.load(spec, "मराठी");
+          loads.push({spec, loaded: faces.length});
+        } catch (error) {
+          loads.push({spec, error: String(error)});
+        }
       }
       await document.fonts.ready;
+      const faces = [...document.fonts].map(face => ({
+        family: face.family, weight: face.weight, style: face.style, status: face.status
+      }));
       const missing = specs.filter(spec => !document.fonts.check(spec, "मराठी"));
-      if (missing.length) throw new Error("Devanagari fonts not ready: " + missing.join(", "));
+      return {loads, missing, faces};
     }""", FONT_SPECS)
+    failed = [item for item in report["loads"] if item.get("error") or item.get("loaded", 0) == 0]
+    if failed or report["missing"]:
+        raise RuntimeError("Devanagari font load diagnostics: " + json.dumps({
+            "failed": failed, "missing": report["missing"], "faces": report["faces"],
+            "requestFailures": errors[-20:]
+        }, ensure_ascii=False))
 
 def capture_screenshot(page, **kwargs):
     wait_for_devanagari_fonts(page)
@@ -38,6 +52,7 @@ with sync_playwright() as p:
     page=context.new_page()
     page.on("console",lambda m: errors.append(m.text) if m.type=="error" else None)
     page.on("pageerror",lambda e: errors.append(str(e)))
+    page.on("requestfailed",lambda r: errors.append("REQUEST FAILED: "+r.url+" :: "+str(r.failure)))
     base_host=urlparse(BASE).hostname
     def record_request(request):
         host=urlparse(request.url).hostname
