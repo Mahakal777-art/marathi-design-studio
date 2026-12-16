@@ -35,7 +35,7 @@ def wait_for_devanagari_fonts(page):
 
 def capture_screenshot(page, **kwargs):
     wait_for_devanagari_fonts(page)
-    capture_screenshot(page, **kwargs)
+    page.screenshot(**kwargs)
 
 def capture_element_screenshot(page, selector, **kwargs):
     wait_for_devanagari_fonts(page)
