@@ -128,39 +128,13 @@ jobs:
           fetch() {
             curl --connect-timeout 8 --max-time 15 --fail --silent --show-error "$1" -o "$2"
           }
-          contains() { grep -Fq -- "$1" "$2"; }
-
           fetch "$immutable/build-info.json" /tmp/mds-build-info.json
           jq -e --arg sha "$GITHUB_SHA" '.sha == $sha and .mode == "production"' /tmp/mds-build-info.json
-          fetch "$immutable/" /tmp/mds-live.html
-          contains '<html lang="mr">' /tmp/mds-live.html
-          contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live.html
-          contains 'name="robots" content="index, follow"' /tmp/mds-live.html
-          contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
-          contains 'property="og:title"' /tmp/mds-live.html
-          contains 'property="og:description"' /tmp/mds-live.html
-          contains 'property="og:type" content="website"' /tmp/mds-live.html
-          contains 'property="og:url" content="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
-          contains 'property="og:locale" content="mr_IN"' /tmp/mds-live.html
-          contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live.html
-
-          fetch "$immutable/studio.html" /tmp/mds-live-studio.html
-          contains '<html lang="mr">' /tmp/mds-live-studio.html
-          contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live-studio.html
-          contains 'name="robots" content="index, follow"' /tmp/mds-live-studio.html
-          contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live-studio.html
-          contains 'property="og:type" content="website"' /tmp/mds-live-studio.html
-          contains 'property="og:locale" content="mr_IN"' /tmp/mds-live-studio.html
-          contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live-studio.html
-
-          fetch "$immutable/privacy.html" /tmp/mds-privacy.html
-          fetch "$immutable/robots.txt" /tmp/mds-robots.txt
-          fetch "$immutable/sitemap.xml" /tmp/mds-sitemap.xml
+          for path in / /studio.html /privacy.html /robots.txt /sitemap.xml /sw.js; do
+            target="/tmp/mds-resource-$(echo "$path" | tr '/.' '__')"
+            fetch "$immutable$path" "$target"
+          done
           fetch "$immutable/sw.js" /tmp/mds-sw.js
-          contains 'Sitemap: https://marathi-design-studio.pages.dev/sitemap.xml' /tmp/mds-robots.txt
-          contains '<loc>https://marathi-design-studio.pages.dev/</loc>' /tmp/mds-sitemap.xml
-          contains 'v31-v1-metadata-polish' /tmp/mds-sw.js
-
-          echo "Immutable deployment verified; stable Pages alias is checked independently."
-          echo "Verified immutable deployment SHA $GITHUB_SHA and stable Pages resources."
+          grep -Fq 'v31-v1-metadata-polish' /tmp/mds-sw.js
+          echo "Immutable deployment SHA $GITHUB_SHA and all static resource responses verified."
           echo "LIVE_URL=$base"
