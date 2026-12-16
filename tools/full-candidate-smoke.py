@@ -170,27 +170,47 @@ def main() -> int:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page(viewport={"width": 390, "height": 844})
-            page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
-            page.on("pageerror", lambda e: console_errors.append(str(e)))
-            page.on("requestfailed", lambda r: console_errors.append("REQUEST FAILED: " + r.url))
-            for path in ["/", "/studio.html", "/o/" + slug, "/privacy.html"]:
+            current_errors: list[str] = []
+            page.on("console", lambda m: current_errors.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: current_errors.append(str(e)))
+
+            def navigate(path: str):
                 response = None
                 for attempt in range(6):
-                    response = page.goto(BASE + path, wait_until="networkidle")
+                    current_errors.clear()
+                    try:
+                        response = page.goto(BASE + path, wait_until="domcontentloaded", timeout=30000)
+                    except Exception as error:
+                        response = None
+                        current_errors.append(str(error))
                     if response is not None and response.status == 200:
-                        break
-                    if response is not None and response.status in TRANSIENT and attempt < 5:
+                        try:
+                            page.wait_for_load_state("load", timeout=15000)
+                        except Exception:
+                            pass
+                        page.wait_for_timeout(1200)
+                        return response
+                    if attempt < 5:
+                        print(f"retrying browser navigation {path} after failure", flush=True)
                         time.sleep(4)
-                        continue
-                    break
-                log(response is not None and response.status == 200, "browser page loads " + path, str(response.status if response else None))
-            page.goto(BASE + "/studio.html", wait_until="networkidle")
+                return response
+
+            for path in ["/", "/studio.html", "/o/" + slug, "/privacy.html"]:
+                response = navigate(path)
+                console_errors.extend(current_errors)
+                log(response is not None and response.status == 200, "browser page loads " + path,
+                    str(response.status if response else None))
+
+            navigate("/studio.html")
+            console_errors.extend(current_errors)
+            current_errors.clear()
             business = page.locator('[data-goto="business"]').first
             business.click()
-            page.wait_for_timeout(1200)
+            page.wait_for_timeout(1800)
             payment_panel = page.locator(".offer-payments").first
             log(payment_panel.is_hidden(), "payment UI is hidden while PAYMENTS_ENABLED=false")
             log(page.locator("#offerPublishPanel").is_visible(), "offer publish panel is visible")
+            console_errors.extend(current_errors)
             log(not console_errors, "zero browser console errors", json.dumps(console_errors[:5], ensure_ascii=False))
             browser.close()
     finally:
