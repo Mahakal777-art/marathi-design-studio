@@ -98,25 +98,16 @@ with sync_playwright() as p:
     check("11 offline reload works",page.locator("#v1Gallery .v1-card").count()==6)
     context.set_offline(False)
     check("12 no console errors and no /api request",not errors and not api,json.dumps({"console":errors[:4],"api":api[:4]},ensure_ascii=False))
-    # Deterministic 1200x630 social image composed from two of the six bundled SVG templates.
+    # Deterministic 1200x630 social image composed from two rendered gallery SVGs.
+    # Revisit the online gallery after the offline-reload test before taking the capture.
+    page.goto(BASE,wait_until="networkidle")
+    page.locator("#v1Gallery .v1-card").first.wait_for()
     page.set_viewport_size({"width":1200,"height":630})
     page.evaluate("""async () => {
-      const { TEMPLATES } = await import('/js/core/poster-templates.mjs');
       await document.fonts.ready;
-      await Promise.all([
-        document.fonts.load('400 30px "Tiro Devanagari Marathi"'),
-        document.fonts.load('700 30px "Noto Sans Devanagari"')
-      ]);
-      const diwali = TEMPLATES.find(item => item.id === 'diwali').svg({
-        name:'श्री गणेश ट्रेडर्स', title:'दिवाळी स्पेशल ऑफर', offer:'३०% सूट',
-        offerNote:'सर्व वस्तूंवर', details:'दिवाळी फराळ व भेटवस्तू उपलब्ध',
-        validity:'३१ ऑक्टोबरपर्यंत', phone:'98765 43210', address:'मुख्य रस्ता, पुणे'
-      });
-      const wedding = TEMPLATES.find(item => item.id === 'wedding').svg({
-        title:'शुभविवाह', line1:'सस्नेह निमंत्रण', bride:'ऋतुजा', groom:'अमोल',
-        validity:'२५ डिसेंबर २०२६', address:'श्री गणेश मंगल कार्यालय, पुणे',
-        name:'देशपांडे व पाटील कुटुंब'
-      });
+      const diwali = document.querySelector('.v1-card[data-template="diwali"] .v1-thumb svg')?.outerHTML;
+      const wedding = document.querySelector('.v1-card[data-template="wedding"] .v1-thumb svg')?.outerHTML;
+      if (!diwali || !wedding) throw new Error('Required gallery SVG templates not found for OG image.');
       const board = document.createElement('main');
       board.id = 'og-image-artboard';
       board.style.cssText = 'width:1200px;height:630px;box-sizing:border-box;overflow:hidden;padding:36px 70px;background:linear-gradient(125deg,#102a43,#183b56 55%,#f2e5cc);color:#fff;font-family:"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;';
