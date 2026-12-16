@@ -130,13 +130,13 @@ jobs:
             fi
           }
           verify_live() {
-            fetch https://marathi-design-studio.pages.dev/build-info.json /tmp/mds-build-info.json || return 1
+            fetch "https://marathi-design-studio.pages.dev/build-info.json?v=$GITHUB_SHA" /tmp/mds-build-info.json || return 1
             if ! jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json >/dev/null; then
               echo "LIVE CHECK FAILED: build-info SHA does not match this deployment."
               return 1
             fi
 
-            fetch https://marathi-design-studio.pages.dev/ /tmp/mds-live.html || return 1
+            fetch "https://marathi-design-studio.pages.dev/?v=$GITHUB_SHA" /tmp/mds-live.html || return 1
             contains '<html lang="mr">' /tmp/mds-live.html || return 1
             contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live.html || return 1
             contains 'name="robots" content="index, follow"' /tmp/mds-live.html || return 1
@@ -148,7 +148,7 @@ jobs:
             contains 'property="og:locale" content="mr_IN"' /tmp/mds-live.html || return 1
             contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live.html || return 1
 
-            fetch https://marathi-design-studio.pages.dev/studio.html /tmp/mds-live-studio.html || return 1
+            fetch "https://marathi-design-studio.pages.dev/studio.html?v=$GITHUB_SHA" /tmp/mds-live-studio.html || return 1
             contains '<html lang="mr">' /tmp/mds-live-studio.html || return 1
             contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live-studio.html || return 1
             contains 'name="robots" content="index, follow"' /tmp/mds-live-studio.html || return 1
@@ -157,10 +157,10 @@ jobs:
             contains 'property="og:locale" content="mr_IN"' /tmp/mds-live-studio.html || return 1
             contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live-studio.html || return 1
 
-            fetch https://marathi-design-studio.pages.dev/privacy.html /tmp/mds-privacy.html || return 1
-            fetch https://marathi-design-studio.pages.dev/robots.txt /tmp/mds-robots.txt || return 1
-            fetch https://marathi-design-studio.pages.dev/sitemap.xml /tmp/mds-sitemap.xml || return 1
-            fetch https://marathi-design-studio.pages.dev/sw.js /tmp/mds-sw.js || return 1
+            fetch "https://marathi-design-studio.pages.dev/privacy.html?v=$GITHUB_SHA" /tmp/mds-privacy.html || return 1
+            fetch "https://marathi-design-studio.pages.dev/robots.txt?v=$GITHUB_SHA" /tmp/mds-robots.txt || return 1
+            fetch "https://marathi-design-studio.pages.dev/sitemap.xml?v=$GITHUB_SHA" /tmp/mds-sitemap.xml || return 1
+            fetch "https://marathi-design-studio.pages.dev/sw.js?v=$GITHUB_SHA" /tmp/mds-sw.js || return 1
             contains 'Sitemap: https://marathi-design-studio.pages.dev/sitemap.xml' /tmp/mds-robots.txt || return 1
             contains '<loc>https://marathi-design-studio.pages.dev/</loc>' /tmp/mds-sitemap.xml || return 1
             contains 'v31-v1-metadata-polish' /tmp/mds-sw.js || return 1
