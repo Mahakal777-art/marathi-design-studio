@@ -56,9 +56,11 @@ with sync_playwright() as p:
         else:
             pass
         page.locator("#btnBack").click()
-    for studio in ("biodata","quote","invitation"):
-        response=page.goto(BASE.rstrip("/")+"/studio.html?studio="+studio,wait_until="domcontentloaded")
-        check("10 legacy "+studio+" opens",response is not None and response.status==200 and bool(page.locator("body").inner_text().strip()))
+    for label, studio in (("biodata","biodata"),("quote","quote"),("invitation","invite")):
+        response=page.goto(BASE.rstrip("/")+"/studio.html",wait_until="networkidle")
+        page.locator('[data-goto="'+studio+'"]').first.click()
+        selected=page.locator('#studio-tabs [data-tab="'+studio+'"]').get_attribute("aria-selected")
+        check("10 legacy "+label+" editor opens",response is not None and response.status==200 and selected=="true" and page.locator("#preview").count()==1)
     page.goto(BASE,wait_until="networkidle")
     page.evaluate("""async()=>{if(!('serviceWorker'in navigator))throw Error('service worker unsupported');await navigator.serviceWorker.ready}""")
     context.set_offline(True); page.reload(wait_until="domcontentloaded"); page.wait_for_timeout(1500)
