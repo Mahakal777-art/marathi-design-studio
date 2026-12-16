@@ -127,7 +127,7 @@ jobs:
             sleep 15
           done
           test "$found" = "1"
-          jq -e --arg sha "$GITHUB_SHA" '.sha == $GITHUB_SHA' /tmp/mds-build-info.json
+          jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json
           curl --fail --silent --show-error https://marathi-design-studio.pages.dev/ -o /tmp/mds-live.html
           grep -q '<html lang="mr">' /tmp/mds-live.html
           grep -q '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live.html
