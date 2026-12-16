@@ -146,6 +146,6 @@ jobs:
             fetch "$immutable$path" "$target"
           done
           fetch "$immutable/sw.js" /tmp/mds-sw.js
-          grep -Fq 'v31-v1-metadata-polish' /tmp/mds-sw.js
+          grep -Fq 'v32-v1-full-candidate' /tmp/mds-sw.js
           echo "Immutable deployment SHA $GITHUB_SHA and all static resource responses verified."
           echo "LIVE_URL=$base"
