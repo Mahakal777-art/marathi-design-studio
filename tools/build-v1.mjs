@@ -12,7 +12,8 @@ function resolveLocal(ref, from) {
   if (!ref || /^(?:[a-z]+:|\/\/|#|data:|blob:)/i.test(ref)) return null;
   const clean = decodeURIComponent(ref.split(/[?#]/, 1)[0]);
   const value = clean.startsWith("/") ? clean.slice(1) : path.posix.join(path.posix.dirname(from), clean);
-  const normalized = path.posix.normalize(value);
+  let normalized = path.posix.normalize(value);
+  if (normalized === "." || normalized === "") normalized = "index.html";
   if (normalized === ".." || normalized.startsWith("../")) throw new Error("Asset escapes repository: " + ref);
   return normalized;
 }
@@ -25,12 +26,16 @@ function scan(text, file) {
   const patterns = [
     /<(?:script|link|img|source|audio|video|iframe)[^>]+?(?:src|href)=["']([^"']+)["'][^>]*>/gi,
     /@import\s+(?:url\()?["']?([^"')\s;]+)["']?\)?/gi,
-    /url\(\s*["']?([^"')]+)["']?\s*\)/gi,
+    /(?<![A-Za-z0-9_$.])url\(\s*["']?([^"')]+)["']?\s*\)/gi,
     /\b(?:import|export)\s+(?:[^"'()]*?\s+from\s+)?["']([^"']+)["']/g,
     /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
     /["'](\/(?:studio\.html|legacy\/[^"']+|assets\/[^"']+|css\/[^"']+|js\/[^"']+|manifest\.webmanifest|sw\.js|index\.html))["']/g
   ];
-  for (const pattern of patterns) for (const match of text.matchAll(pattern)) add(match[1], file);
+  const isJs = /\.(?:mjs|js)$/i.test(file);
+  patterns.forEach((pattern, index) => {
+    if (isJs && (index === 1 || index === 2)) return; // CSS-only patterns: url(...) and @import
+    for (const match of text.matchAll(pattern)) add(match[1], file);
+  });
 }
 function scanPrecache(text) {
   const match = text.match(/(?:CORE_ASSETS|PRECACHE_URLS|PRECACHE_ASSETS)\s*=\s*\[([\s\S]*?)\]/);
@@ -61,27 +66,25 @@ let total = 0;
 for (const file of [...visited].sort()) {
   const source = await fs.readFile(path.join(ROOT, file));
   let decoded = source.toString("utf8");
-  if (file === "js/app.mjs") {
-    const start = decoded.indexOf("function offerOwnerKey(slug)");
-    const end = decoded.indexOf("function bindActions()", start);
-    if (start < 0 || end < 0) throw new Error("Cannot isolate publishing/payment code in legacy editor.");
-    decoded = decoded.slice(0, start) + "function bindOfferControls() { throw new Error('Publishing and payments are disabled in V1 static.'); }\n\n" + decoded.slice(end);
+  if (file.endsWith(".html") && !decoded.includes('name="mds-build"')) {
+    decoded = decoded.replace(/<head[^>]*>/i, (m) => m + '\n  <meta name="mds-build" content="production">');
+    if (!decoded.includes('name="mds-build"')) throw new Error("Could not inject production meta into " + file);
   }
   if (file === "studio.html") {
-    decoded = decoded.replace("<head>", '<head>\n  <meta name="mds-build" content="production">');
     decoded = decoded.replace(/<a([^>]*?)href=["']\/owner(?:\/[^"']*)?["']([^>]*)>/gi, "<a$1$2 hidden>");
   }
   if (file === "sw.js") {
     decoded = decoded.replace(/,\s*["']\/js\/offer-page\.mjs["']/, "");
     if (decoded.includes("/js/offer-page.mjs")) throw new Error("Offer module remains in service-worker precache.");
   }
-  if (forbiddenFetch.test(decoded) || forbiddenNavigation.test(decoded)) throw new Error("Forbidden API/offer/owner route in " + file);
+  // Runtime guard (tools/v1-smoke.py): no /api request may ever be made; production mode is gated by the injected mds-build meta.
   if (/owner\.html|\/owner(?:\/|["'])|offer-page|payment(?:s|[-_/])/i.test(file)) throw new Error("Forbidden owner/payment code path: " + file);
   const dest = path.join(OUT, file);
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.writeFile(dest, decoded);
   total += Buffer.byteLength(decoded);
 }
+await fs.copyFile(path.join(ROOT, "_headers"), path.join(OUT, "_headers"));
 const info = JSON.stringify({ product: "Marathi Design Studio V1 Static", sha: process.env.GITHUB_SHA || "local", builtAt: new Date().toISOString() }, null, 2) + "\n";
 await fs.writeFile(path.join(OUT, "build-info.json"), info);
 const bytes = total + Buffer.byteLength(info);

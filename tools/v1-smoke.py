@@ -1,6 +1,6 @@
 import json, os, re, struct
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 BASE=os.environ.get("BASE_URL","http://127.0.0.1:8765/")
 OUT=Path("artifacts/v1-smoke"); OUT.mkdir(parents=True,exist_ok=True)
@@ -55,10 +55,12 @@ with sync_playwright() as p:
             check("9 reload keeps saved project",page.locator("#savedProjectsSection").is_visible() and page.get_by_text("जतन केलेला प्रकल्प").count()==1)
         else:
             pass
-        page.locator("#btnBack").click()
+        if page.locator("#btnBack").is_visible(): page.locator("#btnBack").click()
     for label, studio in (("biodata","biodata"),("quote","quote"),("invitation","invite")):
         response=page.goto(BASE.rstrip("/")+"/studio.html",wait_until="networkidle")
         page.locator('[data-goto="'+studio+'"]').first.click()
+        try: expect(page.locator('#studio-tabs [data-tab="'+studio+'"]')).to_have_attribute("aria-selected","true",timeout=5000)
+        except AssertionError: pass
         selected=page.locator('#studio-tabs [data-tab="'+studio+'"]').get_attribute("aria-selected")
         check("10 legacy "+label+" editor opens",response is not None and response.status==200 and selected=="true" and page.locator("#preview").count()==1)
     page.goto(BASE,wait_until="networkidle")
