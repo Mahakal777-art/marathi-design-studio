@@ -63,7 +63,9 @@ jobs:
         if: always()
         with:
           name: mds-v1-smoke-evidence
-          path: artifacts/v1-smoke/
+          path: |
+            artifacts/v1-smoke/
+            public/og-image.png
           if-no-files-found: warn
           retention-days: 14
   deploy:
@@ -75,6 +77,13 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: "8e7fd0b78a243105476efc35e275c8dd"
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mds-v1-smoke-evidence
+          path: .
+      - name: Verify generated social image artifact
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const b=fs.readFileSync("public/og-image.png"); if (b.subarray(0,8).toString("hex") !== "89504e470d0a1a0a" || b.readUInt32BE(16)!==1200 || b.readUInt32BE(20)!==630) process.exit(1); console.log("Generated og-image.png verified: 1200x630");'
       - uses: actions/setup-node@v4
         with:
           node-version: '22.19.0'
@@ -87,7 +96,9 @@ jobs:
       - name: Build deployment artifact with exact commit SHA
         env:
           MDS_BUILD_ENV: production
-        run: node tools/build-v1.mjs
+        run: |
+          test -s public/og-image.png
+          node tools/build-v1.mjs
       - name: Create dedicated Pages project if absent
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -130,7 +141,7 @@ jobs:
           }
           fetch "$immutable/build-info.json" /tmp/mds-build-info.json
           jq -e --arg sha "$GITHUB_SHA" '.sha == $sha and .mode == "production"' /tmp/mds-build-info.json
-          for path in / /studio.html /privacy.html /robots.txt /sitemap.xml /sw.js; do
+          for path in / /studio.html /privacy.html /robots.txt /sitemap.xml /sw.js /og-image.png; do
             target="/tmp/mds-resource-$(echo "$path" | tr '/.' '__')"
             fetch "$immutable$path" "$target"
           done

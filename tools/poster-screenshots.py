@@ -50,6 +50,7 @@ def fill(page, values):
 
 
 def save(page, name):
+    wait_for_devanagari_fonts(page)
     data = page.locator("#preview").evaluate("canvas => canvas.toDataURL('image/png').split(',')[1]")
     path = OUT / name
     path.write_bytes(base64.b64decode(data))

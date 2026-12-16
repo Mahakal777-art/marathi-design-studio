@@ -41,8 +41,8 @@ A push to release/v1-static runs the dependency-closed build and 12-point Playwr
 
 ## Fonts and licences
 
-assets/fonts/fonts.css identifies the bundled families as self-hosted Google Fonts and labels them SIL Open Font License. No individual font licence files are present inside assets/fonts/, so the licence texts are not available in this repository for verification. No repository-level LICENSE file is present; adding one is an owner decision.
+The bundled Noto Sans Devanagari, Tiro Devanagari Marathi, Rozha One, Yatra One and Kalam font families have their upstream SIL Open Font License 1.1 texts in `assets/fonts/LICENSES/`. Each file retains its upstream copyright notice. The sources are the corresponding family directories in [Google Fonts](https://github.com/google/fonts/tree/main/ofl). No root-level `LICENSE` is added; that remains an owner decision.
+
+The V1 Playwright smoke waits for `document.fonts.ready` and explicitly loads each bundled Devanagari font face using Marathi sample text before every screenshot. It also generates the 1200 × 630 social image from the Diwali and wedding template SVGs as `public/og-image.png` for deployment.
 
 **Contact:** TBD
-
-**Screenshot note:** The latest smoke artifact captures at 360px show missing Devanagari glyph boxes in the CI browser. They are not committed as product screenshots until the bundled font rendering is corrected.

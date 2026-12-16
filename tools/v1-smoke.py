@@ -6,6 +6,27 @@ from playwright.sync_api import sync_playwright, expect
 BASE=os.environ.get("BASE_URL","http://127.0.0.1:8765/")
 OUT=Path("artifacts/v1-smoke"); OUT.mkdir(parents=True,exist_ok=True)
 results=[]; errors=[]; api=[]; external_hosts=set(); share_destinations=set()
+FONT_SPECS = ["400 16px \"Noto Sans Devanagari\"","500 16px \"Noto Sans Devanagari\"","600 16px \"Noto Sans Devanagari\"","700 16px \"Noto Sans Devanagari\"","800 16px \"Noto Sans Devanagari\"","900 16px \"Noto Sans Devanagari\"","400 16px \"Tiro Devanagari Marathi\"","400 16px \"Rozha One\"","400 16px \"Yatra One\"","400 16px \"Kalam\"","700 16px \"Kalam\""]
+def wait_for_devanagari_fonts(page):
+    page.evaluate("""async (specs) => {
+      await document.fonts.ready;
+      for (const spec of specs) {
+        const faces = await document.fonts.load(spec, "मराठी");
+        if (!faces.length) throw new Error("No loaded font face for " + spec);
+      }
+      await document.fonts.ready;
+      const missing = specs.filter(spec => !document.fonts.check(spec, "मराठी"));
+      if (missing.length) throw new Error("Devanagari fonts not ready: " + missing.join(", "));
+    }""", FONT_SPECS)
+
+def capture_screenshot(page, **kwargs):
+    wait_for_devanagari_fonts(page)
+    capture_screenshot(page, **kwargs)
+
+def capture_element_screenshot(page, selector, **kwargs):
+    wait_for_devanagari_fonts(page)
+    page.locator(selector).screenshot(**kwargs)
+
 def check(name, ok, detail=""):
     results.append({"test":name,"result":"PASS" if ok else "FAIL","detail":detail})
     print(("PASS " if ok else "FAIL ")+name+" "+detail)
@@ -47,6 +68,10 @@ with sync_playwright() as p:
     assert page.locator('meta[property="og:type"]').get_attribute("content") == "website"
     assert page.locator('meta[property="og:url"]').get_attribute("content") == canonical
     assert page.locator('meta[property="og:locale"]').get_attribute("content") == "mr_IN"
+    assert page.locator('meta[property="og:image"]').get_attribute("content") == "https://marathi-design-studio.pages.dev/og-image.png"
+    assert page.locator('meta[property="og:image:width"]').get_attribute("content") == "1200"
+    assert page.locator('meta[property="og:image:height"]').get_attribute("content") == "630"
+    assert page.locator('meta[name="twitter:image"]').get_attribute("content") == "https://marathi-design-studio.pages.dev/og-image.png"
     assert page.locator('meta[name="twitter:card"]').get_attribute("content") == "summary_large_image"
     assert page.title() == "मराठी पोस्टर मेकर — मोफत पोस्टर बनवा"
     studio_response=page.goto(BASE.rstrip("/")+"/studio.html",wait_until="networkidle")
@@ -59,7 +84,7 @@ with sync_playwright() as p:
     page.goto(BASE,wait_until="networkidle")
     page.locator("#v1Gallery .v1-card").first.wait_for()
     print("SEO PASS: index/studio metadata, production robots.txt and sitemap.xml")
-    page.screenshot(path=str(OUT/"gallery-360.png"),full_page=True)
+    capture_screenshot(page, path=str(OUT/"gallery-360.png"),full_page=True)
     count=page.locator("#v1Gallery .v1-card").count()
     check("1 gallery shows 6 templates",count==6,str(count))
     page.locator("#categoryChips [data-category]").filter(has_text="दुकान").click()
@@ -70,7 +95,7 @@ with sync_playwright() as p:
         opened=page.locator("#editorView").is_visible() and page.locator("#posterPreview svg").count()==1
         check("3 template opens editor "+str(i+1),opened,label)
         if i==0:
-            page.screenshot(path=str(OUT/"editor-360.png"),full_page=True)
+            capture_screenshot(page, path=str(OUT/"editor-360.png"),full_page=True)
             name=page.locator("#posterForm [data-field='name']")
             name.fill("नवीन मराठी दुकान")
             check("4 typing updates preview","नवीन मराठी दुकान" in page.locator("#posterPreview").inner_text())
@@ -82,7 +107,7 @@ with sync_playwright() as p:
             empty_visible=page.locator("#posterPreview svg").evaluate("""s=>[...s.querySelectorAll('text')].some(t=>t.textContent.trim()==='श्री गणेश ट्रेडर्स'&&getComputedStyle(t).display!=='none'&&getComputedStyle(t).visibility!=='hidden')""")
             check("6 empty field disappears and layout reflows",not empty_visible)
             page.locator("#btnCreatePoster").click()
-            page.screenshot(path=str(OUT/"poster-result-360.png"),full_page=True)
+            capture_screenshot(page, path=str(OUT/"poster-result-360.png"),full_page=True)
             with page.expect_download(timeout=30000) as info: page.locator("#btnDownloadV1").click()
             dl=info.value; target=OUT/dl.suggested_filename; dl.save_as(target); raw=target.read_bytes()
             png=raw.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",raw[16:24])==(1080,1350)
@@ -132,10 +157,13 @@ with sync_playwright() as p:
       document.body.append(board);
       for (const svg of board.querySelectorAll('svg')) { svg.style.width='100%'; svg.style.height='100%'; svg.style.display='block'; }
     }""")
-    page.locator("#og-image-artboard").screenshot(path=str(OUT/"og-image.png"))
+    capture_element_screenshot(page, "#og-image-artboard", path=str(OUT/"og-image.png"))
     og_bytes=(OUT/"og-image.png").read_bytes()
     assert og_bytes.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",og_bytes[16:24])==(1200,630)
     print("OG IMAGE PASS: deterministic two-template SVG composition, 1200x630")
+    public_dir=Path("public"); public_dir.mkdir(parents=True,exist_ok=True)
+    (public_dir/"og-image.png").write_bytes(og_bytes)
+    print("OG IMAGE GENERATED: public/og-image.png (1200x630)")
     network={"externalHosts":sorted(external_hosts),"shareDestinations":sorted(share_destinations),"apiRequests":api}
     print("NETWORK HOSTS: "+json.dumps(network,ensure_ascii=False))
     (OUT/"network.json").write_text(json.dumps(network,ensure_ascii=False,indent=2),encoding="utf-8")
