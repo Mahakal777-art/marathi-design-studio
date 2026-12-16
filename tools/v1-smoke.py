@@ -124,7 +124,7 @@ with sync_playwright() as p:
       document.body.append(board);
       for (const svg of board.querySelectorAll('svg')) { svg.style.width='100%'; svg.style.height='100%'; svg.style.display='block'; }
     }""")
-    await page.locator("#og-image-artboard").screenshot(path=str(OUT/"og-image.png"))
+    page.locator("#og-image-artboard").screenshot(path=str(OUT/"og-image.png"))
     og_bytes=(OUT/"og-image.png").read_bytes()
     assert og_bytes.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",og_bytes[16:24])==(1200,630)
     print("OG IMAGE PASS: deterministic two-template SVG composition, 1200x630")
