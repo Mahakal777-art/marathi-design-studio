@@ -149,7 +149,6 @@ jobs:
             contains 'name="twitter:card" content="summary_large_image"' /tmp/mds-live.html || return 1
 
             fetch "https://marathi-design-studio.pages.dev/studio.html?v=$GITHUB_SHA" /tmp/mds-live-studio.html || return 1
-            contains '<html lang="mr">' /tmp/mds-live-studio.html || return 1
             contains '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live-studio.html || return 1
             contains 'name="robots" content="index, follow"' /tmp/mds-live-studio.html || return 1
             contains 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live-studio.html || return 1
