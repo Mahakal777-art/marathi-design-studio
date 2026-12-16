@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - 'release/**'
+      - '!release/v1-static'
   workflow_dispatch:
 
 permissions:
