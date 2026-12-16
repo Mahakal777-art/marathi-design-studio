@@ -235,6 +235,10 @@ jobs:
           python -m pip install --requirement requirements-ci.txt
           python -m playwright install chromium
 
+      - name: Wait for Pages edge propagation
+        shell: bash
+        run: sleep 15
+
       - name: Smoke test production candidate (API, CRUD, cleanup, console, UI)
         shell: bash
         env:

@@ -33,25 +33,39 @@ def log(ok: bool, name: str, detail: str = "") -> None:
         raise AssertionError(name + " " + detail)
 
 
+TRANSIENT = {520, 522, 523, 524, 525, 502}
+
+
 def request(method: str, path: str, body=None, headers: dict | None = None, expected: int | tuple | None = None):
     url = path if path.startswith("http") else BASE + path
     data = None if body is None else json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method=method, headers={
-        "User-Agent": "MDS-full-candidate-smoke/1.0",
-        "Origin": BASE,
-        "Accept": "application/json,text/html,*/*",
-        **(headers or {}),
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            status, hdrs, payload = response.status, response.headers, response.read()
-    except urllib.error.HTTPError as error:
-        status, hdrs, payload = error.code, error.headers, error.read()
+    last = None
+    for attempt in range(8):
+        req = urllib.request.Request(url, data=data, method=method, headers={
+            "User-Agent": "MDS-full-candidate-smoke/1.0",
+            "Origin": BASE,
+            "Accept": "application/json,text/html,*/*",
+            **(headers or {}),
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                status, hdrs, payload = response.status, response.headers, response.read()
+        except urllib.error.HTTPError as error:
+            status, hdrs, payload = error.code, error.headers, error.read()
+        last = (status, hdrs, payload)
+        allowed = None if expected is None else (expected if isinstance(expected, tuple) else (expected,))
+        if expected is not None and status in allowed:
+            return last
+        if status in TRANSIENT and method == "GET" and attempt < 7:
+            print(f"transient HTTP {status} on {method} {url}; retrying", flush=True)
+            time.sleep(4)
+            continue
+        break
     if expected is not None:
         allowed = expected if isinstance(expected, tuple) else (expected,)
-        if status not in allowed:
-            raise AssertionError(f"{method} {url}: expected {allowed}, got {status}: {payload[:300]!r}")
-    return status, hdrs, payload
+        status, hdrs, payload = last
+        raise AssertionError(f"{method} {url}: expected {allowed}, got {status}: {payload[:300]!r}")
+    return last
 
 
 def d1_query(sql: str, params: list | None = None):
@@ -160,7 +174,15 @@ def main() -> int:
             page.on("pageerror", lambda e: console_errors.append(str(e)))
             page.on("requestfailed", lambda r: console_errors.append("REQUEST FAILED: " + r.url))
             for path in ["/", "/studio.html", "/o/" + slug, "/privacy.html"]:
-                response = page.goto(BASE + path, wait_until="networkidle")
+                response = None
+                for attempt in range(6):
+                    response = page.goto(BASE + path, wait_until="networkidle")
+                    if response is not None and response.status == 200:
+                        break
+                    if response is not None and response.status in TRANSIENT and attempt < 5:
+                        time.sleep(4)
+                        continue
+                    break
                 log(response is not None and response.status == 200, "browser page loads " + path, str(response.status if response else None))
             page.goto(BASE + "/studio.html", wait_until="networkidle")
             business = page.locator('[data-goto="business"]').first

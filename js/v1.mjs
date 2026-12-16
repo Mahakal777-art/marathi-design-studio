@@ -227,6 +227,7 @@ function renderEditor() {
   renderTemplateInto(preview, template, activeData);
 
   const form = $("#posterForm");
+  if (!form.dataset.submitGuard) { form.addEventListener("submit", (event) => event.preventDefault()); form.dataset.submitGuard = "1"; }
   form.replaceChildren();
   for (const key of TEMPLATE_FIELDS[activeTemplateId] || []) {
     const label = document.createElement("label");
