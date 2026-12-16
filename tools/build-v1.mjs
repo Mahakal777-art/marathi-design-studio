@@ -65,22 +65,22 @@ for (const file of [...visited].sort()) {
     const start = decoded.indexOf("function offerOwnerKey(slug)");
     const end = decoded.indexOf("function bindActions()", start);
     if (start < 0 || end < 0) throw new Error("Cannot isolate publishing/payment code in legacy editor.");
-    decoded = decoded.slice(0, start) + "function bindOfferControls() { throw new Error('Publishing and payments are disabled in V1 static.'); }\\n\\n" + decoded.slice(end);
+    decoded = decoded.slice(0, start) + "function bindOfferControls() { throw new Error('Publishing and payments are disabled in V1 static.'); }\n\n" + decoded.slice(end);
   }
   if (file === "studio.html") {
-    decoded = decoded.replace("<head>", '<head>\\n  <meta name="mds-build" content="production">');
-    decoded = decoded.replace(/<a([^>]*?)href=["']\\/owner(?:\\/[^"']*)?["']([^>]*)>/gi, "<a$1$2 hidden>");
+    decoded = decoded.replace("<head>", '<head>\n  <meta name="mds-build" content="production">');
+    decoded = decoded.replace(/<a([^>]*?)href=["']\/owner(?:\/[^"']*)?["']([^>]*)>/gi, "<a$1$2 hidden>");
   }
   if (file === "sw.js") {
-    decoded = decoded.replace(/,\\s*["']\\/js\\/offer-page\\.mjs["']/, "");
+    decoded = decoded.replace(/,\s*["']\/js\/offer-page\.mjs["']/, "");
     if (decoded.includes("/js/offer-page.mjs")) throw new Error("Offer module remains in service-worker precache.");
   }
   if (forbiddenFetch.test(decoded) || forbiddenNavigation.test(decoded)) throw new Error("Forbidden API/offer/owner route in " + file);
   if (/owner\.html|\/owner(?:\/|["'])|offer-page|payment(?:s|[-_/])/i.test(file)) throw new Error("Forbidden owner/payment code path: " + file);
   const dest = path.join(OUT, file);
   await fs.mkdir(path.dirname(dest), { recursive: true });
-  await fs.writeFile(dest, source);
-  total += source.length;
+  await fs.writeFile(dest, decoded);
+  total += Buffer.byteLength(decoded);
 }
 const info = JSON.stringify({ product: "Marathi Design Studio V1 Static", sha: process.env.GITHUB_SHA || "local", builtAt: new Date().toISOString() }, null, 2) + "\n";
 await fs.writeFile(path.join(OUT, "build-info.json"), info);
