@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Template test</title>
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<style>
+  body { margin: 0; padding: 12px; background: #222; }
+  h2 { color: #fff; font-size: 15px; margin: 16px 0 8px; font-family: 'Noto Sans Devanagari', sans-serif; }
+  figure { margin: 0 0 16px; }
+  figure svg { display: block; width: 100%; height: auto; background: #fff; }
+  #status { color: #fff; font-family: 'Noto Sans Devanagari', sans-serif; }
+</style>
+</head>
+<body>
+<p id="status">Loading…</p>
+<main id="gallery"></main>
+<script type="module">
+import { TEMPLATES } from "./js/core/poster-templates.mjs";
+
+const shortData = {
+  name: "श्री समर्थ किराणा",
+  title: "ताज्या भाज्या उपलब्ध • घरपोच सेवा",
+  offer: "५०%",
+  offerNote: "सूट",
+  details: "दररोज ताजी भाजी व किराणा",
+  validity: "मर्यादित कालावधी",
+  phone: "9876543210",
+  address: "मेन रोड, कोल्हापूर",
+  line1: "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन",
+  line2: "योगः कर्मसु कौशलम्",
+  bride: "ऋतुजा",
+  groom: "अमोल"
+};
+
+const longData = {
+  name: "श्री समर्थ जनरल स्टोअर आणि किराणा भाजीपाला केंद्र",
+  title: "ताज्या भाज्या, फळे, किराणा व घरपोच सेवा सर्व उपलब्ध आहे",
+  offer: "५०% सूट सर्व वस्तूंवर",
+  offerNote: "महासूट दिवसभरासाठी खास ऑफर",
+  details: "दररोज ताजी भाजी, फळे, किराणा, डाळी, तांदूळ आणि घरगुती वस्तू योग्य दरात उपलब्ध आहेत आणि घरपोच सेवा सुरू आहे",
+  validity: "ही ऑफर मर्यादित कालावधीसाठीच लागू राहील, स्टॉक संपेपर्यंतच",
+  phone: "9876543210",
+  address: "मेन रोड, छत्रपती संभाजीनगर, महाराष्ट्र 431001, भारत",
+  line1: "ज्याने जग जिंकले त्याने स्वतःवर विजय मिळवला असा तो खरा विजयी मानला जातो",
+  line2: "प्रयत्न हाच खरा मार्ग आहे आणि सातत्य हेच यशाचे खरे रहस्य आहे",
+  bride: "ऋतुजा शामराव देशपांडे",
+  groom: "अमोल विठ्ठलराव पाटील"
+};
+
+const sets = [
+  ["short", shortData],
+  ["long", longData]
+];
+
+async function ensureFonts() {
+  try {
+    await document.fonts.load("400 40px 'Yatra One'");
+    await document.fonts.load("400 40px 'Rozha One'");
+    await document.fonts.load("400 40px 'Tiro Devanagari Marathi'");
+    await document.fonts.load("700 40px 'Kalam'");
+    await document.fonts.load("800 40px 'Noto Sans Devanagari'");
+    await document.fonts.ready;
+  } catch (e) { /* render anyway */ }
+}
+
+async function render() {
+  await ensureFonts();
+  const gallery = document.getElementById("gallery");
+  const status = document.getElementById("status");
+  const frag = document.createDocumentFragment();
+  for (const [setName, data] of sets) {
+    for (const tpl of TEMPLATES) {
+      const h = document.createElement("h2");
+      h.textContent = tpl.label + " — " + setName;
+      const fig = document.createElement("figure");
+      fig.dataset.template = tpl.id;
+      fig.dataset.set = setName;
+      let svg = "";
+      try {
+        svg = tpl.svg({ ...data });
+      } catch (e) {
+        fig.dataset.error = String(e && e.message || e);
+      }
+      fig.innerHTML = svg;
+      const svgEl = fig.querySelector("svg");
+      if (svgEl) {
+        svgEl.setAttribute("role", "img");
+        svgEl.setAttribute("aria-label", tpl.label);
+      }
+      frag.append(h, fig);
+    }
+  }
+  gallery.appendChild(frag);
+  const count = gallery.querySelectorAll("svg").length;
+  status.textContent = "Rendered " + count + " posters (expected 12).";
+  status.dataset.count = String(count);
+}
+render();
+</script>
+</body>
+</html>

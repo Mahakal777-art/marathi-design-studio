@@ -1,5 +1,18 @@
 import { CANVAS_PRESETS, createEllipseLayer, createProject, createRectLayer, createTextLayer } from "../core/project-model.mjs";
 
+export function mapBusinessFormToTemplateData(form = {}) {
+  return {
+    name: form.bizName ?? "",
+    title: form.bizHead ?? "",
+    offer: form.bizBadge ?? "",
+    offerNote: form.bizPrice ?? "",
+    details: form.bizDesc ?? "",
+    validity: form.bizValid ?? "",
+    phone: form.bizPhone ?? "",
+    address: form.bizAddress ?? ""
+  };
+}
+
 export const businessStudio = {
   id: "business",
   name: "बिझनेस बॅनर",
