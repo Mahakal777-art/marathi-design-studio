@@ -67,6 +67,8 @@ jobs:
     if: needs.build.result == 'success' && needs.smoke.result == 'success' && github.ref == 'refs/heads/release/v1-static'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "8e7fd0b78a243105476efc35e275c8dd"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,8 +88,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! wrangler pages project list --json | jq -e '.[] | select(.name == "marathi-design-studio")' >/dev/null; then
-            wrangler pages project create marathi-design-studio --production-branch main
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects"
+          projects="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}")"
+          jq -e '.success == true' <<< "${projects}" >/dev/null
+          if jq -e --arg name "marathi-design-studio" '.result | any(.[]; .name == $name)' <<< "${projects}" >/dev/null; then
+            echo "Pages project marathi-design-studio already exists."
+          else
+            curl --fail-with-body --silent --show-error \
+              -X POST "${api}" \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data '{"name":"marathi-design-studio","production_branch":"main"}'
           fi
       - name: Deploy only dist-v1 to the new Pages project
         env:
