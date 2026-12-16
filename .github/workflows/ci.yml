@@ -119,7 +119,7 @@ jobs:
 
       - name: Run existing Playwright browser smoke scenarios
         env:
-          BASE_URL: http://127.0.0.1:8765/
+          BASE_URL: http://127.0.0.1:8765/studio.html
         run: |
           set -o pipefail
           python tools/browser-tests.py 2>&1 | tee artifacts/browser-smoke.log

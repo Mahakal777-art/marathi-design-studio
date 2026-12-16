@@ -40,7 +40,7 @@ import { readFileSync } from "node:fs";
 const workerSource=readFileSync(new URL("../worker/src/index.mjs",import.meta.url),"utf8");
 const editorSource=readFileSync(new URL("../js/app.mjs",import.meta.url),"utf8");
 const offerPageSource=readFileSync(new URL("../js/offer-page.mjs",import.meta.url),"utf8");
-const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const htmlSource=readFileSync(new URL("../studio.html",import.meta.url),"utf8");
 const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const registerSource=readFileSync(new URL("../js/register-sw.js",import.meta.url),"utf8");
 const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
@@ -484,7 +484,7 @@ test("API method inventory is declared once in Worker source",()=>{
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v27-local-fonts/);
+ assert.match(serviceWorker,/v28-v1-templates/);
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));

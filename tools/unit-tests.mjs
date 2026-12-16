@@ -434,7 +434,7 @@ test("all source-relative module imports and HTML production references resolve"
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const precache = new Set([...sw.matchAll(/"(\/(?:js|css|assets|index\.html|manifest\.webmanifest)[^" ]*)"/g)].map((m) => m[1]));
   for (const path of importedRuntimePaths) assert.ok(precache.has(path), `${path} is imported but not precached`);
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   for (const path of [...html.matchAll(/(?:src|href)=["'](\/(?:css|js|assets|manifest)[^"']*)["']/g)].map((m) => m[1].split("?")[0])) {
     await readFile(join(root, path.slice(1)), "utf8");
   }
@@ -443,7 +443,7 @@ test("all source-relative module imports and HTML production references resolve"
 test("the new modular HTML retains supported legacy IDs and excludes the preview host", async () => {
   const [legacy, current] = await Promise.all([
     readFile(join(root, "legacy/index.legacy.html"), "utf8"),
-    readFile(join(root, "index.html"), "utf8")
+    readFile(join(root, "studio.html"), "utf8")
   ]);
   const ids = (source) => new Set([...source.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
   const currentIds = ids(current);
@@ -532,7 +532,7 @@ test("Pages Functions routing invokes dynamic handlers for API, public offers an
 
 
 test("service worker bootstrap runs independently of app module initialization", async () => {
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   const bootstrap = await readFile(join(root, "js/register-sw.js"), "utf8");
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
@@ -553,7 +553,7 @@ test("service worker bootstrap runs independently of app module initialization",
 });
 
 test("customer pages do not expose boot diagnostics", async () => {
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   assert.ok(!html.includes("appBootDiagnostic"));
   assert.ok(!app.includes("diagnostic.textContent"));
@@ -562,7 +562,7 @@ test("customer pages do not expose boot diagnostics", async () => {
 
 
 test("festival banner is displayed and the three-step indicator advances with user actions", async () => {
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   const css = await readFile(join(root, "css/app.css"), "utf8");
   // .festival is display:none by default, so showing it requires an explicit display value.
@@ -579,7 +579,7 @@ test("festival banner is displayed and the three-step indicator advances with us
 });
 
 test("information modal is a keyboard-accessible dialog", async () => {
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   const css = await readFile(join(root, "css/app.css"), "utf8");
   const modalTag = html.match(/<div[^>]*id="modal"[^>]*>/)?.[0] || "";

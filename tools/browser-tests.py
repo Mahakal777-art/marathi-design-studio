@@ -23,7 +23,7 @@ from browser_evidence import build_report, write_report
 from browser_request_monitor import is_navigation_abort
 from playwright.sync_api import sync_playwright, expect
 
-BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/")
+BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/studio.html")
 OUTPUT_DIR = Path(os.environ.get("PLAYWRIGHT_OUTPUT_DIR", "test-results"))
 PASS = []
 FAIL = []
@@ -284,7 +284,7 @@ def main():
             page.locator("#btnShareSite").click()
             page.wait_for_function("!!window.__designAShared?.url")
             assert page.evaluate("new URL(window.__designAShared.url).origin") == page.evaluate("location.origin")
-            assert page.evaluate("new URL(window.__designAShared.url).pathname") == "/"
+            assert page.evaluate("new URL(window.__designAShared.url).pathname") in ("/", "/studio.html")
             page.locator('.tabs [data-tab="quote"]').click()
         check("Design A home search, filters, navigation and share controls", landing_discovery_controls, page)
 

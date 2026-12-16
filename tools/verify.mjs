@@ -8,6 +8,10 @@ const root = resolve(process.cwd());
 
 const requiredFiles = [
   "index.html",
+  "studio.html",
+  "css/v1.css",
+  "js/v1.mjs",
+  "js/core/poster-templates.mjs",
   "manifest.webmanifest",
   "sw.js",
   "_headers",
@@ -29,6 +33,7 @@ const requiredFiles = [
 const jsFiles = [
   "sw.js",
   "js/app.mjs",
+  "js/v1.mjs",
   "js/core/geometry.mjs",
   "js/core/project-model.mjs",
   "js/core/canvas-renderer.mjs",
@@ -43,6 +48,10 @@ const jsFiles = [
 const httpPaths = [
   "/",
   "/index.html",
+  "/studio.html",
+  "/css/v1.css",
+  "/js/v1.mjs",
+  "/js/core/poster-templates.mjs",
   "/manifest.webmanifest",
   "/css/app.css",
   "/css/experience.css",
@@ -147,8 +156,17 @@ async function checkServiceWorker() {
 }
 
 async function checkStudioDiscovery() {
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
+  const v1Html = await readFile(join(root, "index.html"), "utf8");
+  const v1Source = await readFile(join(root, "js/v1.mjs"), "utf8");
+  for (const marker of ["id=\"categoryChips\"", "id=\"v1Gallery\"", "id=\"editorView\"", "id=\"resultView\"", "id=\"btnCreatePoster\"", "id=\"btnWhatsApp\"", "id=\"btnDownloadV1\""]) {
+    if (!v1Html.includes(marker)) throw new Error(`Version 1 home is missing required markup: ${marker}`);
+  }
+  for (const category of ["सण", "दुकान", "हॉटेल", "सलून", "सुविचार", "निमंत्रण"]) {
+    if (!v1Source.includes(`\"${category}\"`)) throw new Error(`Version 1 category chip is missing: ${category}`);
+  }
+  if (v1Html.includes("mumbaiHeroTitle") || v1Html.includes("studio-discovery")) throw new Error("Version 1 home must not include the old marketing hero.");
   const requiredMarkup = [
     'id="mumbaiHeroTitle"',
     'id="studio-discovery"',
@@ -200,7 +218,7 @@ async function checkStudioDiscovery() {
 
 
 async function checkCustomerFacingCopy() {
-  const html = await readFile(join(root, "index.html"), "utf8");
+  const html = await readFile(join(root, "studio.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   const studio = await readFile(join(root, "js/core/studio-content.mjs"), "utf8");
   const renderer = await readFile(join(root, "js/core/canvas-renderer.mjs"), "utf8");

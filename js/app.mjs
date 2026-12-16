@@ -924,7 +924,8 @@ async function boot() {
   }
   bootStage = "restoring active project";
   const lastId = await storage.getMeta("last-active-project");
-  const initial = projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
+  const requestedId = new URLSearchParams(location.search).get("project");
+  const initial = projects.find((item) => item.id === requestedId) || projects.find((item) => item.id === lastId) || projects.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
   await setActiveProject(initial);
   bootStage = "binding studio forms"; bindStudioForms();
   bootStage = "binding discovery controls"; bindStudioDiscovery();
