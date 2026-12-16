@@ -169,7 +169,13 @@ with sync_playwright() as p:
       board.id = 'og-image-artboard';
       board.style.cssText = 'width:1200px;height:630px;box-sizing:border-box;overflow:hidden;padding:36px 70px;background:linear-gradient(125deg,#102a43,#183b56 55%,#f2e5cc);color:#fff;font-family:"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;';
       board.innerHTML = '<h1 style="margin:0;font-size:42px;line-height:1.3;font-weight:800;">मराठी पोस्टर मेकर</h1><p style="margin:0;font-size:20px;line-height:1.3;">दुकान · सण · लग्न — मराठीत मोफत पोस्टर तयार करा</p><div style="display:flex;align-items:center;justify-content:center;gap:48px;height:430px;width:100%;"><div style="width:300px;height:375px;overflow:hidden;border-radius:14px;box-shadow:0 12px 30px #06172788;">'+diwali+'</div><div style="width:300px;height:375px;overflow:hidden;border-radius:14px;box-shadow:0 12px 30px #06172788;">'+wedding+'</div></div>';
-      document.body.append(board);
+      // Isolate the artboard so fixed app chrome cannot bleed into the social image.
+      document.body.replaceChildren(board);
+      document.documentElement.style.cssText = 'width:1200px;height:630px;overflow:hidden;';
+      document.body.style.cssText = 'margin:0;width:1200px;height:630px;overflow:hidden;background:#102a43;';
+      board.style.position = 'absolute';
+      board.style.left = '0';
+      board.style.top = '0';
       for (const svg of board.querySelectorAll('svg')) { svg.style.width='100%'; svg.style.height='100%'; svg.style.display='block'; }
     }""")
     capture_element_screenshot(page, "#og-image-artboard", path=str(OUT/"og-image.png"))
