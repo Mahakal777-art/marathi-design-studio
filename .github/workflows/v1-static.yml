@@ -1,0 +1,107 @@
+name: MDS V1 Static Release
+on:
+  push:
+    branches:
+      - release/v1-static
+permissions:
+  contents: read
+concurrency:
+  group: mds-v1-static-\${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Build dependency-closed static V1
+        run: node tools/build-v1.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mds-v1-dist
+          path: dist-v1/
+          if-no-files-found: error
+          retention-days: 14
+  smoke:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Install pinned Playwright runtime
+        run: python -m pip install --requirement requirements-ci.txt
+      - name: Install Chromium
+        run: python -m playwright install chromium
+      - name: Build V1 for isolated smoke
+        run: node tools/build-v1.mjs
+      - name: Serve dist-v1
+        shell: bash
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist-v1 > /tmp/mds-v1-http.log 2>&1 &
+          echo $! > /tmp/mds-v1-http.pid
+          for n in {1..30}; do curl --fail --silent http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
+          cat /tmp/mds-v1-http.log
+          exit 1
+      - name: Run 12-point V1 Playwright smoke at 360px
+        env:
+          BASE_URL: http://127.0.0.1:8765/
+        run: python tools/v1-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mds-v1-smoke-evidence
+          path: artifacts/v1-smoke/
+          if-no-files-found: warn
+          retention-days: 14
+  deploy:
+    needs: [build, smoke]
+    if: needs.build.result == 'success' && needs.smoke.result == 'success' && github.ref == 'refs/heads/release/v1-static'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Verify Cloudflare credential is present without exposing it
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: test -n "$CLOUDFLARE_API_TOKEN"
+      - name: Install Wrangler
+        run: npm install --global wrangler@4.54.0
+      - name: Build deployment artifact with exact commit SHA
+        run: node tools/build-v1.mjs
+      - name: Create dedicated Pages project if absent
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! wrangler pages project list --json | jq -e '.[] | select(.name == "marathi-design-studio")' >/dev/null; then
+            wrangler pages project create marathi-design-studio --production-branch main
+          fi
+      - name: Deploy only dist-v1 to the new Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: wrangler pages deploy dist-v1 --project-name marathi-design-studio --branch main --commit-hash "$GITHUB_SHA" --commit-message "MDS V1 static release $GITHUB_SHA"
+      - name: Verify live URL and deployed SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          for n in {1..20}; do
+            curl --fail --silent --show-error https://marathi-design-studio.pages.dev/build-info.json -o /tmp/mds-build-info.json && break
+            sleep 15
+          done
+          jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json
+          curl --fail --silent --show-error https://marathi-design-studio.pages.dev/ -o /tmp/mds-live.html
+          grep -q 'मराठी पोस्टर मेकर' /tmp/mds-live.html
+          echo "LIVE_URL=https://marathi-design-studio.pages.dev"
