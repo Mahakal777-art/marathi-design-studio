@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: '22.19.0'
       - name: Build dependency-closed static V1
+        env:
+          MDS_BUILD_ENV: production
         run: node tools/build-v1.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -42,6 +44,8 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install chromium
       - name: Build V1 for isolated smoke
+        env:
+          MDS_BUILD_ENV: production
         run: node tools/build-v1.mjs
       - name: Serve dist-v1
         shell: bash
@@ -81,6 +85,8 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4.54.0
       - name: Build deployment artifact with exact commit SHA
+        env:
+          MDS_BUILD_ENV: production
         run: node tools/build-v1.mjs
       - name: Create dedicated Pages project if absent
         env:
@@ -117,4 +123,10 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json
           curl --fail --silent --show-error https://marathi-design-studio.pages.dev/ -o /tmp/mds-live.html
           grep -q 'मराठी पोस्टर मेकर' /tmp/mds-live.html
+          grep -q 'name="robots" content="index, follow"' /tmp/mds-live.html
+          grep -q 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
+          curl --fail --silent --show-error https://marathi-design-studio.pages.dev/robots.txt -o /tmp/mds-robots.txt
+          curl --fail --silent --show-error https://marathi-design-studio.pages.dev/sitemap.xml -o /tmp/mds-sitemap.xml
+          grep -q 'Sitemap: https://marathi-design-studio.pages.dev/sitemap.xml' /tmp/mds-robots.txt
+          grep -q '<loc>https://marathi-design-studio.pages.dev/</loc>' /tmp/mds-sitemap.xml
           echo "LIVE_URL=https://marathi-design-studio.pages.dev"

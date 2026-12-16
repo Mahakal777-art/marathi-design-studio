@@ -4,9 +4,10 @@ import path from "node:path";
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "dist-v1");
 const LIMIT = 20 * 1024 * 1024;
+const BUILD_MODE = process.env.MDS_BUILD_ENV === "production" ? "production" : "preview";
 const excluded = /(^|\/)(functions|worker|tests?|docs|evidence)(\/|$)|(^|\/)(owner(?:\.html)?|offer-page(?:\.mjs)?)(\/|$)|(^|\/)\.env(?:\.|$)|\.dev\.vars/i;
 const visited = new Set();
-const queue = ["index.html"];
+const queue = ["index.html", "privacy.html"];
 
 function resolveLocal(ref, from) {
   if (!ref || /^(?:[a-z]+:|\/\/|#|data:|blob:)/i.test(ref)) return null;
@@ -66,9 +67,15 @@ let total = 0;
 for (const file of [...visited].sort()) {
   const source = await fs.readFile(path.join(ROOT, file));
   let decoded = source.toString("utf8");
-  if (file.endsWith(".html") && !decoded.includes('name="mds-build"')) {
-    decoded = decoded.replace(/<head[^>]*>/i, (m) => m + '\n  <meta name="mds-build" content="production">');
-    if (!decoded.includes('name="mds-build"')) throw new Error("Could not inject production meta into " + file);
+  if (file.endsWith(".html")) {
+    const buildMeta = '<meta name="mds-build" content="' + BUILD_MODE + '">';
+    const robotContent = BUILD_MODE === "production" ? "index, follow" : "noindex, follow";
+    const robotMeta = '<meta name="robots" content="' + robotContent + '">';
+    if (/<meta\s+name=["']mds-build["'][^>]*>/i.test(decoded)) decoded = decoded.replace(/<meta\s+name=["']mds-build["'][^>]*>/i, buildMeta);
+    else decoded = decoded.replace(/<head[^>]*>/i, (m) => m + '\n  ' + buildMeta);
+    if (/<meta\s+name=["']robots["'][^>]*>/i.test(decoded)) decoded = decoded.replace(/<meta\s+name=["']robots["'][^>]*>/i, robotMeta);
+    else decoded = decoded.replace(/<head[^>]*>/i, (m) => m + '\n  ' + robotMeta);
+    if (!decoded.includes(buildMeta) || !decoded.includes(robotMeta)) throw new Error("Could not set build metadata for " + file);
   }
   if (file === "studio.html") {
     decoded = decoded.replace(/<a([^>]*?)href=["']\/owner(?:\/[^"']*)?["']([^>]*)>/gi, "<a$1$2 hidden>");
@@ -84,8 +91,29 @@ for (const file of [...visited].sort()) {
   await fs.writeFile(dest, decoded);
   total += Buffer.byteLength(decoded);
 }
-await fs.copyFile(path.join(ROOT, "_headers"), path.join(OUT, "_headers"));
-const info = JSON.stringify({ product: "Marathi Design Studio V1 Static", sha: process.env.GITHUB_SHA || "local", builtAt: new Date().toISOString() }, null, 2) + "\n";
+let outputCount = visited.size;
+const headers = await fs.readFile(path.join(ROOT, "_headers"));
+if (headers.byteLength > LIMIT) throw new Error("_headers exceeds 20 MB");
+await fs.writeFile(path.join(OUT, "_headers"), headers);
+total += headers.byteLength; outputCount += 1;
+
+for (const [source, target] of [["public/robots.txt", "robots.txt"], ["public/sitemap.xml", "sitemap.xml"]]) {
+  const content = await fs.readFile(path.join(ROOT, source));
+  if (content.byteLength > LIMIT) throw new Error(source + " exceeds 20 MB");
+  await fs.writeFile(path.join(OUT, target), content);
+  total += content.byteLength; outputCount += 1;
+}
+const optionalOg = path.join(ROOT, "public", "og-image.png");
+try {
+  const og = await fs.readFile(optionalOg);
+  if (og.byteLength > LIMIT) throw new Error("public/og-image.png exceeds 20 MB");
+  await fs.writeFile(path.join(OUT, "og-image.png"), og);
+  total += og.byteLength; outputCount += 1;
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+const info = JSON.stringify({ product: "Marathi Design Studio V1 Static", sha: process.env.GITHUB_SHA || "local", builtAt: new Date().toISOString(), mode: BUILD_MODE }, null, 2) + "\n";
 await fs.writeFile(path.join(OUT, "build-info.json"), info);
-const bytes = total + Buffer.byteLength(info);
-console.log("V1 static closure: " + (visited.size + 1) + " files, " + bytes + " bytes (" + (bytes / 1048576).toFixed(2) + " MiB)");
+total += Buffer.byteLength(info); outputCount += 1;
+if (total > 250 * 1024 * 1024) throw new Error("V1 static output exceeds 250 MB.");
+console.log("V1 static closure: " + outputCount + " files, " + total + " bytes (" + (total / 1048576).toFixed(2) + " MiB); mode=" + BUILD_MODE);

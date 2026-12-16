@@ -1,10 +1,11 @@
 import json, os, re, struct
 from pathlib import Path
+from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 BASE=os.environ.get("BASE_URL","http://127.0.0.1:8765/")
 OUT=Path("artifacts/v1-smoke"); OUT.mkdir(parents=True,exist_ok=True)
-results=[]; errors=[]; api=[]
+results=[]; errors=[]; api=[]; external_hosts=set(); share_destinations=set()
 def check(name, ok, detail=""):
     results.append({"test":name,"result":"PASS" if ok else "FAIL","detail":detail})
     print(("PASS " if ok else "FAIL ")+name+" "+detail)
@@ -16,7 +17,12 @@ with sync_playwright() as p:
     page=context.new_page()
     page.on("console",lambda m: errors.append(m.text) if m.type=="error" else None)
     page.on("pageerror",lambda e: errors.append(str(e)))
-    page.on("request",lambda q: api.append(q.url) if re.search(r"/api(?:/|$)",q.url) else None)
+    base_host=urlparse(BASE).hostname
+    def record_request(request):
+        host=urlparse(request.url).hostname
+        if host and host != base_host: external_hosts.add(host)
+        if re.search(r"/api(?:/|$)",request.url): api.append(request.url)
+    context.on("request",record_request)
     page.add_init_script("""(() => { const req=indexedDB.open('marathi-design-studio',1); req.onupgradeneeded=()=>{const d=req.result; for(const n of ['projects','assets','meta']) if(!d.objectStoreNames.contains(n)) d.createObjectStore(n,{keyPath:n==='meta'?'key':'id'});}; req.onsuccess=()=>{const tx=req.result.transaction('projects','readwrite'); tx.objectStore('projects').put({id:'v1-smoke-saved',studioId:'quote',title:'जतन केलेला प्रकल्प',updatedAt:new Date().toISOString()});}; })();""")
     page.add_init_script("""(() => {
         Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
@@ -26,6 +32,17 @@ with sync_playwright() as p:
     })();""")
     page.goto(BASE,wait_until="networkidle")
     page.locator("#v1Gallery .v1-card").first.wait_for()
+    # SEO assertions run against the production-mode static bundle without adding a numbered functional smoke case.
+    robots=page.request.get(BASE.rstrip("/")+"/robots.txt")
+    sitemap=page.request.get(BASE.rstrip("/")+"/sitemap.xml")
+    assert robots.status == 200 and "User-agent: *" in robots.text()
+    assert sitemap.status == 200 and "<loc>https://marathi-design-studio.pages.dev/</loc>" in sitemap.text()
+    assert page.locator('meta[name="robots"]').get_attribute("content") == "index, follow"
+    assert page.locator('link[rel="canonical"]').get_attribute("href") == "https://marathi-design-studio.pages.dev/"
+    assert page.locator('meta[property="og:locale"]').get_attribute("content") == "mr_IN"
+    assert page.title() == "मराठी पोस्टर मेकर — मोफत पोस्टर बनवा"
+    print("SEO PASS: production metadata, robots.txt and sitemap.xml")
+    page.screenshot(path=str(OUT/"gallery-360.png"),full_page=True)
     count=page.locator("#v1Gallery .v1-card").count()
     check("1 gallery shows 6 templates",count==6,str(count))
     page.locator("#categoryChips [data-category]").filter(has_text="दुकान").click()
@@ -36,6 +53,7 @@ with sync_playwright() as p:
         opened=page.locator("#editorView").is_visible() and page.locator("#posterPreview svg").count()==1
         check("3 template opens editor "+str(i+1),opened,label)
         if i==0:
+            page.screenshot(path=str(OUT/"editor-360.png"),full_page=True)
             name=page.locator("#posterForm [data-field='name']")
             name.fill("नवीन मराठी दुकान")
             check("4 typing updates preview","नवीन मराठी दुकान" in page.locator("#posterPreview").inner_text())
@@ -47,6 +65,7 @@ with sync_playwright() as p:
             empty_visible=page.locator("#posterPreview svg").evaluate("""s=>[...s.querySelectorAll('text')].some(t=>t.textContent.trim()==='श्री गणेश ट्रेडर्स'&&getComputedStyle(t).display!=='none'&&getComputedStyle(t).visibility!=='hidden')""")
             check("6 empty field disappears and layout reflows",not empty_visible)
             page.locator("#btnCreatePoster").click()
+            page.screenshot(path=str(OUT/"poster-result-360.png"),full_page=True)
             with page.expect_download(timeout=30000) as info: page.locator("#btnDownloadV1").click()
             dl=info.value; target=OUT/dl.suggested_filename; dl.save_as(target); raw=target.read_bytes()
             png=raw.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",raw[16:24])==(1080,1350)
@@ -54,7 +73,11 @@ with sync_playwright() as p:
             share_downloads=[]
             page.on("download",lambda d:share_downloads.append(d.suggested_filename))
             page.locator("#btnWhatsApp").click(); page.wait_for_timeout(1200)
-            wa=page.evaluate("window.__mdsOpenedUrls.some(url => url.startsWith('https://wa.me/'))")
+            opened_urls=page.evaluate("window.__mdsOpenedUrls")
+            for url in opened_urls:
+                host=urlparse(url).hostname
+                if host: share_destinations.add(host)
+            wa=any(url.startswith("https://wa.me/") for url in opened_urls)
             check("8 WhatsApp share or fallback link",wa and bool(share_downloads),f"wa.me fallback issued; PNG download count={len(share_downloads)}")
             page.goto(BASE,wait_until="networkidle")
             page.wait_for_timeout(500)
@@ -75,6 +98,38 @@ with sync_playwright() as p:
     check("11 offline reload works",page.locator("#v1Gallery .v1-card").count()==6)
     context.set_offline(False)
     check("12 no console errors and no /api request",not errors and not api,json.dumps({"console":errors[:4],"api":api[:4]},ensure_ascii=False))
-    page.screenshot(path=str(OUT/"gallery-360.png"),full_page=True)
+    # Deterministic 1200x630 social image composed from two of the six bundled SVG templates.
+    page.set_viewport_size({"width":1200,"height":630})
+    page.evaluate("""async () => {
+      const { TEMPLATES } = await import('/js/core/poster-templates.mjs');
+      await document.fonts.ready;
+      await Promise.all([
+        document.fonts.load('400 30px "Tiro Devanagari Marathi"'),
+        document.fonts.load('700 30px "Noto Sans Devanagari"')
+      ]);
+      const diwali = TEMPLATES.find(item => item.id === 'diwali').svg({
+        name:'श्री गणेश ट्रेडर्स', title:'दिवाळी स्पेशल ऑफर', offer:'३०% सूट',
+        offerNote:'सर्व वस्तूंवर', details:'दिवाळी फराळ व भेटवस्तू उपलब्ध',
+        validity:'३१ ऑक्टोबरपर्यंत', phone:'98765 43210', address:'मुख्य रस्ता, पुणे'
+      });
+      const wedding = TEMPLATES.find(item => item.id === 'wedding').svg({
+        title:'शुभविवाह', line1:'सस्नेह निमंत्रण', bride:'ऋतुजा', groom:'अमोल',
+        validity:'२५ डिसेंबर २०२६', address:'श्री गणेश मंगल कार्यालय, पुणे',
+        name:'देशपांडे व पाटील कुटुंब'
+      });
+      const board = document.createElement('main');
+      board.id = 'og-image-artboard';
+      board.style.cssText = 'width:1200px;height:630px;box-sizing:border-box;overflow:hidden;padding:36px 70px;background:linear-gradient(125deg,#102a43,#183b56 55%,#f2e5cc);color:#fff;font-family:"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;';
+      board.innerHTML = '<h1 style="margin:0;font-size:42px;line-height:1.3;font-weight:800;">मराठी पोस्टर मेकर</h1><p style="margin:0;font-size:20px;line-height:1.3;">दुकान · सण · लग्न — मराठीत मोफत पोस्टर तयार करा</p><div style="display:flex;align-items:center;justify-content:center;gap:48px;height:430px;width:100%;"><div style="width:300px;height:375px;overflow:hidden;border-radius:14px;box-shadow:0 12px 30px #06172788;">'+diwali+'</div><div style="width:300px;height:375px;overflow:hidden;border-radius:14px;box-shadow:0 12px 30px #06172788;">'+wedding+'</div></div>';
+      document.body.append(board);
+      for (const svg of board.querySelectorAll('svg')) { svg.style.width='100%'; svg.style.height='100%'; svg.style.display='block'; }
+    }""")
+    await page.locator("#og-image-artboard").screenshot(path=str(OUT/"og-image.png"))
+    og_bytes=(OUT/"og-image.png").read_bytes()
+    assert og_bytes.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",og_bytes[16:24])==(1200,630)
+    print("OG IMAGE PASS: deterministic two-template SVG composition, 1200x630")
+    network={"externalHosts":sorted(external_hosts),"shareDestinations":sorted(share_destinations),"apiRequests":api}
+    print("NETWORK HOSTS: "+json.dumps(network,ensure_ascii=False))
+    (OUT/"network.json").write_text(json.dumps(network,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
     browser.close()
