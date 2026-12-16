@@ -18,6 +18,12 @@ with sync_playwright() as p:
     page.on("pageerror",lambda e: errors.append(str(e)))
     page.on("request",lambda q: api.append(q.url) if re.search(r"/api(?:/|$)",q.url) else None)
     page.add_init_script("""(() => { const req=indexedDB.open('marathi-design-studio',1); req.onupgradeneeded=()=>{const d=req.result; for(const n of ['projects','assets','meta']) if(!d.objectStoreNames.contains(n)) d.createObjectStore(n,{keyPath:n==='meta'?'key':'id'});}; req.onsuccess=()=>{const tx=req.result.transaction('projects','readwrite'); tx.objectStore('projects').put({id:'v1-smoke-saved',studioId:'quote',title:'जतन केलेला प्रकल्प',updatedAt:new Date().toISOString()});}; })();""")
+    page.add_init_script("""(() => {
+        Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+        Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
+        window.__mdsOpenedUrls = [];
+        window.open = (url) => { window.__mdsOpenedUrls.push(String(url)); return null; };
+    })();""")
     page.goto(BASE,wait_until="networkidle")
     page.locator("#v1Gallery .v1-card").first.wait_for()
     count=page.locator("#v1Gallery .v1-card").count()
@@ -45,11 +51,11 @@ with sync_playwright() as p:
             dl=info.value; target=OUT/dl.suggested_filename; dl.save_as(target); raw=target.read_bytes()
             png=raw.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",raw[16:24])==(1080,1350)
             check("7 PNG download and Marathi font export",png,f"{len(raw)} bytes 1080x1350")
-            popups=[]
-            page.on("popup",lambda p:popups.append(p))
+            share_downloads=[]
+            page.on("download",lambda d:share_downloads.append(d.suggested_filename))
             page.locator("#btnWhatsApp").click(); page.wait_for_timeout(1200)
-            wa=any("wa.me" in p.url for p in popups)
-            check("8 WhatsApp share or fallback link",wa or target.exists(),"wa.me popup or downloaded fallback")
+            wa=page.evaluate("window.__mdsOpenedUrls.some(url => url.startsWith('https://wa.me/'))")
+            check("8 WhatsApp share or fallback link",wa and bool(share_downloads),f"wa.me fallback issued; PNG download count={len(share_downloads)}")
             page.goto(BASE,wait_until="networkidle")
             page.wait_for_timeout(500)
             check("9 reload keeps saved project",page.locator("#savedProjectsSection").is_visible() and page.get_by_text("जतन केलेला प्रकल्प").count()==1)
