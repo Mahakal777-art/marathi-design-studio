@@ -60,7 +60,21 @@ await fs.mkdir(OUT, { recursive: true });
 let total = 0;
 for (const file of [...visited].sort()) {
   const source = await fs.readFile(path.join(ROOT, file));
-  const decoded = source.toString("utf8");
+  let decoded = source.toString("utf8");
+  if (file === "js/app.mjs") {
+    const start = decoded.indexOf("function offerOwnerKey(slug)");
+    const end = decoded.indexOf("function bindActions()", start);
+    if (start < 0 || end < 0) throw new Error("Cannot isolate publishing/payment code in legacy editor.");
+    decoded = decoded.slice(0, start) + "function bindOfferControls() { throw new Error('Publishing and payments are disabled in V1 static.'); }\\n\\n" + decoded.slice(end);
+  }
+  if (file === "studio.html") {
+    decoded = decoded.replace("<head>", '<head>\\n  <meta name="mds-build" content="production">');
+    decoded = decoded.replace(/<a([^>]*?)href=["']\\/owner(?:\\/[^"']*)?["']([^>]*)>/gi, "<a$1$2 hidden>");
+  }
+  if (file === "sw.js") {
+    decoded = decoded.replace(/,\\s*["']\\/js\\/offer-page\\.mjs["']/, "");
+    if (decoded.includes("/js/offer-page.mjs")) throw new Error("Offer module remains in service-worker precache.");
+  }
   if (forbiddenFetch.test(decoded) || forbiddenNavigation.test(decoded)) throw new Error("Forbidden API/offer/owner route in " + file);
   if (/owner\.html|\/owner(?:\/|["'])|offer-page|payment(?:s|[-_/])/i.test(file)) throw new Error("Forbidden owner/payment code path: " + file);
   const dest = path.join(OUT, file);
