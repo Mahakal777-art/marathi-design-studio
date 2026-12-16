@@ -32,16 +32,33 @@ with sync_playwright() as p:
     })();""")
     page.goto(BASE,wait_until="networkidle")
     page.locator("#v1Gallery .v1-card").first.wait_for()
-    # SEO assertions run against the production-mode static bundle without adding a numbered functional smoke case.
+    # Production SEO checks cover both public HTML entry points.
     robots=page.request.get(BASE.rstrip("/")+"/robots.txt")
     sitemap=page.request.get(BASE.rstrip("/")+"/sitemap.xml")
     assert robots.status == 200 and "User-agent: *" in robots.text()
     assert sitemap.status == 200 and "<loc>https://marathi-design-studio.pages.dev/</loc>" in sitemap.text()
     assert page.locator('meta[name="robots"]').get_attribute("content") == "index, follow"
-    assert page.locator('link[rel="canonical"]').get_attribute("href") == "https://marathi-design-studio.pages.dev/"
+    canonical="https://marathi-design-studio.pages.dev/"
+    description=page.locator('meta[name="description"]').get_attribute("content") or ""
+    assert len(description) <= 155
+    assert page.locator('link[rel="canonical"]').get_attribute("href") == canonical
+    assert page.locator('meta[property="og:title"]').get_attribute("content") == "मराठी पोस्टर मेकर — मोफत पोस्टर बनवा"
+    assert page.locator('meta[property="og:description"]').get_attribute("content") == description
+    assert page.locator('meta[property="og:type"]').get_attribute("content") == "website"
+    assert page.locator('meta[property="og:url"]').get_attribute("content") == canonical
     assert page.locator('meta[property="og:locale"]').get_attribute("content") == "mr_IN"
+    assert page.locator('meta[name="twitter:card"]').get_attribute("content") == "summary_large_image"
     assert page.title() == "मराठी पोस्टर मेकर — मोफत पोस्टर बनवा"
-    print("SEO PASS: production metadata, robots.txt and sitemap.xml")
+    studio_response=page.goto(BASE.rstrip("/")+"/studio.html",wait_until="networkidle")
+    assert studio_response is not None and studio_response.status == 200
+    assert page.locator('meta[name="robots"]').get_attribute("content") == "index, follow"
+    assert page.locator('link[rel="canonical"]').get_attribute("href") == canonical
+    assert page.locator('meta[property="og:type"]').get_attribute("content") == "website"
+    assert page.locator('meta[property="og:locale"]').get_attribute("content") == "mr_IN"
+    assert page.locator('meta[name="twitter:card"]').get_attribute("content") == "summary_large_image"
+    page.goto(BASE,wait_until="networkidle")
+    page.locator("#v1Gallery .v1-card").first.wait_for()
+    print("SEO PASS: index/studio metadata, production robots.txt and sitemap.xml")
     page.screenshot(path=str(OUT/"gallery-360.png"),full_page=True)
     count=page.locator("#v1Gallery .v1-card").count()
     check("1 gallery shows 6 templates",count==6,str(count))

@@ -116,17 +116,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          found=0
           for n in {1..20}; do
-            curl --fail --silent --show-error https://marathi-design-studio.pages.dev/build-info.json -o /tmp/mds-build-info.json && break
+            if curl --fail --silent --show-error https://marathi-design-studio.pages.dev/build-info.json -o /tmp/mds-build-info.json; then
+              if jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json >/dev/null 2>&1; then
+                found=1
+                break
+              fi
+            fi
             sleep 15
           done
-          jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' /tmp/mds-build-info.json
+          test "$found" = "1"
+          jq -e --arg sha "$GITHUB_SHA" '.sha == $GITHUB_SHA' /tmp/mds-build-info.json
           curl --fail --silent --show-error https://marathi-design-studio.pages.dev/ -o /tmp/mds-live.html
-          grep -q 'मराठी पोस्टर मेकर' /tmp/mds-live.html
+          grep -q '<html lang="mr">' /tmp/mds-live.html
+          grep -q '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live.html
           grep -q 'name="robots" content="index, follow"' /tmp/mds-live.html
           grep -q 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
+          grep -q 'property="og:title"' /tmp/mds-live.html
+          grep -q 'property="og:description"' /tmp/mds-live.html
+          grep -q 'property="og:type" content="website"' /tmp/mds-live.html
+          grep -q 'property="og:url" content="https://marathi-design-studio.pages.dev/"' /tmp/mds-live.html
+          grep -q 'property="og:locale" content="mr_IN"' /tmp/mds-live.html
+          grep -q 'name="twitter:card" content="summary_large_image"' /tmp/mds-live.html
+          curl --fail --silent --show-error https://marathi-design-studio.pages.dev/studio.html -o /tmp/mds-live-studio.html
+          grep -q '<html lang="mr">' /tmp/mds-live-studio.html
+          grep -q '<title>मराठी पोस्टर मेकर — मोफत पोस्टर बनवा</title>' /tmp/mds-live-studio.html
+          grep -q 'name="robots" content="index, follow"' /tmp/mds-live-studio.html
+          grep -q 'rel="canonical" href="https://marathi-design-studio.pages.dev/"' /tmp/mds-live-studio.html
+          grep -q 'property="og:type" content="website"' /tmp/mds-live-studio.html
+          grep -q 'property="og:locale" content="mr_IN"' /tmp/mds-live-studio.html
+          grep -q 'name="twitter:card" content="summary_large_image"' /tmp/mds-live-studio.html
           curl --fail --silent --show-error https://marathi-design-studio.pages.dev/robots.txt -o /tmp/mds-robots.txt
           curl --fail --silent --show-error https://marathi-design-studio.pages.dev/sitemap.xml -o /tmp/mds-sitemap.xml
+          curl --fail --silent --show-error https://marathi-design-studio.pages.dev/sw.js -o /tmp/mds-sw.js
           grep -q 'Sitemap: https://marathi-design-studio.pages.dev/sitemap.xml' /tmp/mds-robots.txt
           grep -q '<loc>https://marathi-design-studio.pages.dev/</loc>' /tmp/mds-sitemap.xml
+          grep -q 'v31-v1-metadata-polish' /tmp/mds-sw.js
           echo "LIVE_URL=https://marathi-design-studio.pages.dev"
