@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import struct
 import sys
 import zlib
@@ -300,7 +301,7 @@ def main():
             page.locator("#btnShareSite").click()
             page.wait_for_function("() => !!window.__designAShared?.url")
             assert page.evaluate("new URL(window.__designAShared.url).origin") == page.evaluate("location.origin")
-            assert page.evaluate("new URL(window.__designAShared.url).pathname") == "/"
+            assert page.evaluate("new URL(window.__designAShared.url).pathname") == "/studio.html"
             page.locator('.tabs [data-tab="quote"]').click()
         check("Design A home search, filters, navigation and share controls", landing_discovery_controls, page)
 
