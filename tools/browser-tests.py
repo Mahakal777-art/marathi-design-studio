@@ -1238,6 +1238,9 @@ def main():
                     const rendered = await renderer.renderToCanvas({ scale: 1 });
                     const strip = project.document.layers.find(layer => layer.id === "business-contact-strip");
                     const contact = new Set(["business-phone", "business-owner", "business-address"]);
+                    const required = ["photo-biz", "business-name", "business-headline", "business-description", "business-price", "business-validity", "business-contact-strip", "business-phone", "business-owner", "business-address"];
+                    const byId = new Map(project.document.layers.map(layer => [layer.id, layer]));
+                    const missing = required.filter(id => !byId.has(id));
                     const overlap = strip ? project.document.layers
                       .filter(layer => layer.type === "text" && layer.visible !== false && !contact.has(layer.id) && layer.y + layer.height > strip.y + 1)
                       .map(layer => layer.id) : [];
@@ -1246,7 +1249,11 @@ def main():
                         (layer.x < 0 || layer.y < 0 || layer.x + layer.width > project.document.size.width ||
                          layer.y + layer.height > project.document.size.height))
                       .map(layer => layer.id);
-                    results.push({ size, template, overflow: rendered.overflow, overlap, outOfCanvas });
+                    const boxes = ["business-headline", "business-description", "business-price", "business-validity"].map(id => {
+                      const layer = byId.get(id);
+                      return layer ? { id, y: layer.y, height: layer.height, bottom: layer.y + layer.height } : { id, missing: true };
+                    });
+                    results.push({ size, template, hasPhoto: !!project.content.assetIds?.biz, stripY: strip?.y ?? null, missing, boxes, overflow: rendered.overflow, overlap, outOfCanvas });
                   } finally {
                     renderer.destroy();
                   }
@@ -1254,6 +1261,9 @@ def main():
               }
               return results;
             }""")
+            assert len(cases) == 12, f"expected 12 square/story poster cases, got {len(cases)}"
+            setup_fail = [item for item in cases if not item["hasPhoto"] or item["stripY"] is None or item["missing"]]
+            assert not setup_fail, f"poster fixture must include the uploaded-photo and contact-detail layers: {setup_fail}"
             failed = [
                 item for item in cases
                 if item["overflow"] or item["overlap"] or item["outOfCanvas"]
