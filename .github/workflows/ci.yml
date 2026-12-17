@@ -96,6 +96,9 @@ jobs:
       - name: Run Model 3 worker and template unit tests
         run: npm run test:model3
 
+      - name: Run AdSense, CSP and payment feature regression tests
+        run: npm run test:features
+
       - name: Run Worker ASSETS binding regression tests
         run: node --test worker/tests/assets-binding.test.mjs
 
