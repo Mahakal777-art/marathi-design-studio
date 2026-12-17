@@ -1,0 +1,132 @@
+name: MDS Isolated Worker V2 Preview
+
+on:
+  push:
+    branches:
+      - worker/v2-preview
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mds-worker-v2-preview
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Required CI
+    uses: ./.github/workflows/ci.yml
+
+  security:
+    name: Required security audit
+    uses: ./.github/workflows/security-audit.yml
+
+  deploy-v2-preview:
+    name: Deploy isolated Worker V2 preview
+    needs: [ci, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BUILD_SHA: ${{ github.sha }}
+      WORKER_BASE_URL: https://marathi-design-studio-platform-v2.patilhemantt.workers.dev
+    steps:
+      - name: Checkout exact tested branch commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Require isolated preview branch and exact checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/worker/v2-preview"
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          grep -Fx 'name = "marathi-design-studio-platform-v2"' worker/wrangler.v2-preview.toml
+          grep -F 'database_name = "mds-v2-preview"' worker/wrangler.v2-preview.toml
+          ! grep -Fq 'mds-prod' worker/wrangler.v2-preview.toml
+          ! grep -Fq 'marathi-design-studio-platform-prod' worker/wrangler.v2-preview.toml
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Verify additive migrations and replay on isolated local D1
+        run: |
+          python tools/check-additive-migrations.py
+          python tools/test-local-d1-migrations.py
+
+      - name: Verify Cloudflare credentials without exposing values
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          echo "Cloudflare credential presence verified."
+
+      - name: Apply migrations to the new dedicated V2 preview database
+        working-directory: worker
+        run: npx --yes wrangler@4.135.0 d1 migrations apply mds-v2-preview --remote --config wrangler.v2-preview.toml
+
+      - name: Deploy V2 Worker and static assets
+        working-directory: worker
+        run: |
+          npx --yes wrangler@4.135.0 deploy \
+            --config wrangler.v2-preview.toml \
+            --var "BUILD_SHA:$BUILD_SHA" \
+            --var "PAYMENTS_ENABLED:false" \
+            --message "Isolated MDS V2 preview $BUILD_SHA"
+
+      - name: Verify V2 Worker runtime and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, time, urllib.error, urllib.request
+          base = os.environ["WORKER_BASE_URL"].rstrip("/")
+          expected = os.environ["BUILD_SHA"]
+
+          def fetch(path):
+              req = urllib.request.Request(base + path, headers={"User-Agent": "MDS-v2-preview-smoke/1.0"})
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      return response.status, response.headers.get("content-type", ""), response.read()
+              except urllib.error.HTTPError as error:
+                  return error.code, error.headers.get("content-type", ""), error.read()
+
+          last = None
+          for attempt in range(12):
+              status, content_type, body = fetch("/api/health")
+              try:
+                  health = json.loads(body)
+              except Exception:
+                  health = {}
+              if status == 200 and health.get("commit_sha") == expected:
+                  assert health.get("status") == "ok", health
+                  assert health.get("assets") is True and health.get("db") is True and health.get("analytics") is True, health
+                  print("PASS: V2 health, exact SHA and all bindings")
+                  break
+              last = (status, health)
+              if attempt < 11:
+                  time.sleep(5)
+          else:
+              raise SystemExit(f"V2 health verification failed: {last!r}")
+
+          for path in ("/", "/index.html", "/css/app.css", "/js/app.mjs", "/manifest.webmanifest"):
+              status, content_type, body = fetch(path)
+              assert status == 200 and body, (path, status, content_type)
+              print(f"PASS: {path} HTTP 200 ({content_type})")
+
+          status, _, _ = fetch("/__mds-v2-must-not-exist__.txt")
+          assert status == 404, f"Unknown static path must return 404, got {status}"
+          print("PASS: unknown static asset returns 404")
+          PY
