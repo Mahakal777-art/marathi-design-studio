@@ -266,7 +266,7 @@ def main():
             search.fill("")
             expect(page.locator("#studioSearchEmpty")).to_be_hidden()
             page.locator('#studioFilters [data-studio-filter="all"]').click()
-            page.locator(".design-a-secondary").click()
+            page.locator('.design-a-secondary[href="#studio-discovery"]').click()
             assert page.evaluate("location.hash") == "#studio-discovery"
             page.locator(".design-a-primary").click()
             expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
@@ -1317,6 +1317,9 @@ def main():
             parsed = urlsplit(BASE_URL)
             gallery_url = f"{parsed.scheme}://{parsed.netloc}/posters.html"
             gallery = context.new_page()
+            gallery_errors = []
+            gallery.on("pageerror", lambda error: gallery_errors.append(f"pageerror: {error}"))
+            gallery.on("console", lambda message: gallery_errors.append(f"console: {message.text}") if message.type == "error" else None)
             try:
                 gallery.goto(gallery_url, wait_until="domcontentloaded", timeout=15000)
                 expect(gallery.locator("#homeView")).to_be_visible(timeout=10000)
@@ -1335,6 +1338,8 @@ def main():
                         gallery.locator('[data-field="name"]').fill("<script>not executed</script> & मराठी")
                         assert gallery.locator("#posterPreview script").count() == 0, "poster text must be escaped as SVG text"
                         gallery.locator("#btnCreatePoster").click()
+                        result_state = gallery.evaluate("""() => ({resultHidden: document.querySelector("#resultView")?.hidden, resultSvg: !!document.querySelector("#resultPoster svg"), editorHidden: document.querySelector("#editorView")?.hidden, templateId: document.querySelector("#resultPoster")?.dataset.templateId})""")
+                        assert not result_state["resultHidden"] and result_state["resultSvg"], f"Poster result view did not open: {result_state}; errors={gallery_errors}"
                         expect(gallery.locator("#resultView")).to_be_visible()
                         with gallery.expect_download(timeout=15000) as download_info:
                             gallery.locator("#btnDownloadV1").click()
