@@ -143,14 +143,26 @@ function uniquifySvg(svgText) {
     .replace(/url\(#([^)]+)\)/g, `url(#$1-u${suffix})`);
 }
 
+function createSvgNode(markup) {
+  const parsed = new DOMParser().parseFromString(markup, "image/svg+xml");
+  const svg = parsed.documentElement;
+  if (
+    parsed.querySelector("parsererror") ||
+    svg.localName !== "svg" ||
+    svg.namespaceURI !== "http://www.w3.org/2000/svg" ||
+    svg.querySelector("script, foreignObject, iframe, object, embed")
+  ) {
+    throw new Error("पोस्टर टेम्पलेटमधील SVG सुरक्षितपणे वाचता आले नाही.");
+  }
+  return document.importNode(svg, true);
+}
+
 function renderTemplateInto(container, template, data) {
   if (!container || !template) return;
-  container.innerHTML = uniquifySvg(template.svg({ ...data }));
-  const svg = container.querySelector("svg");
-  if (svg) {
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", template.label);
-  }
+  const svg = createSvgNode(uniquifySvg(template.svg({ ...data })));
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", template.label);
+  container.replaceChildren(svg);
 }
 
 function toast(message, duration = 2600) {
@@ -200,7 +212,7 @@ function renderGallery() {
     card.setAttribute("aria-label", `${template.label} टेम्पलेट`);
     const thumb = document.createElement("span");
     thumb.className = "v1-thumb";
-    thumb.innerHTML = uniquifySvg(template.svg({ ...SAMPLE_DATA[template.id] }));
+    thumb.append(createSvgNode(uniquifySvg(template.svg({ ...SAMPLE_DATA[template.id] }))));
     const caption = document.createElement("span");
     caption.className = "v1-card-label";
     caption.textContent = template.label;

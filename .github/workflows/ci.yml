@@ -115,7 +115,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in index.html studio.html owner.html posters.html guides.html about.html privacy.html terms.html _headers _routes.json ads.txt robots.txt sitemap.xml functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js; do
+          for file in index.html owner.html posters.html guides.html about.html privacy.html terms.html _headers _routes.json ads.txt robots.txt sitemap.xml functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js; do
             test -f "dist-full/$file"
           done
           grep -Fx 'google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0' dist-full/ads.txt
