@@ -487,6 +487,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `js/app.mjs:776` | `fetch(` | SAFE | Fixed payment-intent endpoint; plan code validated server-side; owner edit token required. | Medium |
 | `js/app.mjs:782` | `fetch(` | SAFE | Fixed UTR submission endpoint; Worker validates payment reference, UTR, rate limit and pending state; UTR does not activate entitlement. | Medium |
 | `js/app.mjs:789` | `fetch(` | SAFE | Reads only the same-origin `/api/health` endpoint to determine whether payments are enabled; reduces the response to a boolean and defaults to false on failure. No arbitrary URL or user-controlled data. | Low |
+| `js/poster-gallery.mjs:295` | `fetch(` | SAFE | Fetches a fixed same-origin font asset from the bundled font manifest; the file name is not user-controlled and no external destination is accepted. | Low |
 | `js/app.mjs:853` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
 | `js/app.mjs:901` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/offer-page.mjs:3` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against EVENTS. | Low |
