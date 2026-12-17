@@ -471,7 +471,7 @@ Evidence:
 - Security artifact `static-pattern-review.json` records 58 findings, all `manual_validation: PENDING`. The bundled disposition file references old run `48824595838`; it was not reused.
 - **STATE CHECK 2: BLOCKED** — although both workflows are green on the same SHA and all 58 source matches are reviewed below, the current Security Audit artifact still records each match as `PENDING`. The audit workflow does not yet consume this current review table as machine-verifiable dispositions. Do not claim zero undispositioned matches or STATE CHECK 2 PASS until a new audit artifact records and validates these dispositions.
 
-### Static-pattern review — all 65 current findings
+### Static-pattern review — all 66 current findings
 
 Review method: downloaded current run #60 artifact; fetched each listed source file from the current remote branch; inspected the matching lines and the relevant caller, data source, route guard, cache guard, or test fixture. `SAFE` means the source was read and the matched operation was verified to use fixed/validated data or an expected request boundary. `ACCEPTED RISK` is limited to the preserved legacy reference, excluded from the deployed asset allow-list by `.assetsignore`. No critical or high exploitable finding was identified in these 65 matches; therefore no code fix or new regression test was warranted from this inventory alone. Existing relevant tests are identified in the reason column.
 
@@ -542,6 +542,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:361` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
 | `worker/src/index.mjs:440` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `js/poster-gallery.mjs:295` | `fetch(` | SAFE | Reads only same-origin self-hosted font files from `/assets/fonts/` for local PNG export; the filename comes from the fixed `FONT_FACES` catalog and no user-controlled URL or external host is used. | Low |
 
 ### Alert feature availability
 
