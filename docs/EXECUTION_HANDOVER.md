@@ -1697,3 +1697,38 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 
 - One-time Model 3 public offer/analytics/UPI-pending E2E was skipped in #225 because the one-time commit marker was absent; Run #213 remains separate evidence for its 41-assertion preview lifecycle.
 - No `main` or production Worker/Pages/D1/secret/configuration was modified. A001–A127 certification and production promotion remain separate release gates.
+
+
+## Checkpoint 19 — 2026-12-18 — M309 monthly + annual checkout local D1 E2E PASS
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested/deployed SHA:** `047e90b05397ec59853c768520d2ef96c0d5ffd4`  
+**Workflow:** [Run #227](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50135958479) — **SUCCESS**.
+
+### M309 — monthly and annual UPI checkout
+
+- Extended `tools/owner-console-local-e2e.py` to seed an ephemeral local published offer with an SHA-256 owner-token hash and create both plan orders through the real Worker handler against a disposable Wrangler-local D1.
+- `pro_monthly`: HTTP 201, ₹99.00, INR, 30 days, unique `MDS-[A-F0-9]{24}` reference, UPI URI amount/reference/VPA/currency matched, pending-payment QR returned HTTP 200 as no-store SVG.
+- `pro_yearly`: HTTP 201, ₹499.00, INR, 365 days, a different unique server reference, UPI URI amount/reference/VPA/currency matched, pending-payment QR returned HTTP 200 as no-store SVG.
+- The only VPA configured for this local test was the fake value `merchant@example`; the test never used a bank account, customer money, a real UPI receiver or a live payment.
+- Independent D1 readback confirmed both plan codes, exact paise amounts, INR, 30/365 validity, status `pending`, null UTR/verified time, zero entitlements, one `created` payment event per order and one `payment.created` audit row per order.
+- The same harness retained the M310 owner lifecycle. Combined local E2E report: **42 PASS checks**; Reject/Verify/Reverse, event/audit, entitlement revocation and session logout/rejection assertions also passed.
+- The model unit suite independently passed its monthly/annual exact amount and unique-reference test.
+
+### Run #227 CI, security and preview release
+
+- Required CI: **PASS**; existing browser acceptance suite **57 PASS / 0 FAIL / 0 BLOCKED**; model/unit suite **51 PASS / 0 FAIL**.
+- Required security audit: **PASS**.
+- Preview Worker/Pages deployed from exact SHA `047e90b05397ec59853c768520d2ef96c0d5ffd4`.
+- Pages preview: `https://2e8e20e7.marathi-design-studio-preview.pages.dev`; Worker: `https://marathi-design-studio-platform.patilhemantt.workers.dev`.
+- Pages runtime/security: **43 paths / 0 failures**. A116: **PASS**, 24 modules loaded, six poster choices rendered, no missing modules or browser/network errors.
+- M314 deployed owner-console browser: **31 PASS checks**. Exact-SHA route audit: **133 Worker + 133 Pages = 266 PASS; 0 failures / 0 blocked**; 12 method routes and 77 static assets.
+- Preview D1 Time Travel bookmark was captured before the migration gate; post-deploy migration listing reported **No migrations to apply!**
+- The one-time public Model 3 offer/analytics/UPI-pending preview E2E was **SKIPPED** in #227 because its explicit commit marker was absent; Run #213 remains separate evidence for the 41-assertion synthetic lifecycle.
+
+### Scope boundary
+
+- M309 now has a local real-Worker checkout/QR/D1 test for both plans. This is not a live UPI transaction, bank settlement confirmation, recurring mandate, or customer purchase.
+- M310 local synthetic owner lifecycle remains **PASS**. Real receiving-bank credit must still be independently checked by the owner before a real order is verified.
+- No `main`/production branch or production Worker/Pages/D1/secret/configuration was changed. R2 persistence, physical QR scanning and A001–A127 certification remain separate gates; production remains **NO-GO**.
