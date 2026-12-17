@@ -378,11 +378,14 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
 
-      - name: Require the authorized feature branch and exact SHA
+      - name: Require an authorized preview branch and exact SHA
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = "refs/heads/feature/model-3-local-business-offers"
+          case "$GITHUB_REF" in
+            refs/heads/feature/model-3-local-business-offers|refs/heads/go/launch-readiness) ;;
+            *) echo "Refusing Model 3 E2E outside an authorized preview branch." >&2; exit 1 ;;
+          esac
           test "$(git rev-parse HEAD)" = "$BUILD_SHA"
           [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
 
