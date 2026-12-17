@@ -125,14 +125,14 @@ jobs:
           import os, re
           from pathlib import Path
           log = Path("artifacts-preview-pages-deploy.log").read_text(encoding="utf-8", errors="replace")
-          match = re.search(r"Deployment alias URL:\\s*(https://[^\\s]+)", log)
+          match = re.search(r"Deployment alias URL:\s*(https://[^\s]+)", log)
           if not match:
               raise SystemExit("Wrangler did not return a Pages deployment alias URL.")
           url = match.group(1).rstrip(".,")
           if not url.endswith(".marathi-design-studio-preview.pages.dev"):
               raise SystemExit("Pages alias is not inside the dedicated preview project: " + url)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("pages_base_url=" + url + "\\n")
+              output.write("pages_base_url=" + url + "\n")
           print("Preview Pages URL:", url)
           PY
 
