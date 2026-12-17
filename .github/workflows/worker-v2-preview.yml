@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mds-worker-v2-preview
+  group: mds-worker-v2-preview-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -70,7 +70,7 @@ jobs:
       - name: Verify additive migrations and replay on isolated local D1
         run: |
           python tools/check-additive-migrations.py
-          python tools/test-local-d1-migrations.py
+          MDS_WRANGLER_CONFIG=wrangler.v2-preview.toml MDS_LOCAL_D1_DATABASE=mds-v2-preview python tools/test-local-d1-migrations.py
 
       - name: Verify Cloudflare credentials without exposing values
         shell: bash
