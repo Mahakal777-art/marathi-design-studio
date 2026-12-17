@@ -121,7 +121,8 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.match(indexText, /rel="canonical" href="https:\/\/marathi-design-studio-full\.pages\.dev\//);
   assert.match(indexText, /href="\/guides"/);
   assert.match(indexText, /href="\/posters"/);
-  assert.doesNotMatch(routesText, /"\/guides\.html"/);\n  assert.ok(JSON.parse(routesText).include.includes("/guides"));
+  assert.doesNotMatch(routesText, /"\/guides\.html"/);
+  assert.ok(JSON.parse(routesText).include.includes("/guides"));
   assert.match(routesText, /"\/api\/\*"/);
   assert.match(routesText, /"\/o\/\*"/);
   assert.match(privacyText, /Google AdSense/);
