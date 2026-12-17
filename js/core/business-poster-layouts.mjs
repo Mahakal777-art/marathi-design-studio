@@ -110,8 +110,8 @@ export function buildBusinessPosterLayers(project) {
   const fixedHeight = solidRows.reduce((sum, row) => sum + row.height, 0);
   const minGap = Math.round(h * 0.016);
   const photoRow = present.find((row) => row.id === "photo");
-  // Devanagari matras sit above the text box, so leave extra air under the photo.
-  if (photoRow) photoRow.height = Math.max(Math.round(h * 0.22), available - fixedHeight - minGap * (present.length + 1) - Math.round(h * 0.018));
+  // Reserve a useful photo area, but give long Marathi copy and contact rows priority over the old fixed 22% minimum.
+  if (photoRow) photoRow.height = Math.max(Math.round(h * 0.12), available - fixedHeight - minGap * (present.length + 1) - Math.round(h * 0.018));
   const totalWithMinGap = fixedHeight + minGap * (present.length + 1) + (photoRow ? photoRow.height : 0);
   let gap = minGap;
   let leftover = available - totalWithMinGap;
