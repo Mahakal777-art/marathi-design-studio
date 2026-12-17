@@ -551,6 +551,11 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:386` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
 | `worker/src/index.mjs:465` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `worker/tests/assets-binding.test.mjs:6` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and empty bindings, asserting the missing-ASSETS 503 response; no external request is made. | Info |
+| `worker/tests/assets-binding.test.mjs:22` | `fetch(` | SAFE | Defines the test-only mock ASSETS.fetch method that returns a fixed local HTML Response; it does not perform a network request. | Info |
+| `worker/tests/assets-binding.test.mjs:32` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and mocked ASSETS binding, asserting the local index.html response; no external request is made. | Info |
+| `worker/tests/assets-binding.test.mjs:46` | `fetch(` | SAFE | Invokes the in-process Worker health route with synthetic input and empty bindings to verify truthful missing-binding flags; no external request is made. | Info |
+| `worker/tests/assets-binding.test.mjs:55` | `fetch(` | SAFE | Invokes the in-process Worker health route with synthetic input and a mocked ASSETS.fetch method; no external request is made. | Info |
 | `js/poster-gallery.mjs:295` | `fetch(` | SAFE | Reads only same-origin self-hosted font files from `/assets/fonts/` for local PNG export; the filename comes from the fixed `FONT_FACES` catalog and no user-controlled URL or external host is used. | Low |
 
 ### Alert feature availability
