@@ -1482,3 +1482,21 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Result and boundary
 - **Issue #3 — PASS** for the 360px mobile editor scope. Biodata's cramped three-column field rows now become readable two-column rows; Business retains its dedicated one-column layout; all four studios passed the 360px regression.
 - This browser suite is not A001–A127 certification. No production deployment, main-branch change, D1 remote write, queue/payment change, dependency addition, legacy file change or architecture rewrite occurred.
+## Checkpoint 10 — 2026-12-17 Issue #4: Long Marathi Business Copy Layout
+
+**Product fix:** 0964bff774e6de22e4260ea4043450db277caf42. **Regression test commit:** d409185df1caf96e40086a1b0d35a5496ad5c9a7. **Isolated branch:** go/product-quality-track. **Draft PR:** https://github.com/Mahakal777-art/marathi-design-studio/pull/7.
+
+### Inspection and correction
+- The business poster layout reserved a fixed minimum 22% of canvas height for the product photo. With a photo plus populated headline, badge row, description, price, validity and contact strip, that minimum could consume vertical room needed by long Marathi copy.
+- Reduced only the minimum photo-row reservation to 12%; the layout still assigns the remaining available vertical space to the photo row. Existing template IDs, layer IDs, text wrapping, renderer, project model, user-customized geometry and export paths remain unchanged.
+
+### Regression coverage and evidence
+- Added a browser-rendered regression using the real CanvasRenderer and createStudioProject/syncStudioLayers path for all six business poster templates in both square and story formats (12 cases). Each fixture asserts the product photo, business name, headline, description, price, validity and contact-strip layers are actually present.
+- Each case asserts no CanvasRenderer text overflow, no text row overlapping the contact strip, and no text layer outside the canvas. The test uses long Marathi business name/headline/description and populated price, validity and contact details with a product photo and logo asset slots.
+- GitHub Actions run #50088104898: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50088104898 — completed success on test commit d409185df1caf96e40086a1b0d35a5496ad5c9a7.
+- Browser result: **59 PASS / 0 FAIL / 0 BLOCKED**. The long-copy regression passed across all 12 template/format cases.
+- CI evidence artifact: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50088104898/artifacts/17133951268. It includes the four-studio 360px screenshots and existing home/business-editor screenshots.
+
+### Result and boundary
+- **Issue #4 — PASS** for long Marathi business copy across all six square/story poster templates with photo and contact details.
+- This is regression coverage for text fit and layout collision, not A001–A127 certification. No Worker, D1, queue, payment, Pages or production resource was changed; no dependency was added; no legacy file or existing architecture was rewritten.
