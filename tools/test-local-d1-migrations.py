@@ -2,6 +2,7 @@
 """Replay every committed D1 migration in a fresh Wrangler-local D1 database."""
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,10 +14,20 @@ WRANGLER = ["npx", "--yes", "wrangler@4.135.0"]
 
 
 def run(args: list[str]) -> str:
+    # Windows exposes npx as a .cmd shim, which CreateProcess cannot launch
+    # directly. Route only that fixed tool invocation through cmd.exe; keep
+    # the argument vector and SQL values quoted by subprocess.
+    command = (
+        ["cmd.exe", "/d", "/c", "npx.cmd", *args[1:]]
+        if os.name == "nt" and args and args[0] == "npx"
+        else args
+    )
     result = subprocess.run(
-        args,
+        command,
         cwd=WORKER,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
@@ -53,6 +64,7 @@ def main() -> None:
             "0002_payment_event_idempotency.sql",
             "0003_admin_sessions.sql",
             "0004_idempotency_request_fingerprint.sql",
+            "0005_offer_event_daily_metrics_atomic.sql",
         ):
             expect(apply_output, migration, f"{migration} applied to fresh local D1")
 
@@ -73,6 +85,7 @@ def main() -> None:
             "2:payment-event-idempotency",
             "3:short-lived-admin-sessions",
             "4:offer-create-request-fingerprint",
+            "5:offer-event-daily-metrics-atomic",
         ):
             expect(history, expected, "complete ordered migration history")
 
@@ -119,9 +132,15 @@ def main() -> None:
         )
         expect(explicit_indexes, "13", "all 13 migration-created indexes present")
 
+        event_trigger = query(
+            "SELECT name FROM sqlite_master WHERE type='trigger' "
+            "AND name='trg_offer_events_daily_metrics'"
+        )
+        expect(event_trigger, "trg_offer_events_daily_metrics", "migration 0005 atomic event metrics trigger")
+
         # D1's SQLite compatibility layer intentionally restricts some reporting PRAGMAs
         # (including integrity_check); schema/history checks above are the supported checks.
-        print("PASS fresh local D1 migration replay: versions 1, 2, 3, 4; remote D1 untouched")
+        print("PASS fresh local D1 migration replay: versions 1, 2, 3, 4, 5; remote D1 untouched")
 
 
 if __name__ == "__main__":

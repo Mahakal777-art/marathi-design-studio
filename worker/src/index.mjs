@@ -1,52 +1,73 @@
 import qrcode from "./qrcode.mjs";
 const PLANS=Object.freeze({pro_monthly:{amount:9900,days:30,label:"Pro monthly"},pro_yearly:{amount:49900,days:365,label:"Pro yearly"}});
 const EVENTS=new Set(["page_view","whatsapp_click","share","qr_scan"]);
+function validEventDay(value){const s=String(value||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00.000Z");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;}
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","strict-transport-security":"max-age=31536000; includeSubDomains; preload"};
+function httpError(message,status=400){const error=new Error(message);error.status=status;return error;}
+export function paymentsEnabled(env){return String(env?.PAYMENTS_ENABLED??"true").trim().toLowerCase()!=="false";}
+const PAYMENTS_DISABLED_MR="UPI पेमेंट सध्या बंद आहे. कृपया नंतर प्रयत्न करा.";
 export function randomHex(bytes=16,api=globalThis.crypto){const a=new Uint8Array(bytes);api.getRandomValues(a);return [...a].map(v=>v.toString(16).padStart(2,"0")).join("");}
 export async function sha256Hex(value,api=globalThis.crypto){const d=await api.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));return [...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,"0")).join("");}
 export function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 export function normalizeIndianWhatsApp(v){const d=String(v??"").replace(/[^0-9]/g,"");if(/^[6-9][0-9]{9}$/.test(d))return "91"+d;if(/^91[6-9][0-9]{9}$/.test(d))return d;return "";}
 export function validateOfferInput(input,now=Date.now()){
- if(!input||typeof input!=="object")throw new Error("Offer payload is required.");
+ if(!input||typeof input!=="object")throw httpError("Offer payload is required.");
  const b=input.business||{},o=input.offer||{},name=String(b.name||"").trim(),headline=String(o.headline||"").trim(),phone=normalizeIndianWhatsApp(b.phone);
- if(name.length<2||name.length>100)throw new Error("Business name must be 2–100 characters.");
- if(!headline||headline.length>90)throw new Error("Offer headline must be 1–90 characters.");
- if(!phone)throw new Error("Enter a valid Indian WhatsApp mobile number.");
+ if(name.length<2||name.length>100)throw httpError("Business name must be 2–100 characters.");
+ if(!headline||headline.length>90)throw httpError("Offer headline must be 1–90 characters.");
+ if(!phone)throw httpError("Enter a valid Indian WhatsApp mobile number.");
  const description=String(o.description||"").trim(),price=String(o.price||"").trim(),discount=String(o.discount||"").trim(),validity=String(o.validity||"").trim(),address=String(b.address||"").trim(),hours=String(b.hours||"").trim(),owner=String(b.owner||"").trim();
- if(description.length>1200||price.length>60||discount.length>80||validity.length>100||address.length>250||hours.length>140||owner.length>100)throw new Error("One or more offer fields exceed the allowed length.");
+ if(description.length>1200||price.length>60||discount.length>80||validity.length>100||address.length>250||hours.length>140||owner.length>100)throw httpError("One or more offer fields exceed the allowed length.");
  const expires=o.expires_at?Date.parse(o.expires_at):now+30*86400000;
- if(!Number.isFinite(expires)||expires<=now||expires>now+90*86400000)throw new Error("Offer expiry must be within the next 90 days.");
+ if(!Number.isFinite(expires)||expires<=now||expires>now+90*86400000)throw httpError("Offer expiry must be within the next 90 days.");
  const template=/^[a-z0-9-]{2,64}$/.test(String(o.template_id||""))?String(o.template_id):"retail-new-stock";
  return {business:{name,owner,phone_e164:"+"+phone,address,hours},offer:{headline,description,price,discount,validity,expires_at:expires,template_id:template,template_version:1}};
 }
 export function createUpiPaymentUri(vpa,amount,reference,description){
- if(!/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$/.test(String(vpa||"")))throw new Error("Payment UPI VPA is not configured correctly.");
- if(!Number.isSafeInteger(amount)||amount<=0)throw new Error("Invalid INR amount.");
- if(!/^MDS-[A-F0-9]{24}$/.test(String(reference||"")))throw new Error("Invalid payment reference.");
+ if(!/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$/.test(String(vpa||"")))throw httpError("Payment UPI VPA is not configured correctly.",503);
+ if(!Number.isSafeInteger(amount)||amount<=0)throw httpError("Invalid INR amount.");
+ if(!/^MDS-[A-F0-9]{24}$/.test(String(reference||"")))throw httpError("Invalid payment reference.");
  return "upi://pay?"+new URLSearchParams({pa:vpa,am:(amount/100).toFixed(2),cu:"INR",tr:reference,tn:String(description||"Marathi Design Studio").slice(0,80)}).toString().replace(/\+/g,"%20");
 }
-export function validateUtr(v){const n=String(v||"").trim().toUpperCase().replace(/\s+/g,"");if(!/^[A-Z0-9]{6,40}$/.test(n))throw new Error("Enter a valid UTR/reference number (6–40 letters or digits).");return n;}
+export function validateUtr(v){const n=String(v||"").trim().toUpperCase().replace(/\s+/g,"");if(!/^[A-Z0-9]{6,40}$/.test(n))throw httpError("Enter a valid UTR/reference number (6–40 letters or digits).");return n;}
 function json(d,s=200,h={}){return new Response(JSON.stringify(d),{status:s,headers:{...HEADERS,...h}});}
 function page(body,type="text/html; charset=utf-8",extra={}){return new Response(body,{status:200,headers:{...HEADERS,"content-type":type,"cache-control":"public, max-age=30, s-maxage=30",...extra}});}
 function fail(m,s=400,h={}){return json({error:m},s,h);}
-function sameOrigin(req,url){const origin=req.headers.get("Origin");if(origin&&origin!==url.origin)throw new Error("Cross-origin requests are not allowed.");if(req.method!=="GET"&&!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json"))throw new Error("Content-Type must be application/json.");}
-async function readBody(req,max=16384){const size=Number(req.headers.get("Content-Length")||0);if(size>max)throw new Error("Request body is too large.");const raw=await req.text();if(raw.length>max)throw new Error("Request body is too large.");try{return JSON.parse(raw);}catch{throw new Error("Request body must be valid JSON.");}}
+function sameOrigin(req,url){const origin=req.headers.get("Origin");if(origin&&origin!==url.origin)throw httpError("Cross-origin requests are not allowed.",403);if(req.method!=="GET"&&!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json"))throw httpError("Content-Type must be application/json.");}
+async function readBody(req,max=16384){
+ const declared=Number(req.headers.get("Content-Length")||0);
+ if(Number.isFinite(declared)&&declared>max)throw httpError("Request body is too large.",413);
+ if(!req.body)throw httpError("Request body must be valid JSON.",400);
+ const reader=req.body.getReader(),chunks=[];let total=0;
+ try{
+  for(;;){
+   const {value,done}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>max){try{await reader.cancel();}catch{}throw httpError("Request body is too large.",413);}
+   chunks.push(value);
+  }
+ }finally{try{reader.releaseLock();}catch{}}
+ const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ let raw;try{raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{throw httpError("Request body must be valid JSON.",400);}
+ try{return JSON.parse(raw);}catch{throw httpError("Request body must be valid JSON.",400);}
+}
 function bearer(req){const h=req.headers.get("Authorization")||"";return h.startsWith("Bearer ")?h.slice(7).trim():"";}
 function equal(a,b){const x=new TextEncoder().encode(String(a||"")),y=new TextEncoder().encode(String(b||""));let diff=x.length^y.length;for(let i=0;i<Math.max(x.length,y.length);i++)diff|=(x[i]||0)^(y[i]||0);return diff===0;}
-async function ownerHash(req){const token=(req.headers.get("X-Offer-Edit-Token")||bearer(req)).toLowerCase();if(!/^[a-f0-9]{64}$/.test(token))throw new Error("Owner token is missing or invalid.");return sha256Hex(token);}
+async function ownerHash(req){const token=(req.headers.get("X-Offer-Edit-Token")||bearer(req)).toLowerCase();if(!/^[a-f0-9]{64}$/.test(token))throw httpError("Owner token is missing or invalid.",403);return sha256Hex(token);}
 async function audit(env,actor,action,type,id,details={}){await env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),actor,action,type,id,JSON.stringify(details),Date.now()).run();}
 async function limit(req,env,scope,max,span=60000){
  if(!env.RATE_LIMIT_SALT)throw new Error("Rate limiting is not configured.");
  const ip=req.headers.get("CF-Connecting-IP")||"unknown",key=await sha256Hex(env.RATE_LIMIT_SALT+":"+ip+":"+scope),now=Date.now(),window=Math.floor(now/span)*span;
  const hit=await env.DB.prepare("INSERT INTO rate_limit_buckets(key_hash,window_start,hits,expires_at) VALUES(?,?,1,?) ON CONFLICT(key_hash,window_start) DO UPDATE SET hits=hits+1 RETURNING hits").bind(key,window,now+span*2).first();
- await env.DB.prepare("DELETE FROM rate_limit_buckets WHERE expires_at<?").bind(now).run();if(Number(hit?.hits||0)>max)throw new Error("Too many requests. Please try again shortly.");
+ await env.DB.prepare("DELETE FROM rate_limit_buckets WHERE expires_at<?").bind(now).run();if(Number(hit?.hits||0)>max)throw httpError("Too many requests. Please try again shortly.",429);
 }
 async function getOffer(env,slug){return env.DB.prepare("SELECT o.*,b.name AS business_name,b.owner_name,b.phone_e164,b.address,b.operating_hours FROM offers o JOIN businesses b ON b.id=o.business_id WHERE o.slug=?").bind(slug).first();}
 async function isActive(env,row){if(!row||row.state!=="published")return false;if(Number(row.expires_at)<=Date.now()){await env.DB.prepare("UPDATE offers SET state='expired',updated_at=? WHERE id=? AND state='published'").bind(Date.now(),row.id).run();return false;}return true;}
 function wa(row,origin){const n=String(row.phone_e164||"").replace(/[^0-9]/g,"");return n?"https://wa.me/"+n+"?text="+encodeURIComponent("नमस्कार, "+row.business_name+" यांची ऑफर पाहिली: "+origin+"/o/"+row.slug):"";}
 export function createOfferQrSvg(value){
  const data=String(value||"");
- if(!data||data.length>2048)throw new Error("QR payload must contain 1–2048 characters.");
+ if(!data||data.length>2048)throw httpError("QR payload must contain 1–2048 characters.");
  const code=qrcode(0,"M");
  code.addData(data,"Byte");
  code.make();
@@ -85,9 +106,9 @@ export function offerHtml(row,url){
 async function createOffer(req,env,url){
  await limit(req,env,"offer-create",8,3600000);
  const input=await readBody(req),token=String(input.owner_token||"").toLowerCase();
- if(!/^[a-f0-9]{64}$/.test(token))throw new Error("A random 32-byte owner token is required.");
+ if(!/^[a-f0-9]{64}$/.test(token))throw httpError("A random 32-byte owner token is required.");
  const valid=validateOfferInput(input),now=Date.now(),idem=req.headers.get("Idempotency-Key");
- if(idem&&!/^[a-f0-9-]{16,80}$/i.test(idem))throw new Error("Invalid Idempotency-Key.");
+ if(idem&&!/^[a-f0-9-]{16,80}$/i.test(idem))throw httpError("Invalid Idempotency-Key.");
  const digest=await sha256Hex(token);
  // Fingerprint canonical validated fields, not raw JSON key order or whitespace.
  // An omitted expiry stays null so retries of the default 30-day offer remain stable.
@@ -106,7 +127,7 @@ async function createOffer(req,env,url){
  }
  const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM offers o JOIN businesses b ON b.id=o.business_id WHERE b.phone_e164=? AND o.state='published' AND o.expires_at>?").bind(valid.business.phone_e164,now).first();
  const pro=await env.DB.prepare("SELECT 1 AS pro FROM payment_entitlements e JOIN payment_orders p ON p.id=e.payment_order_id WHERE p.business_id IN (SELECT id FROM businesses WHERE phone_e164=?) AND e.status='active' AND e.expires_at>? LIMIT 1").bind(valid.business.phone_e164,now).first();
- if(Number(count?.count||0)>=(pro?20:3))throw new Error("This business has reached its active offer limit.");
+ if(Number(count?.count||0)>=(pro?20:3))throw httpError("This business has reached its active offer limit.");
  const id=randomHex(),businessId=randomHex(),slug=randomHex(16);
  const content={schema_version:1,template_id:valid.offer.template_id,template_version:1,business:valid.business,offer:valid.offer,poster:{schema_version:1,kind:"generated_svg",uploaded_image:false}};
  const result={slug,url:url.origin+"/o/"+slug,poster_url:url.origin+"/o/"+slug+"/poster.svg",expires_at:valid.offer.expires_at,storage:"generated-svg"};
@@ -169,17 +190,15 @@ async function ownerAction(req,env,slug,action){
 async function recordEvent(req,env,slug){
  const row=await getOffer(env,slug);if(!(await isActive(env,row)))return fail("Offer is not active.",410);
  await limit(req,env,"offer-event:"+slug,60);
- const item=await readBody(req,2048);if(!EVENTS.has(item.event_type))throw new Error("Unsupported offer event type.");
+ const item=await readBody(req,2048);if(!EVENTS.has(item.event_type))throw httpError("Unsupported offer event type.");
  await env.ANALYTICS_QUEUE.send({event_id:randomHex(),offer_id:row.id,event_type:item.event_type,event_day:new Date().toISOString().slice(0,10)});
  return json({accepted:true},202);
 }
-export function paymentsEnabled(env){return String(env?.PAYMENTS_ENABLED||"false").trim().toLowerCase()==="true";}
-const PAYMENTS_DISABLED_MR="UPI पेमेंट सध्या बंद आहे. कृपया नंतर प्रयत्न करा.";
 async function createPayment(req,env,slug){
  const row=await getOffer(env,slug);if(!row)return fail("Offer not found.",404);
  if(!equal(await ownerHash(req),row.edit_token_hash))return fail("Owner token is invalid.",403);
  if(!paymentsEnabled(env))return fail(PAYMENTS_DISABLED_MR,503);
- const input=await readBody(req,2048),plan=PLANS[input.plan_code];if(!plan)throw new Error("Unknown plan.");
+ const input=await readBody(req,2048),plan=PLANS[input.plan_code];if(!plan)throw httpError("Unknown plan.");
  if(!env.PAYMENT_UPI_VPA)return fail("Direct UPI receiving VPA is not configured.",503);
  await limit(req,env,"payment-create:"+slug,4,3600000);
  const now=Date.now(),reference="MDS-"+randomHex(12).toUpperCase(),description="Marathi Design Studio "+plan.label,uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,plan.amount,reference,description);
@@ -232,6 +251,7 @@ async function adminSessionLogout(req,env){
 }
 async function adminPayments(req,env,url){
  const denied=await requireAdminSession(req,env);if(denied)return denied;
+ await limit(req,env,"admin-payments",120,60000);
  const status=String(url.searchParams.get("status")||"pending");
  if(!["pending","verified","rejected","reversed","all"].includes(status))return fail("Invalid payment status filter.",400);
  const result=await env.DB.prepare("SELECT p.payment_ref,p.plan_code,p.amount_paise,p.currency,p.status,p.description,p.utr,p.utr_submitted_at,p.created_at,p.verified_at,p.reversed_at,p.reversal_note,p.validity_days,b.name AS business_name,b.phone_e164,o.slug,o.headline FROM payment_orders p LEFT JOIN businesses b ON b.id=p.business_id LEFT JOIN offers o ON o.id=p.offer_id WHERE (?='all' OR p.status=?) ORDER BY p.created_at DESC LIMIT 100").bind(status,status).all();
@@ -239,6 +259,7 @@ async function adminPayments(req,env,url){
 }
 async function adminPayment(req,env,ref,action){
  const denied=await requireAdminSession(req,env);if(denied)return denied;
+ await limit(req,env,"admin-payment-action",30,60000);
  const order=await env.DB.prepare("SELECT * FROM payment_orders WHERE payment_ref=?").bind(ref).first();if(!order)return fail("Payment reference not found.",404);
  const now=Date.now(),input=await readBody(req,2048);
  if(action==="verify"){
@@ -266,7 +287,7 @@ async function adminPayment(req,env,ref,action){
   return json({payment_ref:ref,status:"rejected"});
  }
  if(action==="reverse"){
-  const note=String(input.note||"").trim();if(order.status!=="verified")return fail("Only verified payments can be reversed.",409);if(!note||note.length>240)throw new Error("A reversal/refund note is required (max 240 characters).");
+  const note=String(input.note||"").trim();if(order.status!=="verified")return fail("Only verified payments can be reversed.",409);if(!note||note.length>240)throw httpError("A reversal/refund note is required (max 240 characters).");
   const result=await env.DB.batch([
    env.DB.prepare("UPDATE payment_orders SET status='reversed',reversed_at=?,reversal_note=? WHERE id=? AND status='verified'").bind(now,note,order.id),
    env.DB.prepare("UPDATE payment_entitlements SET status='revoked',updated_at=? WHERE payment_order_id=? AND status='active' AND EXISTS(SELECT 1 FROM payment_orders WHERE id=? AND status='reversed' AND reversed_at=?)").bind(now,order.id,order.id,now),
@@ -464,14 +485,20 @@ export default{
    if(req.method!=="GET"&&req.method!=="HEAD")return fail("Method not allowed.",405,{allow:"GET, HEAD"});
    if(env.ASSETS&&typeof env.ASSETS.fetch==="function")return await serveStaticAsset(req,env);
    return fail("Static assets binding is unavailable.",503);
-  }catch(error){const status=/Owner token|Owner authorization/.test(error.message)?403:/Too many requests/.test(error.message)?429:/not found/i.test(error.message)?404:400;return fail(error.message||"Unexpected server error.",status);}
+  }catch(error){
+   if(error&&Number.isInteger(error.status)&&error.status>=400&&error.status<500)return fail(error.message,error.status);
+   try{console.error(JSON.stringify({event:"worker.unhandled_error",name:String(error?.name||"Error"),message:String(error?.message||"").slice(0,200)}));}catch{}
+   return fail("Unexpected server error.",500);
+  }
  },
  async queue(batch,env){
   for(const msg of batch.messages){try{
    const item=msg.body||{};
-   if(!/^[a-f0-9]{32}$/.test(item.event_id||"")||!/^[a-f0-9]{32}$/.test(item.offer_id||"")||!EVENTS.has(item.event_type)||!/^\d{4}-\d{2}-\d{2}$/.test(item.event_day||"")){msg.ack();continue;}
-   const now=Date.now(),insert=await env.DB.prepare("INSERT OR IGNORE INTO offer_events(event_id,offer_id,event_type,event_day,created_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM offers WHERE id=?)").bind(item.event_id,item.offer_id,item.event_type,item.event_day,now,item.offer_id).run();
-   if(Number(insert.meta?.changes||0)===1){const col={page_view:"page_views",whatsapp_click:"whatsapp_clicks",share:"shares",qr_scan:"qr_scans"}[item.event_type];await env.DB.prepare("INSERT INTO daily_offer_metrics(offer_id,event_day,"+col+",updated_at) VALUES(?,?,1,?) ON CONFLICT(offer_id,event_day) DO UPDATE SET "+col+"="+col+"+1,updated_at=excluded.updated_at").bind(item.offer_id,item.event_day,now).run();}
+   if(!/^[a-f0-9]{32}$/.test(item.event_id||"")||!/^[a-f0-9]{32}$/.test(item.offer_id||"")||!EVENTS.has(item.event_type)||!validEventDay(item.event_day)){msg.ack();continue;}
+   // Migration 0005 attaches an AFTER INSERT trigger to offer_events that increments
+   // daily_offer_metrics in the same SQLite statement. Duplicate event IDs are ignored
+   // by INSERT OR IGNORE and do not fire the trigger, so retries are exactly-once.
+   await env.DB.prepare("INSERT OR IGNORE INTO offer_events(event_id,offer_id,event_type,event_day,created_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM offers WHERE id=?)").bind(item.event_id,item.offer_id,item.event_type,item.event_day,Date.now(),item.offer_id).run();
    msg.ack();
   }catch{msg.retry();}}
  }

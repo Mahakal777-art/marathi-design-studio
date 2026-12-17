@@ -97,6 +97,21 @@ jobs:
       - name: Run Model 3 worker and template unit tests
         run: npm run test:model3
 
+      - name: Run Worker binding regression tests
+        run: npm run test:worker
+
+      - name: Verify additive D1 migrations
+        run: python tools/check-additive-migrations.py
+
+      - name: Replay all D1 migrations against disposable local D1
+        run: python tools/test-local-d1-migrations.py
+
+      - name: Verify atomic offer-event metrics on disposable local D1
+        run: python tools/test-offer-events-atomic.py
+
+      - name: Verify preview and production Worker configuration
+        run: python tools/verify-worker-config.py
+
       - name: Run source verifier and Node unit tests
         run: |
           mkdir -p artifacts

@@ -39,7 +39,6 @@ invocation_logs = true
 [vars]
 BUILD_SHA = "unversioned"
 
-
 [env.production]
 name = "marathi-design-studio-platform-prod"
 
@@ -53,7 +52,7 @@ not_found_handling = "404-page"
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "mds-prod"
-database_id = "PROD_D1_DATABASE_ID"
+database_id = "f5c0b6a8-bfa3-446e-8784-1800bb5dd55a"
 migrations_dir = "migrations"
 
 [[env.production.queues.producers]]
