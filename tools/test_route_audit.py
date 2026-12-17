@@ -62,6 +62,30 @@ class RouteAuditTests(unittest.TestCase):
             "https://studio.example.pages.dev", "/404.html", 308, "/"
         ))
 
+    def test_canonical_content_pages_and_html_aliases_are_both_audited(self):
+        rows = set((path, method, expected) for path, method, expected, _ in MODULE.route_rows())
+        for clean_path in ("/posters", "/guides", "/about", "/privacy", "/terms"):
+            self.assertIn((clean_path, "GET", 200), rows)
+        for alias in ("/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"):
+            self.assertIn((alias, "GET", "200|307|308"), rows)
+
+    def test_content_html_alias_redirects_are_exact_and_same_origin(self):
+        base = "https://studio.example.pages.dev"
+        for alias, target in (
+            ("/posters.html", "/posters"),
+            ("/guides.html", "/guides"),
+            ("/about.html", "/about"),
+            ("/privacy.html", "/privacy"),
+            ("/terms.html", "/terms"),
+        ):
+            self.assertTrue(MODULE.canonical_alias_redirect_ok(base, alias, 307, target))
+            self.assertTrue(MODULE.canonical_alias_redirect_ok(base, alias, 308, target))
+            self.assertTrue(MODULE.canonical_alias_redirect_ok(base, alias, 308, "https://studio.example.pages.dev" + target))
+            self.assertFalse(MODULE.canonical_alias_redirect_ok(base, alias, 308, "https://evil.example" + target))
+            self.assertFalse(MODULE.canonical_alias_redirect_ok(base, alias, 308, "/"))
+            self.assertFalse(MODULE.canonical_alias_redirect_ok(base, alias, 301, target))
+
+
     def test_trailing_slash_redirects_are_exact_and_same_origin(self):
         base = "https://studio.example.pages.dev"
         self.assertTrue(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 307, "/owner"))

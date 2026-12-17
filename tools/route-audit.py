@@ -12,6 +12,18 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKER_SOURCE = (ROOT / "worker/src/index.mjs").read_text(encoding="utf-8")
 ASSET_RULES = (ROOT / ".assetsignore").read_text(encoding="utf-8").splitlines()
 METHOD_ROWS = re.findall(r'\["(/api/[^"]+)",\s*"([A-Z|]+)"\]', WORKER_SOURCE)
+CANONICAL_HTML_ALIASES = {
+    "/index.html": "/",
+    "/owner.html": "/owner",
+    "/404.html": "/404",
+    "/posters.html": "/posters",
+    "/guides.html": "/guides",
+    "/about.html": "/about",
+    "/privacy.html": "/privacy",
+    "/terms.html": "/terms",
+}
+CANONICAL_CONTENT_PATHS = ("/posters", "/guides", "/about", "/privacy", "/terms")
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -62,6 +74,10 @@ def route_rows():
         ("/__route_audit_unknown__", "GET", 404, "unknown static path"),
         ("/__route_audit_unknown__", "POST", "404|405", "unknown static path wrong method"),
     ]
+    rows.extend(
+        (path, "GET", 200, "canonical extensionless content page")
+        for path in CANONICAL_CONTENT_PATHS
+    )
     for route, methods in METHOD_ROWS:
         bad_method = "POST" if methods == "GET" else "GET"
         sample = route.replace("{slug}", "a" * 32)
@@ -72,7 +88,11 @@ def route_rows():
     for asset in static_assets():
         if asset in {"index.html", "owner.html", "404.html"}:
             continue
-        rows.append(("/" + asset, "GET", 200, "allow-listed static asset"))
+        path = "/" + asset
+        if path in CANONICAL_HTML_ALIASES:
+            rows.append((path, "GET", "200|307|308", "canonical HTML document alias"))
+        else:
+            rows.append((path, "GET", 200, "allow-listed static asset"))
     return rows
 
 def perform_http(base, path, method):
@@ -94,17 +114,18 @@ def perform_http(base, path, method):
         return 0, "", "", "", str(error).encode()[:2048]
 
 def canonical_alias_redirect_ok(base_url, path, status, location):
-    aliases = {"/index.html": "/", "/owner.html": "/owner", "/404.html": "/404"}
+    if path not in CANONICAL_HTML_ALIASES:
+        return False
     if status == 200:
         return True
-    if status not in (307, 308) or path not in aliases or not location:
+    if status not in (307, 308) or not location:
         return False
     base = urlsplit(base_url)
     target = urlsplit(urljoin(base_url.rstrip("/") + "/", location))
     return (
         target.scheme == base.scheme
         and target.netloc == base.netloc
-        and target.path == aliases[path]
+        and target.path == CANONICAL_HTML_ALIASES[path]
         and not target.query
         and not target.fragment
     )
@@ -152,7 +173,7 @@ def run(environment, base_url, expected_sha):
             except Exception:
                 health_sha = None
         result, cause = classify_result(environment, expected, status, content_type, body)
-        if path in ("/index.html", "/owner.html", "/404.html") and method == "GET" and status != 200:
+        if path in CANONICAL_HTML_ALIASES and method == "GET" and status != 200:
             if canonical_alias_redirect_ok(base_url, path, status, location):
                 result, cause = "PASS", "none; same-origin clean URL redirect matched"
             else:
