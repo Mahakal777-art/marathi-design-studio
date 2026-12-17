@@ -547,10 +547,10 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:626` | `fetch(` | SAFE | Disabled-payments coverage invokes a synthetic offer payment-intent Request against mocked D1; no external payment provider or outbound request is used. | Info |
 | `tools/model3-tests.mjs:628` | `fetch(` | SAFE | Disabled-payments QR coverage invokes a synthetic QR Request against mocked D1; no external payment provider or outbound request is used. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
-| `worker/src/index.mjs:291` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
-| `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
-| `worker/src/index.mjs:361` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
-| `worker/src/index.mjs:440` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `worker/src/index.mjs:315` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
+| `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
+| `worker/src/index.mjs:386` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
+| `worker/src/index.mjs:465` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
 | `js/poster-gallery.mjs:295` | `fetch(` | SAFE | Reads only same-origin self-hosted font files from `/assets/fonts/` for local PNG export; the filename comes from the fixed `FONT_FACES` catalog and no user-controlled URL or external host is used. | Low |
 
 ### Alert feature availability
