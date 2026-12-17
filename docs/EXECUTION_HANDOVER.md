@@ -1470,3 +1470,45 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Acceptance register
 - `docs/ACCEPTANCE-RESULTS.md` and `docs/A001-A127-TRACEABILITY.md`: 93 PASS / 0 FAIL / 34 BLOCKED. Fourteen rows promoted with executed evidence: A003, A007, A010, A065, A069, A079, A080, A087, A091, A092, A098, A116, A118, A127. Evidence: `evidence/acceptance/results.json`.
 - A001–A127 certification is still NOT GRANTED. The 34 remaining blocked rows need physical-device, print/PDF, share-target, theme-reference or migration-failure runs that have not been executed.
+
+## Checkpoint 8 — 2026-12-17 Issue 9 / Issue 10
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Verified candidate SHA:** `8031a8714fc798518a94c0991486fcb0d2d356c5`  
+**Preview release workflow:** [Run #211](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50112137101) — SUCCESS.
+
+### Issue 9 — PWA / offline and preview route closure
+
+- Service-worker cache version is `v29-query-safe-offline`; query-string variants use the same precached static asset fallback while dynamic API/offer paths remain excluded from cache.
+- Pages Functions routing includes canonical `/` and `/guides`, but not the static aliases `/index.html` and `/guides.html`. Pages handles those aliases and redirects them to the clean URLs.
+- Browser suite: **57 PASS / 0 FAIL / 0 BLOCKED**. A109/A110 verifies service-worker control and an offline reload; in the offline context it opens `/posters.html`, checks all six cards, opens the editor, and verifies the SVG preview and form are present.
+- Security audit: PASS. npm audit, Gitleaks working-tree and full-history scans, Semgrep JavaScript/secrets, and OSV-Scanner all exited 0. OSV results were empty. Static-pattern inventory: 86/86 reviewed, 0 undispositioned; negative validator regression PASS.
+- Complete Pages deployment verification: PASS for 43 runtime paths with required security headers.
+- A116 deployed browser verification: PASS; 24 modules loaded, no missing modules or failed requests, app booted, six poster choices rendered, zero page/console errors.
+- Exact-SHA route audit: Worker 133/133 PASS and Pages preview 133/133 PASS; 12 source-declared API method routes and 77 static source assets; zero failures and zero blocked. Worker health SHA and Pages build-info SHA both equal the candidate SHA.
+- Preview Pages URL: https://91b16481.marathi-design-studio-preview.pages.dev
+- Preview Worker URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Preview D1 Time Travel bookmark was recorded before the migration gate. Wrangler reported **No migrations to apply**; no schema migration was needed for this commit. No synthetic offer/payment lifecycle E2E ran in this workflow.
+
+**Issue 9 result: PASS on the dedicated preview deployment.** This is not A001–A127 certification and is not a production deployment.
+
+### Issue 10 — CI / deployment, split by release boundary
+
+| Sub-step | Result | Evidence |
+|---|---|---|
+| 10A — unit, source, route, build and asset CI | PASS | Run #211 CI job success |
+| 10B — security pipeline | PASS | Run #211 security job success; scanner exit codes 0 |
+| 10C — exact-SHA preview Worker + Pages deploy | PASS | Run #211 deploy job success |
+| 10D — post-deploy runtime, A116, Worker smoke and route matrix | PASS | 43 Pages runtime paths; A116 PASS; 266 route records across Worker and Pages, all PASS |
+| 10E — one-time Model 3 CRUD/analytics/UPI-pending E2E | SKIPPED | Job condition requires commit message marker `one-time-model3-preview-e2e` and branch `feature/model3-local-business-offers`; current release branch is `go/launch-readiness`. This lifecycle is not certified by run #211. |
+| 10F — production promotion | BLOCKED / NO-GO | Production release workflow is restricted to `main`; current `main` contains only `README.md`. The production candidate remains on an older SHA, 34 acceptance requirements remain BLOCKED, and the owner decision sheet is NOT APPROVED (refund/reversal, retention, support contact and pricing/tax). |
+
+Production release was not triggered. No `main` change, production Worker/Pages deploy, production D1 write/migration, production secret change, or production configuration mutation was performed. The existing production `/posters.html` response remains a documented HTTP 404; the complete gallery verified above is on preview only.
+
+### Cleanup and remaining blockers
+
+- The preview route/browser checks were read-only. Preview D1 returned no pending migrations; the Time Travel bookmark remains available. No synthetic business, offer, payment order, UTR, entitlement or analytics row was created by this run.
+- Issue 9 is closed for preview.
+- Issue 10 CI and preview deployment sub-steps are closed PASS. Production promotion and the one-time Model 3 CRUD/payment lifecycle remain separate blocked sub-steps; do not mark full production launch GO.
+- A001–A127 remains **93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN**. No acceptance ID was promoted by this checkpoint.
