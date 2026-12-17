@@ -1620,3 +1620,11 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - The synthetic local D1 migration and two-payment seed completed successfully. No Cloudflare remote/preview/production resource was contacted or modified by this local E2E step.
 - Corrected only the E2E runner pin to Wrangler 4.175.0 so local workerd can evaluate the repository's existing compatibility date. No compatibility-date downgrade, Worker source, API, migration or production config changes.
 - Re-run the same authenticated local D1 browser test. Require local Worker health, UI actions, D1 ledger/audit/entitlement assertions and cleanup before M310.2 is closed.
+
+
+## Checkpoint 13 — 2026-12-17 — M310.2 Node runtime pin correction
+
+- Run #220 advanced Wrangler 4.175.0 beyond the project's compatibility date but stopped before local D1 migration because this CI job pinned Node 22.16.0 and Wrangler 4.175.0 requires Node >=22.19.0.
+- No preview/remote/production database or Cloudflare resource was written by the failed local runner.
+- Correct only the required CI Node version from 22.16.0 to 22.19.0. Keep Wrangler pinned at 4.175.0 and keep compatibility date 2026-12-12 unchanged.
+- Re-run the disposable local owner-console E2E. Require local Worker startup, browser login/action/filter/logout, database state, entitlement, event, audit and session assertions to pass.
