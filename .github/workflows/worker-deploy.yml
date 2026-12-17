@@ -219,16 +219,15 @@ jobs:
           from pathlib import Path
 
           log = Path(os.environ["RUNNER_TEMP"], "pages-deploy.log").read_text(encoding="utf-8")
-          matches = re.findall(r"Deployment alias URL:\s*(https://\S+)", log)
+          matches = re.findall(r"Deployment complete! Take a peek over at\s+(https://\S+)", log)
           if len(matches) != 1:
-              raise SystemExit(f"Expected exactly one Pages deployment alias URL; found {len(matches)}.")
-          alias = matches[0].rstrip("\x1b[0m")
-          expected_suffix = ".marathi-design-studio-preview.pages.dev"
-          if not alias.startswith("https://feature-model-3-local-busine-") or not alias.endswith(expected_suffix):
-              raise SystemExit(f"Unexpected Pages preview alias hostname: {alias!r}")
+              raise SystemExit(f"Expected exactly one Pages deployment URL; found {len(matches)}.")
+          deployment_url = matches[0].rstrip("\x1b[0m")
+          if not re.fullmatch(r"https://[0-9a-f]{8}\.marathi-design-studio-preview\.pages\.dev", deployment_url):
+              raise SystemExit(f"Unexpected Pages per-deployment preview hostname: {deployment_url!r}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"PAGES_BASE_URL={alias}\n")
-          print(f"PASS: captured the exact Pages deployment alias for smoke tests: {alias}")
+              env_file.write(f"PAGES_BASE_URL={deployment_url}\n")
+          print(f"PASS: captured the exact Pages per-deployment URL for smoke tests: {deployment_url}")
           PY
 
       - name: Smoke test both deployed SHA identities and application health
