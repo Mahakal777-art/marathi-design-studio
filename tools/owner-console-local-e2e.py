@@ -2,6 +2,7 @@
 """Exercise authenticated MDS owner-console payment actions against a disposable local D1."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import secrets
@@ -11,6 +12,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -91,6 +93,17 @@ def d1_scalar(persist: Path, sql: str) -> str:
     return str(rows[0]["value"])
 
 
+def local_json_post(base_url: str, path: str, payload: dict, headers: dict) -> tuple[int, dict]:
+    request = urllib.request.Request(
+        base_url + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Origin": base_url, **headers},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        return response.status, json.loads(response.read().decode("utf-8"))
+
+
 def reserve_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -114,14 +127,14 @@ def wait_for_worker(process: subprocess.Popen, base_url: str, log_path: Path) ->
     raise RuntimeError(f"Local Worker failed readiness: {last_error}\nWrangler log tail:\n{tail}")
 
 
-def seed_sql(now: int, reject_utr: str, verify_utr: str) -> str:
+def seed_sql(now: int, reject_utr: str, verify_utr: str, owner_token_hash: str) -> str:
     return f"""
 INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at)
 VALUES('{BUSINESS_ID}','MDS Local QA Merchant','Synthetic QA','+919876543210','','',1,1);
 INSERT INTO offers(id,business_id,slug,state,headline,description,price_text,discount_text,validity_text,
  template_id,template_version,schema_version,content_json,edit_token_hash,expires_at,published_at,updated_at,version)
 VALUES('{OFFER_ID}','{BUSINESS_ID}','{OFFER_SLUG}','published','Local QA offer','','','','',
- 'retail-new-stock',1,1,'{{}}','{'0' * 64}',4102444800000,1,1,1);
+ 'retail-new-stock',1,1,'{{}}','{owner_token_hash}',4102444800000,1,1,1);
 INSERT INTO payment_orders(id,payment_ref,business_id,offer_id,plan_code,amount_paise,currency,status,
  utr,utr_normalized,description,validity_days,created_at,utr_submitted_at)
 VALUES('{REJECT_ORDER_ID}','MDS-{'A' * 24}','{BUSINESS_ID}','{OFFER_ID}','pro_monthly',9900,'INR','pending',
@@ -159,6 +172,8 @@ def main() -> int:
 
     admin_token = secrets.token_hex(32)
     rate_salt = secrets.token_hex(32)
+    offer_owner_token = secrets.token_hex(32)
+    offer_owner_hash = hashlib.sha256(offer_owner_token.encode("utf-8")).hexdigest()
     reject_utr = "QA" + secrets.token_hex(8).upper()
     verify_utr = "QB" + secrets.token_hex(8).upper()
     reject_ref = "MDS-" + "A" * 24
@@ -176,6 +191,7 @@ def main() -> int:
         "console_errors": [],
         "screenshots": [str(SCREENSHOT_PATH.relative_to(ROOT))],
         "production_or_preview_touched": False,
+        "checkout_plan_refs": {},
     }
     checks: list[str] = report["checks"]
     process: subprocess.Popen | None = None
@@ -187,7 +203,7 @@ def main() -> int:
             persist = Path(temporary) / "d1-state"
             persist.mkdir(parents=True, exist_ok=True)
             seed_path = Path(temporary) / "seed-owner-qa.sql"
-            seed_path.write_text(seed_sql(now, reject_utr, verify_utr), encoding="utf-8")
+            seed_path.write_text(seed_sql(now, reject_utr, verify_utr, offer_owner_hash), encoding="utf-8")
 
             # Apply only local migrations. No --remote argument is constructed anywhere.
             command(
@@ -203,7 +219,8 @@ def main() -> int:
             )
 
             DEV_VARS.write_text(
-                f"ADMIN_VERIFICATION_TOKEN={admin_token}\nRATE_LIMIT_SALT={rate_salt}\n",
+                f"ADMIN_VERIFICATION_TOKEN={admin_token}\nRATE_LIMIT_SALT={rate_salt}\n"
+                "PAYMENT_UPI_VPA=merchant@example\nPAYMENTS_ENABLED=true\n",
                 encoding="utf-8",
             )
             dev_vars_created = True
@@ -334,6 +351,127 @@ def main() -> int:
                 require(not console_errors, "local owner-console browser has no console errors", checks)
                 browser.close()
 
+            # Exercise both fixed-price checkout plans through the real local Worker and
+            # disposable D1. This uses a fake VPA and never initiates or verifies a payment.
+            checkout_results: dict[str, dict] = {}
+            for plan_code in ("pro_monthly", "pro_yearly"):
+                checkout_status, checkout = local_json_post(
+                    base_url,
+                    f"/api/offers/{OFFER_SLUG}/payments",
+                    {"plan_code": plan_code},
+                    {"X-Offer-Edit-Token": offer_owner_token},
+                )
+                require(
+                    checkout_status == 201,
+                    f"{plan_code} local checkout returns HTTP 201",
+                    checks,
+                )
+                checkout_results[plan_code] = checkout
+
+            monthly = checkout_results["pro_monthly"]
+            annual = checkout_results["pro_yearly"]
+            require(
+                monthly["payment_ref"] != annual["payment_ref"]
+                and all(
+                    __import__("re").fullmatch(r"MDS-[A-F0-9]{24}", item["payment_ref"])
+                    for item in (monthly, annual)
+                ),
+                "monthly and annual orders receive distinct cryptographic payment references",
+                checks,
+            )
+
+            for plan_code, item, amount, amount_text, days in (
+                ("pro_monthly", monthly, 9900, "99.00", 30),
+                ("pro_yearly", annual, 49900, "499.00", 365),
+            ):
+                require(
+                    item["amount_paise"] == amount
+                    and item["currency"] == "INR"
+                    and item["status"] == "pending"
+                    and item["validity_days"] == days
+                    and item["upi_vpa"] == "merchant@example",
+                    f"{plan_code} order has exact INR amount, validity and pending state",
+                    checks,
+                )
+                uri = item["upi_uri"]
+                params = parse_qs(urlparse(uri).query)
+                require(
+                    uri.startswith("upi://pay?")
+                    and "+" not in uri
+                    and params.get("pa") == ["merchant@example"]
+                    and params.get("am") == [amount_text]
+                    and params.get("cu") == ["INR"]
+                    and params.get("tr") == [item["payment_ref"]],
+                    f"{plan_code} UPI intent contains exact VPA, amount, INR and payment reference",
+                    checks,
+                )
+                qr_request = urllib.request.Request(
+                    base_url + f"/api/payments/{item['payment_ref']}/qr.svg",
+                    headers={"User-Agent": "MDS-local-payment-plan-e2e/1.0"},
+                )
+                with urllib.request.urlopen(qr_request, timeout=10) as qr_response:
+                    qr_svg = qr_response.read().decode("utf-8")
+                    require(
+                        qr_response.status == 200
+                        and "image/svg+xml" in qr_response.headers.get("content-type", "").lower()
+                        and "no-store" in qr_response.headers.get("cache-control", "").lower()
+                        and "<svg" in qr_svg,
+                        f"{plan_code} payment QR returns a no-store SVG locally",
+                        checks,
+                    )
+
+            checkout_refs = [monthly["payment_ref"], annual["payment_ref"]]
+            report["checkout_plan_refs"] = {
+                "pro_monthly": monthly["payment_ref"],
+                "pro_yearly": annual["payment_ref"],
+            }
+            refs_sql = ",".join("'" + value + "'" for value in checkout_refs)
+            d1_checkout_rows = d1_rows(
+                persist,
+                "SELECT payment_ref,plan_code,amount_paise,currency,status,validity_days,utr,verified_at "
+                f"FROM payment_orders WHERE payment_ref IN ({refs_sql}) ORDER BY amount_paise",
+            )
+            require(
+                len(d1_checkout_rows) == 2
+                and [
+                    (row["plan_code"], int(row["amount_paise"]), row["currency"], row["status"], int(row["validity_days"]))
+                    for row in d1_checkout_rows
+                ] == [
+                    ("pro_monthly", 9900, "INR", "pending", 30),
+                    ("pro_yearly", 49900, "INR", "pending", 365),
+                ]
+                and all(row["utr"] is None and row["verified_at"] is None for row in d1_checkout_rows),
+                "local D1 independently stores the monthly ₹99 and annual ₹499 orders as pending and unverified",
+                checks,
+            )
+            require(
+                d1_scalar(
+                    persist,
+                    "SELECT COUNT(*) AS value FROM payment_entitlements "
+                    f"WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE payment_ref IN ({refs_sql}))",
+                ) == "0",
+                "monthly and annual checkout creation does not grant entitlements",
+                checks,
+            )
+            require(
+                d1_scalar(
+                    persist,
+                    "SELECT COUNT(*) AS value FROM payment_events e JOIN payment_orders p "
+                    f"ON p.id=e.payment_order_id WHERE p.payment_ref IN ({refs_sql}) AND e.event_type='created'",
+                ) == "2",
+                "each local checkout writes exactly one created payment event",
+                checks,
+            )
+            require(
+                d1_scalar(
+                    persist,
+                    "SELECT COUNT(*) AS value FROM audit_events "
+                    f"WHERE entity_type='payment_order' AND entity_id IN ({refs_sql}) AND action='payment.created'",
+                ) == "2",
+                "each local checkout writes one payment.created audit event",
+                checks,
+            )
+
             # Verify final D1 state independently from what the browser displayed.
             require(
                 d1_scalar(persist, f"SELECT status AS value FROM payment_orders WHERE payment_ref='{reject_ref}'")
@@ -407,6 +545,7 @@ def main() -> int:
         "scope": report["scope"],
         "checks": len(checks),
         "payment_refs": report["payment_refs"],
+        "checkout_plan_refs": report["checkout_plan_refs"],
         "error": report.get("error"),
     }, ensure_ascii=False, indent=2))
     return 0
