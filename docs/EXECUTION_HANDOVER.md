@@ -498,6 +498,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `legacy/index.legacy.html:831` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; colors are fixed TEXT_COLORS values. | Low |
 | `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; festival content derives from fixed FESTIVALS catalog and numeric date difference. | Low |
 | `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Embedded service-worker code in excluded legacy reference; current application registers root sw.js, not this inline legacy registration. | Low |
+| `js/app.mjs:756` | `fetch(` | SAFE | User-triggered POST to the fixed same-origin /api/offers endpoint; the Worker validates the payload and the request carries a generated idempotency key. No user-supplied URL is fetched. | Low |
 | `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; modal markup comes from fixed legacy MODALS constant. | Low |
 | `sw.js:39` | `fetch(` | SAFE | Navigation fetch occurs only after GET and same-origin checks; /api/ and /o/ bypass all caching. | Low |
 | `sw.js:56` | `fetch(` | SAFE | Cache-miss fetch is restricted by the same GET/same-origin guards; only successful non-opaque response is cached. | Low |
