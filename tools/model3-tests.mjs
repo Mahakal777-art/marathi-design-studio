@@ -792,3 +792,13 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
  assert.deepEqual(updateValues.slice(-2),["SYNTHETICUTR123456",ref]);
  assert.match(migration,/utr_normalized TEXT UNIQUE/);
 });
+
+
+test("deployed owner console template exposes all payment filters and actions",async()=>{
+ const response=await worker.fetch(new Request("https://studio.test/owner"),{});
+ assert.equal(response.status,200);
+ const html=await response.text();
+ for(const value of ['id="filters"','id="list"',"Pending","Verified","Rejected","Reversed","All","Verify bank credit","Reject","Reverse / revoke"]){
+  assert.ok(html.includes(value),"owner console must expose "+value);
+ }
+});

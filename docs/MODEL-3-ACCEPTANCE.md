@@ -1,24 +1,24 @@
 # Model #3 acceptance matrix
 
 **Feature branch:** `feature/model-3-local-business-offers`  
-**State:** preview Worker deployed and smoke-tested; Model #3 hosted CRUD/UPI E2E and production separation remain open.
+**State:** preview Worker and Pages deployed; synthetic offer, analytics and UPI-pending E2E passed on run #213. Authenticated owner actions and production separation remain open.
 
 | ID | Acceptance criterion | Current state | Evidence |
 |---|---|---|---|
 | M301 | Six versioned business vertical copy packs | Implemented; unit tested in CI | `js/business-template-packs.mjs`, `tools/model3-tests.mjs` |
 | M302 | Template application preserves merchant identity fields | Implemented; unit tested in CI | `tools/model3-tests.mjs` |
-| M303 | Business Studio publishes an offer with a cryptographic slug | Source deployed; D1-backed create/edit/delete E2E pending | Worker `/api/offers` POST route; live offer creation not yet exercised |
-| M304 | Public offer page, metadata and generated SVG poster | Source deployed; valid offer page/metadata/poster E2E pending | Worker `/o/{slug}` routes; missing-slug response only observed so far |
+| M303 | Business Studio publishes an offer with a cryptographic slug | Preview E2E PASS: synthetic merchant/offer created, 32-hex slug returned, identical idempotent retry returned the original offer, and D1 rows matched the exact business | Run #213; `tools/live-model3-preview-e2e.py` |
+| M304 | Public offer page, metadata and generated SVG poster | Preview E2E PASS for public offer page and poster SVG; metadata tags are not independently asserted yet | Run #213; public `/o/{slug}` and `/poster.svg` checks |
 | M305 | WhatsApp enquiry, link copy and native share | Source deployed; live offer interaction test pending | `js/offer-page.mjs`; no valid public offer interaction run yet |
-| M306 | Owner edit token is random; only SHA-256 hash stored; one-time reveal/copy | Source/UI deployed; owner-token lifecycle E2E pending | `edit_token_hash`, `offerOwnerTokenPanel` |
-| M307 | Offer expiry, disable and delete controls | Source deployed; full create/edit/disable/delete/expiry E2E pending | Worker offer routes; no valid offer lifecycle has been exercised against live D1 |
-| M308 | Privacy-minimizing analytics events and idempotent queue consumer | Producer binding and consumer handler deployed; one synthetic queue message drained to zero backlog with zero DLQ entries and no D1 writes for a nonexistent offer ID. Valid-offer producer-to-metric persistence remains pending | `ANALYTICS_QUEUE`, `queue(batch, env)`, `offer_events`, `daily_offer_metrics`; read-only D1 verification after the queue probe |
-| M309 | Direct UPI intent, configured VPA display/copy, fixed INR prices and unique reference | Source deployed; protected `PAYMENT_UPI_VPA` binding observed; valid order/UPI-intent E2E pending | `createUpiPaymentUri`, payment-order route and protected binding; secret value not read |
-| M310 | UTR submission remains pending; only owner can verify or reverse | Source deployed; synthetic UTR and owner verify/reverse E2E pending; owner verification UI remains unwired | Payment routes, protected admin API and payment ledger |
+| M306 | Owner edit token is random; only SHA-256 hash stored; one-time reveal/copy | Synthetic owner edit token successfully updated the offer and authorized disable/delete; one-time reveal/copy UX is not part of the live E2E | Run #213; owner edit-token API and D1 checks |
+| M307 | Offer expiry, disable and delete controls | Preview E2E PASS for disable, unavailable/noindex response and delete/404; natural time-based expiry was not exercised | Run #213; synthetic offer lifecycle checks |
+| M308 | Privacy-minimizing analytics events and idempotent queue consumer | Preview E2E PASS: valid-offer `page_view` reached D1 as exactly one event and incremented the daily metric exactly once; atomic local-D1 integration also verifies duplicate and rollback behavior | Run #213; `tools/live-model3-preview-e2e.py`, `tools/test-offer-events-atomic.py` |
+| M309 | Direct UPI intent, configured VPA display/copy, fixed INR prices and unique reference | Preview E2E PASS for a ₹99 INR monthly order, configured receiver presence, encoded UPI URI, matching reference/amount/currency and payment QR; annual checkout was not exercised | Run #213; synthetic payment E2E; secret value not read |
+| M310 | UTR submission remains pending; only owner can verify or reverse | Preview E2E PASS: UTR remained pending, same-order and cross-order duplicate UTRs were rejected, and no entitlement was granted. Verify/reject/reverse APIs have isolated unit coverage; live authenticated owner action remains untested | Run #213; synthetic payment E2E and `tools/model3-tests.mjs`; admin secret not read |
 | M311 | R2 uploaded-photo persistence and lifecycle | BLOCKED — R2 activation not verified; no multipart upload implementation; local photos are not uploaded |
-| M312 | QR generation and scan flow | QR SVG generator plus public-offer/payment QR routes implemented and deployed; valid QR output and physical scan test pending | `createOfferQrSvg`, `/o/{slug}/qr.svg`, `/api/payments/{payment_ref}/qr.svg` |
-| M313 | Worker public deployment and direct HTTPS end-to-end test | Preview Worker deployed; direct HTTPS health, asset, owner-console and route-matrix checks PASS on 2026-12-16; production deployment remains absent | Worker Version 59; workflow run #151; `tools/live-worker-smoke.py`, `tools/route-audit.py` |
-| M314 | Owner-facing payment verification UI | NOT IMPLEMENTED — protected owner API route only |
+| M312 | QR generation and scan flow | Preview E2E PASS for valid public-offer QR SVG and pending-payment QR SVG; physical camera scan remains untested | Run #213; public offer and payment QR responses |
+| M313 | Worker public deployment and direct HTTPS end-to-end test | Preview Worker and Pages deployed from the same exact SHA; health, bindings, 43 Pages runtime paths, A116, live API/asset smoke and 77 asset + 12 method-route matrix all PASS; production deployment remains separate | Run #213; SHA `c02ebfc8479dccedf736261d2d5540e84cfaa8a5`; `tools/live-worker-smoke.py`, `tools/route-audit.py` |
+| M314 | Owner-facing payment verification UI | IMPLEMENTED at the Worker-owned `/owner` route: 15-minute server-validated session, payment filters, payment list and verify/reject/reverse-revoke controls. A credential-free deployed Chromium check is being added for the login view, responsive layout, noindex/no-store/CSP, client-side token validation and unauthenticated API denial. Authenticated owner actions are not run in CI; the admin secret is never read. | `worker/src/index.mjs` (`ownerConsolePage`); `tools/owner-console-browser-check.py`; preview workflow M314 step |
 | M315 | Real merchant pilot / willingness-to-pay validation | NOT RUN |
 
 ## Owner edit-token recovery
@@ -27,7 +27,7 @@ The edit token is generated in the merchant's browser. The Worker stores only it
 
 ## Direct UPI payment verification
 
-The Worker accepts a customer-submitted UTR as an unverified claim. Payment stays pending until an owner-only API request verifies the actual credit independently in the bank/UPI account. Customer redirects, screenshots and UTR submission are not proof of payment. No gateway or recurring mandate is used. The owner verification API is not yet wired to a UI.
+The Worker accepts a customer-submitted UTR as an unverified claim. Payment stays pending until an owner-only API request verifies the actual credit independently in the bank/UPI account. Customer redirects, screenshots and UTR submission are not proof of payment. No gateway or recurring mandate is used. The Worker-owned `/owner` console is wired to the owner session and payment APIs. CI does not perform an authenticated owner action because the admin secret must never be read or exposed.
 
 ## Offline and cache policy
 
