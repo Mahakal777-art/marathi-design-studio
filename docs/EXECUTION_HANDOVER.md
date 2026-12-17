@@ -1642,3 +1642,12 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - The first Reject button click timed out. Playwright located the visible/enabled button and dispatched the click, but the owner UI invokes synchronous `window.prompt()`. The test waited for the dialog only after awaiting the click, leaving the modal prompt unhandled and blocking the click promise. This is a test-harness sequencing defect, not a payment API assertion or production data issue.
 - Fix only the test harness: register a one-shot dialog handler with `page.once("dialog", ...)` before clicking Reject, Verify, and Reverse. No owner UI, Worker route, D1 schema, payment logic, security rule or acceptance criterion is changed.
 - The test uses a disposable local D1, synthetic records and throwaway local-only credentials; it does not touch preview/production Cloudflare resources. Re-run CI/security and require the authenticated reject/verify/reverse flow, final D1 state, entitlement revocation, audit events, and logout/session revocation to pass before closure.
+
+
+## Checkpoint 12 — 2026-12-17 — M310 asynchronous filter render synchronization
+
+- Run #222 confirmed the dialog-handler fix: synthetic Reject action completed successfully.
+- The next Verify action raced the filter's asynchronous `loadPayments()` request. The UI replaces the payment card list after the fetch; Playwright found the button but the card detached during the click.
+- Updated only the local E2E harness to wait for the dashboard status to report exactly one loaded record after selecting the Verified filter, before locating/clicking the Verify action.
+- No production UI, Worker/payment logic, schema, credentials, acceptance criteria or deployed resources changed.
+- Next gate: rerun CI/security; require Verify, Reverse, final D1 state, audit/entitlement checks and logout/session revocation to pass.

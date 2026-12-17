@@ -276,6 +276,10 @@ def main() -> int:
                 require(True, "owner Reject action updates the pending row and refreshes the list", checks)
 
                 page.locator('#filters button[data-filter="verified"]').click()
+                # The filter handler starts an asynchronous fetch and replaces the
+                # entire card list. Wait for the new list render before taking a
+                # locator for the action button, avoiding a detached stale card.
+                expect(page.locator("#dashboardStatus")).to_contain_text("1 record(s) loaded.", timeout=10000)
                 verify_card = page.locator("#list article").filter(has_text=verify_ref)
                 expect(verify_card).to_have_count(1, timeout=10000)
                 page.once("dialog", lambda dialog: dialog.accept())
