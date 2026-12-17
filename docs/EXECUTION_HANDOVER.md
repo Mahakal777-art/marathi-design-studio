@@ -1512,3 +1512,55 @@ Production release was not triggered. No `main` change, production Worker/Pages 
 - Issue 9 is closed for preview.
 - Issue 10 CI and preview deployment sub-steps are closed PASS. Production promotion and the one-time Model 3 CRUD/payment lifecycle remain separate blocked sub-steps; do not mark full production launch GO.
 - A001–A127 remains **93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN**. No acceptance ID was promoted by this checkpoint.
+
+
+## Checkpoint 9 — 2026-12-17 — Final Issue 9 / Issue 10 preview verification
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested and deployed SHA:** `c02ebfc8479dccedf736261d2d5540e84cfaa8a5`  
+**Workflow:** [Run #213](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50116251941) — **SUCCESS** (CI, Security, preview deployment, and one-time Model 3 E2E jobs all completed successfully).
+
+This checkpoint supersedes the earlier Checkpoint 8 statements that 10E was skipped and that the run created no synthetic lifecycle data. Those statements were accurate for Run #211 only; Run #213 exercised the full lifecycle on the exact release SHA and cleaned up its synthetic records.
+
+### Issue 9 — PWA / offline, canonical Pages aliases, and preview runtime
+
+- Service-worker cache remains `v29-query-safe-offline`; versioned static URLs use the `ignoreSearch` precache fallback. Dynamic API and offer routes remain excluded from cache.
+- A109/A110 browser coverage: **57 PASS / 0 FAIL / 0 BLOCKED**, including offline app-shell reload, offline navigation to `/posters.html`, all six gallery choices, editor opening, SVG preview, and form presence.
+- Pages Functions include only canonical `/` and `/guides` content routes for these documents. Static `/index.html` and `/guides.html` aliases bypass Functions and are served as canonical redirects; canonical destinations return HTTP 200.
+- Complete Pages runtime/security-header verifier: **43 paths, 0 failures**.
+- Deployed A116 check: **PASS**; 24 modules loaded, six business poster choices rendered, app booted, no missing modules, failed requests, page errors, console errors, or external-font requests.
+- Worker + Pages route audit: **266 records total** (133 Worker, 133 Pages), **0 failures / 0 blocked**. Both expose the exact deployed SHA.
+- Preview Pages URL: https://0688e3a2.marathi-design-studio-preview.pages.dev  
+  Preview Worker URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- A Time Travel bookmark was captured for the dedicated preview D1 before the migration gate. Wrangler then reported **No migrations to apply**; this run did not apply a new schema migration.
+
+**Issue 9 result: PASS on the dedicated preview.** It does not grant A001–A127 certification and is not a production deployment.
+
+### Issue 10 — CI, security, deployment, and Model 3 lifecycle
+
+| Sub-step | Result | Evidence |
+|---|---|---|
+| 10A — Unit, source, route, build, asset, local-D1 and browser CI | PASS | Run #213 CI job success; browser 57/57 |
+| 10B — npm audit, Gitleaks, Semgrep, OSV-Scanner and static-pattern review | PASS | All scanner exit codes 0; no scanner findings; 86/86 source matches reviewed; 0 undispositioned |
+| 10C — Exact-SHA preview Worker + Pages deployment | PASS | Run #213 deploy job success; Worker and Pages both expose `c02ebfc` |
+| 10D — Pages runtime, A116, Worker smoke and route matrix | PASS | 43 Pages paths; A116 PASS; 266 route records PASS |
+| 10E — One-time Model 3 CRUD, analytics, UPI and pending-UTR E2E | PASS | 41/41 assertions PASS on exact SHA `c02ebfc`; cleanup PASS |
+| 10F — Production promotion | BLOCKED / NO-GO | No production release was authorized or performed; outstanding A001–A127 and owner commercial/policy decisions remain release gates. |
+
+#### 10E E2E and cleanup evidence
+
+- A synthetic merchant and offer were created on the preview Worker; idempotent create retry returned the original offer. Public offer HTML, poster SVG, QR SVG, and owner edit/disable/delete lifecycle were verified.
+- The analytics producer accepted a `page_view`; exactly one event and one daily page-view metric reached D1.
+- A Pro monthly order was created for **₹99 INR** with a valid UPI URI and QR. A customer-submitted UTR remained unverified/pending; duplicate UTR submission and reuse on a second order were rejected. Exactly two payment orders remained pending, and no entitlement was granted.
+- The test recorded **41 PASS assertions** and no failed assertions.
+- The always-run cleanup removed only this run's synthetic rows: two payment orders and one idempotency key. Residual synthetic business, offer, payment, asset, event, and daily-metric rows were all zero. **Seven audit events were preserved**; the cleanup did not delete audit history.
+
+The E2E branch allowlist now permits only `feature/model-3-local-business-offers` and `go/launch-readiness`; the exact checked-out SHA assertion remains mandatory. The run still depends on the one-time commit-message marker and successful CI, Security, and preview-deploy jobs.
+
+### Release boundary and remaining certification
+
+- No `main` change, production Worker/Pages deployment, production D1 write/migration, production secret change, or production configuration mutation was performed.
+- Production promotion remains **NO-GO** pending the remaining A001–A127 acceptance evidence and owner approval of outstanding commercial/policy decisions.
+- A001–A127 certification is still separate from these preview checks; do not promote acceptance IDs solely because Issue 9 or Issue 10 sub-steps passed.
+
