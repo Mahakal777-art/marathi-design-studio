@@ -770,6 +770,7 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
      return {
       sql,
       values,
+      run:async()=>({meta:{changes:1}}),
       first:async()=>{
        if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
        if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
