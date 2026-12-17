@@ -108,6 +108,7 @@ test("ads.txt, robots.txt and sitemap publish production identity and public cra
   assert.ok(robots.includes("Allow: /"));
   assert.ok(robots.includes("Disallow: /owner"));
   assert.ok(robots.includes("Disallow: /api/"));
+  assert.ok(!robots.includes("Disallow: /o/"), "public offer pages must remain crawlable");
   assert.ok(robots.includes("https://marathi-design-studio-full.pages.dev/sitemap.xml"));
   const sitemap = await read("public/sitemap.xml");
   assert.ok(sitemap.includes("<loc>https://marathi-design-studio-full.pages.dev/</loc>"));
