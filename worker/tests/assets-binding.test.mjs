@@ -61,6 +61,7 @@ test("GET /api/health reports the actual presence of each binding", async () => 
   assert.equal(present.status, 200);
   const health = await present.json();
   assert.equal(health.commit_sha, "test-sha");
+  assert.equal(health.service, "marathi-design-studio-platform-v2");
   assert.equal(health.assets, true);
   assert.equal(health.db, true);
   assert.equal(health.analytics, true);
