@@ -1,9 +1,29 @@
 const ADSENSE_CLIENT = "ca-pub-4183895966428727";
+export const ADSENSE_PRODUCTION_HOST = "marathi-design-studio-full.pages.dev";
+const ADSENSE_SCRIPT = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE_CLIENT + '" crossorigin="anonymous"></script>';
 
 export function createCspNonce(api = globalThis.crypto) {
   const bytes = new Uint8Array(16);
   api.getRandomValues(bytes);
   return [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+export function isAdsenseProductionHost(hostname) {
+  return String(hostname || "").toLowerCase() === ADSENSE_PRODUCTION_HOST;
+}
+
+export function stripAdsenseMarkup(html) {
+  return String(html)
+    .replace(/<meta\b(?=[^>]*\bname=["']google-adsense-account["'])[^>]*>\s*/gi, "")
+    .replace(/<script\b(?=[^>]*\bsrc=["'][^"']*adsbygoogle\.js[^"']*["'])[^>]*>[\s\S]*?<\/script>\s*/gi, "");
+}
+
+export function injectAdsenseMarkup(html) {
+  const clean = stripAdsenseMarkup(html);
+  if (!/<head\b[^>]*>/i.test(clean)) return clean;
+  return clean.replace(/<head\b[^>]*>/i, (head) =>
+    head + '\n  <meta name="google-adsense-account" content="' + ADSENSE_CLIENT + '">\n  ' + ADSENSE_SCRIPT
+  );
 }
 
 export function publicCsp(nonce) {
@@ -61,13 +81,15 @@ export async function onRequest(context) {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("text/html")) return response;
   const nonce = createCspNonce();
+  const adsensePage = isPublicDocument(url.pathname) && isAdsenseProductionHost(url.hostname);
   const headers = new Headers(response.headers);
-  headers.set("content-security-policy", isPublicDocument(url.pathname) ? publicCsp(nonce) : strictCsp(nonce));
+  headers.set("content-security-policy", adsensePage ? publicCsp(nonce) : strictCsp(nonce));
   headers.set("cache-control", "no-store");
   if (request.method === "HEAD" || response.status === 304) {
     return new Response(null, { status: response.status, statusText: response.statusText, headers });
   }
-  const html = await response.text();
+  const sourceHtml = await response.text();
+  const html = adsensePage ? injectAdsenseMarkup(sourceHtml) : stripAdsenseMarkup(sourceHtml);
   return new Response(injectNonce(html, nonce), {
     status: response.status,
     statusText: response.statusText,
