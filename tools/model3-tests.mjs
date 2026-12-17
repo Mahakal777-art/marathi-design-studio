@@ -787,7 +787,7 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
  };
  const response=await worker.fetch(new Request("https://studio.test/api/payments/"+ref+"/utr",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:JSON.stringify({utr:"SYNTHETICUTR123456"})}),{DB,RATE_LIMIT_SALT:"utr-race-test-salt"});
  assert.equal(response.status,409);
- assert.match(updateSql,/AND NOT EXISTS\\(SELECT 1 FROM payment_orders WHERE utr_normalized=\\? AND payment_ref<>\\?\\)/);
+ assert.match(updateSql,/AND NOT EXISTS\(SELECT 1 FROM payment_orders WHERE utr_normalized=\? AND payment_ref<>\?\)/);
  assert.deepEqual(updateValues.slice(-2),["SYNTHETICUTR123456",ref]);
  assert.match(migration,/utr_normalized TEXT UNIQUE/);
 });
