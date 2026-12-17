@@ -563,11 +563,6 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:386` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
 | `worker/src/index.mjs:465` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
-| `worker/tests/assets-binding.test.mjs:6` | `fetch(` | SAFE | Calls the in-process Worker handler with a synthetic Request and empty mock environment to verify fail-closed ASSETS behavior; no network request is made. | Info |
-| `worker/tests/assets-binding.test.mjs:22` | `fetch(` | SAFE | Defines the mock ASSETS binding's fetch method; it returns a fixed in-memory Response and performs no network request. | Info |
-| `worker/tests/assets-binding.test.mjs:32` | `fetch(` | SAFE | Calls the in-process Worker handler with a synthetic Request and mock ASSETS binding; no outbound request is made. | Info |
-| `worker/tests/assets-binding.test.mjs:46` | `fetch(` | SAFE | Calls the in-process Worker health handler with synthetic Requests and mock bindings; no external request is made. | Info |
-| `worker/tests/assets-binding.test.mjs:55` | `fetch(` | SAFE | Calls the in-process Worker health handler with synthetic Requests and mock bindings; no external request is made. | Info |
 
 ### Alert feature availability
 
