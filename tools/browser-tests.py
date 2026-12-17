@@ -18,6 +18,7 @@ import sys
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from time import perf_counter
 from browser_evidence import build_report, write_report
 from browser_request_monitor import is_navigation_abort
@@ -1310,6 +1311,45 @@ def main():
             finally:
                 offline_context.close()
         check("A109 A110 service worker registers and cached application shell opens offline", pwa_offline_shell, page)
+
+
+        def poster_template_gallery():
+            parsed = urlsplit(BASE_URL)
+            gallery_url = f"{parsed.scheme}://{parsed.netloc}/posters.html"
+            gallery = context.new_page()
+            try:
+                gallery.goto(gallery_url, wait_until="domcontentloaded", timeout=15000)
+                expect(gallery.locator("#homeView")).to_be_visible(timeout=10000)
+                expect(gallery.locator("#categoryChips [data-category]")).to_have_count(7)
+                expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(6)
+                for category, expected in [("सण", 1), ("दुकान", 1), ("हॉटेल", 1), ("सलून", 1), ("सुविचार", 1), ("निमंत्रण", 1), ("सर्व", 6)]:
+                    gallery.locator(f'#categoryChips [data-category="{category}"]').click()
+                    expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(expected)
+                gallery.locator('#categoryChips [data-category="सर्व"]').click()
+                for template_id in ["diwali", "fresh", "hotel", "beauty", "suvichar", "wedding"]:
+                    gallery.locator(f'#v1Gallery [data-template="{template_id}"]').click()
+                    expect(gallery.locator("#editorView")).to_be_visible()
+                    expect(gallery.locator("#posterPreview svg")).to_be_visible()
+                    assert gallery.locator("#posterPreview svg").get_attribute("viewBox") == "0 0 1080 1350"
+                    if template_id == "diwali":
+                        gallery.locator('[data-field="name"]').fill("<script>not executed</script> & मराठी")
+                        assert gallery.locator("#posterPreview script").count() == 0, "poster text must be escaped as SVG text"
+                        gallery.locator("#btnCreatePoster").click()
+                        expect(gallery.locator("#resultView")).to_be_visible()
+                        with gallery.expect_download(timeout=15000) as download_info:
+                            gallery.locator("#btnDownloadV1").click()
+                        data = Path(download_info.value.path()).read_bytes()
+                        assert data[:8] == bytes.fromhex("89504e470d0a1a0a"), "poster gallery export is not PNG"
+                        assert (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")) == (1080, 1350), "poster gallery export dimensions are incorrect"
+                    gallery.locator("#btnBack").click()
+                    if not gallery.locator("#homeView").is_visible():
+                        gallery.locator("#btnBack").click()
+                    expect(gallery.locator("#homeView")).to_be_visible()
+                gallery.set_viewport_size({"width": 360, "height": 800})
+                assert gallery.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "poster gallery overflows at 360px"
+            finally:
+                gallery.close()
+        check("six poster gallery templates, category filters, Marathi SVG safety and HD PNG export", poster_template_gallery, page)
 
         check("no uncaught browser console, page or request errors", lambda: assert_no_errors(browser_errors), page)
         context.tracing.stop(path=str(OUTPUT_DIR / "browser-trace.zip"))
