@@ -91,6 +91,9 @@ jobs:
               print(f"Chromium shared libraries resolved and browser launch passed: {executable}")
           PY
 
+      - name: Validate staging preview workflow YAML syntax
+        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/full-staging-preview.yml"); puts "PASS: staging preview workflow YAML parses."'
+
       - name: Run browser evidence reporter tests
         run: python -m unittest discover -s tools -p 'test_*.py' -v
 
