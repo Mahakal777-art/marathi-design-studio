@@ -45,7 +45,7 @@ require(logs.get("enabled") is True and logs.get("invocation_logs") is True, "in
 require("traces" not in observability or observability["traces"].get("enabled") is False, "traces remain disabled")
 
 variables = config.get("vars", {})
-require(set(variables) == {"BUILD_SHA"} and variables["BUILD_SHA"] == "unversioned", "only declared plaintext var is BUILD_SHA fallback")
+require(set(variables) == {"BUILD_SHA", "PAYMENTS_ENABLED"} and variables["BUILD_SHA"] == "unversioned" and variables["PAYMENTS_ENABLED"] == "false", "preview plaintext vars and payments disabled")
 require(not config.get("routes") and not config.get("custom_domains"), "no undeclared route or custom-domain configuration")
 
 production = config.get("env", {}).get("production", {})
