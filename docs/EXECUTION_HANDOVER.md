@@ -499,8 +499,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; festival content derives from fixed FESTIVALS catalog and numeric date difference. | Low |
 | `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Embedded service-worker code in excluded legacy reference; current application registers root sw.js, not this inline legacy registration. | Low |
 | `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; modal markup comes from fixed legacy MODALS constant. | Low |
-| `sw.js:39` | `fetch(` | SAFE | Navigation fetch occurs only after GET and same-origin checks; /api/ and /o/ bypass all caching. | Low |
-| `sw.js:56` | `fetch(` | SAFE | Cache-miss fetch is restricted by the same GET/same-origin guards; only successful non-opaque response is cached. | Low |
+| `sw.js:40` | `fetch(` | SAFE | Navigation fetch occurs only after GET and same-origin checks; /api/ and /o/ bypass all caching. | Low |
+| `sw.js:57` | `fetch(` | SAFE | Cache-miss fetch is restricted by the same GET/same-origin guards; only successful non-opaque response is cached. | Low |
 | `tools/model3-tests.mjs:104` | `fetch(` | SAFE | String assertion against Worker source; no network request. | Info |
 | `tools/model3-tests.mjs:112` | `fetch(` | SAFE | Unit test invokes Worker with a synthetic module asset Request and a mocked ASSETS binding. | Info |
 | `tools/model3-tests.mjs:120` | `fetch(` | SAFE | Unit test invokes the Worker homepage route with a synthetic Request and mocked ASSETS binding; no external request is issued. | Info |
