@@ -1538,3 +1538,24 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Result and boundary
 - **Active ten-issue checklist #5 — PASS.** Product photo and logo upload, crop drag, zoom, preview, autosave, reload recovery and PNG export are verified.
 - Test-only changes in tools/browser-tests.py plus this handover note; no product-source change, new dependency, architecture rewrite, Cloudflare write, preview/production deployment or main-branch change.
+## Checkpoint 13 — 2026-12-17 Active Issue #6: Draft & Undo — PASS
+
+**Test commit:** 9c365e54e86b48655e9ba787e16121a0204300b8. **Branch:** go/product-quality-track. **Draft PR:** https://github.com/Mahakal777-art/marathi-design-studio/pull/7.
+
+### Existing implementation verified
+- ProjectHistory snapshots the complete project object (deep clone), including content.form, content.state, design, document/layers and asset references; the history limit is 100 entries.
+- Form input history is grouped by the existing 420ms debounce. Undo/redo restores the full project and calls hydrateForm; pending history is committed and the active project flushed before project switches.
+- Autosave writes project snapshots to IndexedDB after the existing 380ms debounce. Opening a project/reloading restores the last-active project and its persisted content.
+
+### New four-studio regression and existing coverage
+- Added an isolated-browser Playwright regression that creates a distinct draft in Quote, Biodata, Invitation and Business; edits two fields per studio; verifies Undo restores both previous values and Redo restores both new values; switches across studios (forcing flush); reloads; reopens each project and verifies the final draft values persisted.
+- Existing coverage also passed for Biodata Clear cancel/reset/Undo/Redo, business editor Undo/Redo and autosave, project-switch flush/reopen, image asset/project metadata reload, photo upload/removal Undo/Redo, and layer/theme Undo/Redo.
+- Existing Node unit test 'complete project history restores content, design, assets and layer changes' passed in the same CI run.
+
+### Fresh execution evidence
+- GitHub Actions run #50093275328: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50093275328 — completed success on test commit 9c365e54e86b48655e9ba787e16121a0204300b8.
+- Browser result: **60 PASS / 0 FAIL / 0 BLOCKED**. New regression 'A070-A083 full-project draft autosave and form undo/redo recover across all four studios and project switches' passed.
+
+### Result and boundary
+- **Active ten-issue checklist #6 — PASS.** Draft autosave, full-project undo/redo, project-switch flush, and reload/reopen recovery are verified across all four studios.
+- Test-only change in tools/browser-tests.py plus this handover note; no application source change, dependency addition, architecture rewrite, Cloudflare write, preview/production deployment or main-branch change.
