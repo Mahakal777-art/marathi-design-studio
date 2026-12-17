@@ -204,3 +204,5 @@ footer .copy{border-top:1px solid rgba(255,255,255,.15);padding-top:14px;text-al
 @media(max-width:620px){.offer-template-row{grid-template-columns:1fr}.offer-template-row button{justify-self:start}.offer-actions .btn{flex:1}}
 
 .payment-qr-panel{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:#fffdf8}.payment-qr-panel img{display:block;width:180px;height:180px;max-width:100%;padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px}
+/* Keep legacy three-field groups readable on narrow phones; Business has its own single-column override. */
+@media(max-width:420px){.row3{grid-template-columns:repeat(2,minmax(0,1fr))}}
