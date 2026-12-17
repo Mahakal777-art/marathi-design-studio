@@ -1500,7 +1500,7 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Result and boundary
 - **Issue #4 — PASS** for long Marathi business copy across all six square/story poster templates with photo and contact details.
 - This is regression coverage for text fit and layout collision, not A001–A127 certification. No Worker, D1, queue, payment, Pages or production resource was changed; no dependency was added; no legacy file or existing architecture was rewritten.
-## Checkpoint 11 — 2026-12-17 Issue #5 / B5.1: Atomic Analytics Event Metrics
+## Checkpoint 11 — Separate Backend B5.1: Atomic Analytics Event Metrics
 
 **Result:** PASS — the required implementation already exists on go/launch-readiness; no backend code change or Cloudflare write was necessary.
 
@@ -1516,6 +1516,6 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 - The test script invokes Wrangler D1 with --local and a temporary persist directory. Its final log states 'local D1 only; remote D1 untouched'.
 
 ### Result and boundary
-- **Issue #5 / B5.1 — PASS.** Event insert and metric increment are atomic, duplicate delivery does not double-count, all four event types are covered, failed metric writes roll back the event, and unknown offers create neither row.
+- **Separate backend B5.1 — PASS.** This is not active ten-issue checklist item #5; that item is Photo / Logo upload. Event insert and metric increment are atomic, duplicate delivery does not double-count, all four event types are covered, failed metric writes roll back the event, and unknown offers create neither row.
 - B5.2 remains on HOLD; no follow-on work was started.
 - go/launch-readiness was not pushed to. Its push workflow deploys preview Worker and Pages, so no push, workflow dispatch, preview write, remote D1 write or deployment was performed for this verification.
