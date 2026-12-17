@@ -38,13 +38,17 @@ A116 is intentionally BLOCKED until the exact full-candidate SHA is deployed to 
 - Preview build is `noindex`; preview Worker has `PAYMENTS_ENABLED=false`.
 - The staging preview workflow has not yet been executed. The currently live go-branch preview is not the full candidate.
 
-## Production isolation
+## Production state — incident and current verification
 
-- Production Pages remains on SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`.
-- Production Worker remains on that older SHA; its health endpoint is healthy and payments are disabled.
-- Production uses separate `mds-prod` D1, `mds-prod-analytics` queue and DLQ, and a Production Pages `MDS_PLATFORM` binding to the production Worker.
-- Live production `/` and `/build-info.json` return HTTP 200; `/posters.html` returns HTTP 404.
-- No production Worker/Pages deployment, D1 write/migration, secret change or resource/configuration mutation was performed.
+- GitHub Actions run [50042784820](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50042784820), triggered by a push to `full/v2` at SHA `2b0faba31f4f0fdb2603aacb4b02944d72d46cad`, executed the production-candidate workflow.
+- It applied the production D1 migration command, deployed the production Worker, wrote the configured production Worker secrets, and deployed Pages project `marathi-design-studio-full`.
+- The production candidate smoke passed health, owner access, synthetic offer create/update/public page/QR, payments-disabled behavior and exact-ID cleanup (zero residue). No payment or UTR was created.
+- The final 12-point V1 smoke failed because its sitemap assertion expected `https://marathi-design-studio.pages.dev/`, while the deployed production sitemap returned `https://marathi-design-studio-full.pages.dev/`.
+- The workflow automatically rolled the Worker back to its prior version. Current Worker health returns SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`, healthy bindings and `payments_enabled=false`.
+- Pages did not roll back: deployment `73218022-cc6a-492c-a767-f8a1ef26a6d2` is currently serving SHA `2b0faba31f4f0fdb2603aacb4b02944d72d46cad`, mode production. The Pages/Worker SHA mismatch is an open production incident.
+- Current production `/` and `/build-info.json` return HTTP 200; `/posters` and `/posters.html` return HTTP 404. The six-template gallery is not in this deployment.
+- Production D1 `mds-prod` has migrations 0001–0005. The run's synthetic offer cleanup reported zero residual offers, assets, business, audit, idempotency or payment-order references for its test IDs.
+- No manual production rollback or additional production write was performed. Do not promote the gallery or run another production workflow from `full/v2`; use the isolated staging workflow only.
 
 ## Remaining blockers
 
