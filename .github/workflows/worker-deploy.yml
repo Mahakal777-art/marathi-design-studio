@@ -67,7 +67,13 @@ jobs:
             *) echo "Unsupported release event: $GITHUB_EVENT_NAME"; exit 1 ;;
           esac
           test "$GITHUB_REF" = "refs/heads/go/launch-readiness"
-          echo "PASS: authorized launch-readiness preview commit ($GITHUB_EVENT_NAME)."
+          git fetch --no-tags origin "refs/heads/go/launch-readiness"
+          remote_head="$(git rev-parse FETCH_HEAD)"
+          if [ "$remote_head" != "$BUILD_SHA" ]; then
+            echo "Refusing stale preview deployment: branch HEAD is $remote_head but this run is $BUILD_SHA."
+            exit 1
+          fi
+          echo "PASS: latest launch-readiness branch HEAD equals the tested SHA ($BUILD_SHA)."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
