@@ -1464,3 +1464,25 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Acceptance register
 - `docs/ACCEPTANCE-RESULTS.md` and `docs/A001-A127-TRACEABILITY.md`: 93 PASS / 0 FAIL / 34 BLOCKED. Fourteen rows promoted with executed evidence: A003, A007, A010, A065, A069, A079, A080, A087, A091, A092, A098, A116, A118, A127. Evidence: `evidence/acceptance/results.json`.
 - A001–A127 certification is still NOT GRANTED. The 34 remaining blocked rows need physical-device, print/PDF, share-target, theme-reference or migration-failure runs that have not been executed.
+## Checkpoint 8 — 2026-12-17 Issue #2: Full Four-Studio Integration
+
+**Scope:** Verify that Quote, Biodata, Invitation and Business remain integrated in the existing application/editor architecture. No studio architecture or production resource was changed for this checkpoint.
+
+### Source and live integration evidence
+- Existing js/studios/registry.mjs registers all four studio modules: quote, biodata, invitation, and business.
+- Existing index.html exposes four studio tabs and four corresponding editor views: view-quote, view-biodata, view-invite, and view-business.
+- Existing js/app.mjs maps the registry IDs to the established tab IDs and uses the shared project model, renderer, editor controller, storage and export path. No duplicate editor or new architecture was introduced.
+- Live V2 Worker root returned HTTP 200 and its served HTML contains all four studio editor views and their respective controls.
+- Live /api/health returned HTTP 200 with exact commit 0cd8ca64580004e3e789eabedeab1dd3747aced4, service marathi-design-studio-platform-v2, and assets/db/analytics=true.
+- Live /api/templates returned HTTP 200 with all six configured business template packs.
+
+### Fresh automated verification
+- GitHub Actions run #17: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50080300144 — exact tested/deployed SHA 0cd8ca64580004e3e789eabedeab1dd3747aced4; CI, security audit and isolated V2 deployment all succeeded.
+- The CI browser suite completed 57 PASS / 0 FAIL / 0 BLOCKED. It exercised the four-studio shell and navigation, Quote workflow, Biodata workflow, Invitation workflow, Business workflow, shared preview/export, per-studio PNG naming, and the existing mobile/editor regressions.
+- Security audit completed successfully; isolated V2 runtime/asset smoke confirmed exact SHA and bindings.
+- Draft PR #6 remains open and unmerged: https://github.com/Mahakal777-art/marathi-design-studio/pull/6.
+
+### Result and boundary
+- Issue #2 — PASS (verified; no additional product-code patch was necessary). All four studios are integrated in the existing architecture and are present in the exact live V2 preview deployment.
+- This is a four-studio integration checkpoint, not A001–A127 certification and not a Pages/main/production release.
+- No main branch, production Worker, existing Pages deployment, original Worker, or unrelated Cloudflare resource was modified.
