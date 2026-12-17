@@ -30,7 +30,7 @@ def record(aid, title, ok, detail):
 
 
 def wait_ready(page):
-    page.goto(BASE_URL, wait_until="domcontentloaded", timeout=20000)
+    page.goto(BASE_URL.rstrip("/") + "/studio.html", wait_until="domcontentloaded", timeout=20000)
     page.locator("#preview").wait_for(state="visible", timeout=20000)
     page.wait_for_function("() => document.querySelector('#projectSelect')?.value", timeout=20000)
     page.wait_for_timeout(600)
