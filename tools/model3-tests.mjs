@@ -712,7 +712,7 @@ test("monthly and annual UPI plans use exact INR amounts and unique server refer
  const digest=await sha256Hex(ownerToken),created=[];
  const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",edit_token_hash:digest};
  const DB={
-  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
+  prepare(sql){return{sql,bind(...values){return{sql,values,run:async()=>({meta:{changes:1}}),first:async()=>{
    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
    if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
    return null;
