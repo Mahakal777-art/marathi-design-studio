@@ -492,6 +492,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `js/v1.mjs:203` | `.innerHTML` | SAFE | Inserts thumbnail SVG generated from the fixed local template catalog and constant sample data; template text is XML-escaped and SVG IDs are namespaced. | Low |
 | `js/v1.mjs:272` | `fetch(` | SAFE | Fetches only bundled same-origin font assets using a file name from the fixed font manifest; no user-controlled destination is accepted. | Low |
 | `template-test.html:86` | `.innerHTML` | SAFE | Development-only template QA page (excluded from the full Pages build); inserts only SVG returned by the fixed local template renderer with static test data and XML-escaped text. | Low |
+| `tools/build-v1.mjs:63` | `XMLHttpRequest` | SAFE | Build-time static scanner regex recognizes forbidden remote API request patterns in source files; this token is data inside the validator regex and never performs a request. | Low |
 | `js/app.mjs:853` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
 | `js/app.mjs:901` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/offer-page.mjs:3` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against EVENTS. | Low |
