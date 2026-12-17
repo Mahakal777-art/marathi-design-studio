@@ -22,6 +22,9 @@ RUNTIME_PATHS = [
     "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
     "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
     "/js/studios/business.mjs", "/js/studios/registry.mjs",
+    "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html",
+    "/css/poster-gallery.css", "/css/content-pages.css", "/js/poster-gallery.mjs",
+    "/js/core/poster-templates.mjs", "/ads.txt", "/robots.txt", "/sitemap.xml",
 ]
 REQUIRED_SECURITY_HEADERS = [
     "content-security-policy", "strict-transport-security",
@@ -84,13 +87,23 @@ def main() -> int:
 
     for path in RUNTIME_PATHS[1:]:
         item = fetch(args.base_url, path)
-        item.pop("body", None)
+        body = item.pop("body", b"")
         item.pop("headers", None)
         results.append(item)
         if item.get("status") != 200:
             failures.append(f"{path} returned HTTP {item.get('status')}")
         if item.get("bytes", 0) <= 0:
             failures.append(f"{path} returned an empty response")
+        if path in {"/", "/index.html", "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"}:
+            lowered = body.lower()
+            if b'<meta name="robots" content="noindex, nofollow">' not in lowered:
+                failures.append(f"{path} must be noindex in the preview deployment")
+            if b"adsbygoogle.js" in lowered or b"google-adsense-account" in lowered:
+                failures.append(f"{path} unexpectedly includes AdSense markup on the preview host")
+        if path == "/ads.txt" and body.strip() != b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0":
+            failures.append("/ads.txt does not match the configured AdSense publisher")
+        if path == "/sitemap.xml" and b"https://marathi-design-studio-full.pages.dev/" not in body:
+            failures.append("/sitemap.xml must use the canonical full-site hostname")
 
     report = {
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),

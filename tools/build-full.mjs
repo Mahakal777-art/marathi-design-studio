@@ -6,6 +6,8 @@ import path from "node:path";
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "dist-full");
 const SHA = process.env.GITHUB_SHA || "local";
+const MODE = process.env.MDS_BUILD_MODE || "production";
+if (!["production", "preview"].includes(MODE)) throw new Error("MDS_BUILD_MODE must be production or preview; received " + MODE);
 
 const ROOT_FILES = [
   "index.html",
@@ -48,9 +50,9 @@ for (const file of ROOT_FILES) {
   let content = await fs.readFile(source);
   if (file.endsWith(".html")) {
     let html = content.toString("utf8");
-    html = setMeta(html, "mds-build", "production");
+    html = setMeta(html, "mds-build", MODE);
     if (PUBLIC_HTML.has(file)) {
-      html = setMeta(html, "robots", "index, follow");
+      html = setMeta(html, "robots", MODE === "production" ? "index, follow" : "noindex, nofollow");
       if (FORBIDDEN_HTML_MARKER.test(html)) throw new Error("Preview marker present in " + file);
     } else {
       html = setMeta(html, "robots", file === "owner.html" ? "noindex,nofollow" : "noindex, follow");
@@ -90,8 +92,8 @@ const info = JSON.stringify({
   product: "Marathi Design Studio Full",
   commit_sha: SHA,
   sha: SHA,
-  mode: "production",
+  mode: MODE,
   builtAt: new Date().toISOString()
 }, null, 2) + "\n";
 await fs.writeFile(path.join(OUT, "build-info.json"), info, "utf8");
-console.log("Full MDS Pages candidate built at dist-full for SHA " + SHA + " (production mode)");
+console.log("Full MDS Pages candidate built at dist-full for SHA " + SHA + " (" + MODE + " mode)");

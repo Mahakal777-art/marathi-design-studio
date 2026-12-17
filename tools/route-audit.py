@@ -20,7 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 OPENER = build_opener(NoRedirect)
 
 def static_assets():
-    files = {"404.html", "manifest.webmanifest", "sw.js"}
+    files = {"404.html", "manifest.webmanifest", "sw.js", "posters.html", "guides.html", "about.html", "privacy.html", "terms.html", "ads.txt", "robots.txt", "sitemap.xml"}
     dirs = set()
     for line in ASSET_RULES:
         line = line.strip()
