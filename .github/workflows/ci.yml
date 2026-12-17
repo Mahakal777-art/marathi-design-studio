@@ -99,6 +99,9 @@ jobs:
       - name: Run AdSense, CSP and payment feature regression tests
         run: npm run test:features
 
+      - name: Compile AdSense deployment verification script
+        run: python -m py_compile tools/deployment-verification.py
+
       - name: Run Worker ASSETS binding regression tests
         run: node --test worker/tests/assets-binding.test.mjs
 
