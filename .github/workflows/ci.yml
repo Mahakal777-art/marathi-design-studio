@@ -120,7 +120,7 @@ jobs:
           done
           grep -Fx 'google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0' dist-full/ads.txt
           grep -Fq 'marathi-design-studio-full.pages.dev' dist-full/index.html
-          grep -Fq 'marathi-design-studio-full.pages.dev/guides.html' dist-full/guides.html
+          grep -Fq 'rel="canonical" href="https://marathi-design-studio-full.pages.dev/guides"' dist-full/guides.html
           grep -Fq 'google-adsense-account' dist-full/functions/_middleware.js
           grep -Fq '/guides.html' dist-full/_routes.json
           ! grep -Fq 'adsbygoogle.js' dist-full/index.html
