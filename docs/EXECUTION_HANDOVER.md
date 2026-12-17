@@ -537,6 +537,15 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:445` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
 | `tools/model3-tests.mjs:451` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
 | `tools/model3-tests.mjs:478` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
+| `tools/model3-tests.mjs:555` | `fetch(` | SAFE | The oversized streamed-body regression sends a synthetic Request directly to the in-process Worker with mocked bindings; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:560` | `fetch(` | SAFE | The multibyte UTF-8 size-limit regression sends a synthetic stream Request directly to the in-process Worker; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:571` | `fetch(` | SAFE | Origin-validation coverage invokes the Worker with a synthetic same-origin/hostile-origin Request and mocked D1; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:581` | `fetch(` | SAFE | Content-Type rejection coverage invokes a synthetic Request against the in-process Worker and mocked D1; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:590` | `fetch(` | SAFE | Generic-error redaction coverage invokes a synthetic public-offer Request with a deliberately throwing mock DB; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:607` | `fetch(` | SAFE | Admin payment rate-limit coverage invokes a synthetic authenticated Request with an in-memory D1/session mock; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:609` | `fetch(` | SAFE | Admin payment-action rate-limit coverage invokes a synthetic POST Request with mocked D1/session state; no outbound network is used. | Info |
+| `tools/model3-tests.mjs:626` | `fetch(` | SAFE | Disabled-payments coverage invokes a synthetic offer payment-intent Request against mocked D1; no external payment provider or outbound request is used. | Info |
+| `tools/model3-tests.mjs:628` | `fetch(` | SAFE | Disabled-payments QR coverage invokes a synthetic QR Request against mocked D1; no external payment provider or outbound request is used. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:291` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
