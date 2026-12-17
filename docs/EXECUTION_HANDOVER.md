@@ -505,38 +505,38 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:112` | `fetch(` | SAFE | Unit test invokes Worker with a synthetic module asset Request and a mocked ASSETS binding. | Info |
 | `tools/model3-tests.mjs:120` | `fetch(` | SAFE | Unit test invokes the Worker homepage route with a synthetic Request and mocked ASSETS binding; no external request is issued. | Info |
 | `tools/model3-tests.mjs:170` | `fetch(` | SAFE | Owner-console login-form unit test invokes the in-process Worker with a synthetic Request and mocked environment; it does not make an outbound network request. | Info |
-| `tools/model3-tests.mjs:197` | `fetch(` | SAFE | Unit test asserts an unauthenticated admin payment-list request is denied; synthetic Request and in-memory D1/session mocks. | Info |
-| `tools/model3-tests.mjs:198` | `fetch(` | SAFE | Unit test asserts an authenticated admin payment-list request using a synthetic session fixture and in-memory D1/session mocks. | Info |
-| `tools/model3-tests.mjs:200` | `fetch(` | SAFE | Unit test checks that an invalid admin payment status filter returns 400; synthetic Request and in-memory D1/session mocks. | Info |
-| `tools/model3-tests.mjs:204` | `fetch(` | SAFE | Unit test renders the owner route with a synthetic Request; no external fetch is performed. | Info |
-| `tools/model3-tests.mjs:238` | `fetch(` | SAFE | Unit test creates a synthetic admin login request with a test-only token fixture and mocked D1. | Info |
-| `tools/model3-tests.mjs:241` | `fetch(` | SAFE | Unit test checks a valid synthetic admin session against mocked D1. | Info |
-| `tools/model3-tests.mjs:243` | `fetch(` | SAFE | Unit test checks rejection of a tampered synthetic admin session. | Info |
-| `tools/model3-tests.mjs:245` | `fetch(` | SAFE | Unit test checks rejection of an expired synthetic admin session. | Info |
-| `tools/model3-tests.mjs:246` | `fetch(` | SAFE | Unit test performs a second synthetic login to test session revocation. | Info |
-| `tools/model3-tests.mjs:248` | `fetch(` | SAFE | Unit test performs a synthetic logout request and asserts success. | Info |
-| `tools/model3-tests.mjs:250` | `fetch(` | SAFE | Unit test confirms a revoked synthetic session cannot access the admin route. | Info |
-| `tools/model3-tests.mjs:282` | `fetch(` | SAFE | Unit test sends a synthetic payment-verification request through the Worker with mocked D1 state. | Info |
-| `tools/model3-tests.mjs:300` | `fetch(` | SAFE | Health unit test invokes Worker with mock ASSETS, DB and queue bindings. | Info |
-| `tools/model3-tests.mjs:337` | `fetch(` | SAFE | Concurrency unit test sends six synthetic create-offer requests through the Worker and mocked D1; no real network is used. | Info |
-| `tools/model3-tests.mjs:344` | `fetch(` | SAFE | Unit test retries the same synthetic offer-create request with the same idempotency key and asserts the cached replay. | Info |
-| `tools/model3-tests.mjs:348` | `fetch(` | SAFE | Unit test sends a changed synthetic offer payload with the same idempotency key and asserts HTTP 409 with no additional writes. | Info |
-| `tools/model3-tests.mjs:353` | `fetch(` | SAFE | Unit test updates a synthetic offer through the Worker and mock D1. | Info |
-| `tools/model3-tests.mjs:355` | `fetch(` | SAFE | Unit test disables a synthetic offer through the Worker and mock D1. | Info |
-| `tools/model3-tests.mjs:357` | `fetch(` | SAFE | Unit test confirms an invalid synthetic owner token is denied. | Info |
-| `tools/model3-tests.mjs:384` | `fetch(` | SAFE | Payment-intent unit test creates a pending synthetic payment order with a fixed VPA fixture and mock D1. | Info |
-| `tools/model3-tests.mjs:386` | `fetch(` | SAFE | UTR submission unit test uses a synthetic payment reference and mock D1; entitlement remains pending. | Info |
-| `tools/model3-tests.mjs:388` | `fetch(` | SAFE | Duplicate synthetic UTR unit test expects conflict and no entitlement activation. | Info |
-| `tools/model3-tests.mjs:402` | `fetch(` | SAFE | Owner-payment test asserts unauthenticated synthetic verification does not write to mock D1. | Info |
-| `tools/model3-tests.mjs:403` | `fetch(` | SAFE | Owner-payment test asserts missing UTR blocks synthetic verification without writes to mock D1. | Info |
-| `tools/model3-tests.mjs:405` | `fetch(` | SAFE | Owner-payment test performs synthetic verification after the fixture supplies UTR; mock D1 only. | Info |
-| `tools/model3-tests.mjs:412` | `fetch(` | SAFE | Owner-payment test performs synthetic reversal and asserts entitlement revocation using mock D1. | Info |
-| `tools/model3-tests.mjs:422` | `fetch(` | SAFE | Health test invokes Worker directly with a synthetic request and empty ASSETS binding. | Info |
-| `tools/model3-tests.mjs:424` | `fetch(` | SAFE | Root asset failure test invokes Worker directly with a synthetic Request and asserts fail-closed 503. | Info |
-| `tools/model3-tests.mjs:434` | `fetch(` | SAFE | Disabled-offer test invokes Worker directly with a mock D1 row and verifies no private offer content leaks. | Info |
-| `tools/model3-tests.mjs:442` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
-| `tools/model3-tests.mjs:448` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
-| `tools/model3-tests.mjs:475` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
+| `tools/model3-tests.mjs:198` | `fetch(` | SAFE | Unit test asserts an unauthenticated admin payment-list request is denied; synthetic Request and in-memory D1/session mocks. | Info |
+| `tools/model3-tests.mjs:199` | `fetch(` | SAFE | Unit test asserts an authenticated admin payment-list request using a synthetic session fixture and in-memory D1/session mocks. | Info |
+| `tools/model3-tests.mjs:201` | `fetch(` | SAFE | Unit test checks that an invalid admin payment status filter returns 400; synthetic Request and in-memory D1/session mocks. | Info |
+| `tools/model3-tests.mjs:205` | `fetch(` | SAFE | Unit test renders the owner route with a synthetic Request; no external fetch is performed. | Info |
+| `tools/model3-tests.mjs:239` | `fetch(` | SAFE | Unit test creates a synthetic admin login request with a test-only token fixture and mocked D1. | Info |
+| `tools/model3-tests.mjs:242` | `fetch(` | SAFE | Unit test checks a valid synthetic admin session against mocked D1. | Info |
+| `tools/model3-tests.mjs:244` | `fetch(` | SAFE | Unit test checks rejection of a tampered synthetic admin session. | Info |
+| `tools/model3-tests.mjs:246` | `fetch(` | SAFE | Unit test checks rejection of an expired synthetic admin session. | Info |
+| `tools/model3-tests.mjs:247` | `fetch(` | SAFE | Unit test performs a second synthetic login to test session revocation. | Info |
+| `tools/model3-tests.mjs:249` | `fetch(` | SAFE | Unit test performs a synthetic logout request and asserts success. | Info |
+| `tools/model3-tests.mjs:251` | `fetch(` | SAFE | Unit test confirms a revoked synthetic session cannot access the admin route. | Info |
+| `tools/model3-tests.mjs:285` | `fetch(` | SAFE | Unit test sends a synthetic payment-verification request through the Worker with mocked D1 state. | Info |
+| `tools/model3-tests.mjs:303` | `fetch(` | SAFE | Health unit test invokes Worker with mock ASSETS, DB and queue bindings. | Info |
+| `tools/model3-tests.mjs:340` | `fetch(` | SAFE | Concurrency unit test sends six synthetic create-offer requests through the Worker and mocked D1; no real network is used. | Info |
+| `tools/model3-tests.mjs:347` | `fetch(` | SAFE | Unit test retries the same synthetic offer-create request with the same idempotency key and asserts the cached replay. | Info |
+| `tools/model3-tests.mjs:351` | `fetch(` | SAFE | Unit test sends a changed synthetic offer payload with the same idempotency key and asserts HTTP 409 with no additional writes. | Info |
+| `tools/model3-tests.mjs:356` | `fetch(` | SAFE | Unit test updates a synthetic offer through the Worker and mock D1. | Info |
+| `tools/model3-tests.mjs:358` | `fetch(` | SAFE | Unit test disables a synthetic offer through the Worker and mock D1. | Info |
+| `tools/model3-tests.mjs:360` | `fetch(` | SAFE | Unit test confirms an invalid synthetic owner token is denied. | Info |
+| `tools/model3-tests.mjs:387` | `fetch(` | SAFE | Payment-intent unit test creates a pending synthetic payment order with a fixed VPA fixture and mock D1. | Info |
+| `tools/model3-tests.mjs:389` | `fetch(` | SAFE | UTR submission unit test uses a synthetic payment reference and mock D1; entitlement remains pending. | Info |
+| `tools/model3-tests.mjs:391` | `fetch(` | SAFE | Duplicate synthetic UTR unit test expects conflict and no entitlement activation. | Info |
+| `tools/model3-tests.mjs:405` | `fetch(` | SAFE | Owner-payment test asserts unauthenticated synthetic verification does not write to mock D1. | Info |
+| `tools/model3-tests.mjs:406` | `fetch(` | SAFE | Owner-payment test asserts missing UTR blocks synthetic verification without writes to mock D1. | Info |
+| `tools/model3-tests.mjs:408` | `fetch(` | SAFE | Owner-payment test performs synthetic verification after the fixture supplies UTR; mock D1 only. | Info |
+| `tools/model3-tests.mjs:415` | `fetch(` | SAFE | Owner-payment test performs synthetic reversal and asserts entitlement revocation using mock D1. | Info |
+| `tools/model3-tests.mjs:425` | `fetch(` | SAFE | Health test invokes Worker directly with a synthetic request and empty ASSETS binding. | Info |
+| `tools/model3-tests.mjs:427` | `fetch(` | SAFE | Root asset failure test invokes Worker directly with a synthetic Request and asserts fail-closed 503. | Info |
+| `tools/model3-tests.mjs:437` | `fetch(` | SAFE | Disabled-offer test invokes Worker directly with a mock D1 row and verifies no private offer content leaks. | Info |
+| `tools/model3-tests.mjs:445` | `fetch(` | SAFE | Deleted-offer test invokes Worker directly with mock D1 returning no row. | Info |
+| `tools/model3-tests.mjs:451` | `fetch(` | SAFE | Route-contract regression invokes the Worker with synthetic same-origin Requests and mocked ASSETS; no external network request. | Info |
+| `tools/model3-tests.mjs:478` | `fetch(` | SAFE | Disabled-offer regression invokes the Worker with a fixed synthetic slug and a mocked D1 row; no customer data or external request. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:291` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:321` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
