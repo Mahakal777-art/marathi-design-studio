@@ -833,7 +833,7 @@ function closeModal() {
 function openModal(type, trigger = null) {
   const content = {
     about: "<h2>आमच्याबद्दल</h2><p>मराठी डिझाईन स्टुडिओमध्ये सुविचार, बायोडाटा, आमंत्रण आणि व्यवसाय पोस्टर एकाच ठिकाणी तयार करता येतात. <a href='/about.html'>MDS विषयी सविस्तर वाचा</a>.</p>",
-    privacy: "<h2>गोपनीयता धोरण</h2><p>स्थानिक डिझाईन्स, प्रकाशित ऑफर्स, वापर मोजमाप आणि जाहिरात भागीदारांबद्दल संपूर्ण माहिती <a href='/privacy.html'>गोपनीयता धोरणात</a> दिली आहे.</p>",
+    privacy: "<h2>गोपनीयता धोरण</h2><p>स्थानिक डिझाईन्स, प्रकाशित ऑफर्स, वापर मोजमाप आणि जाहिरात भागीदारांबद्दल संपूर्ण माहिती <a href='/privacy.html'>गोपनीयता धोरणात</a> दिली आहे. Cloudflare ही सेवा पुरवठादार कंपनी आहे; Google Fonts ही बाह्य सेवा आहे.</p>",
     terms: "<h2>वापराच्या अटी</h2><p>डिझाईन्स, सार्वजनिक ऑफर्स आणि UPI पडताळणीसाठी <a href='/terms.html'>पूर्ण वापराच्या अटी वाचा</a>.</p>",
     contact: "<h2>संपर्क</h2><p>तांत्रिक अडचणींसाठी <a href='https://github.com/Mahakal777-art/marathi-design-studio/issues' target='_blank' rel='noopener noreferrer'>MDS issue tracker</a> वापरा. सार्वजनिक संदेशात UTR, OTP, फोन, पासवर्ड किंवा वैयक्तिक माहिती देऊ नका.</p>"
   };;
