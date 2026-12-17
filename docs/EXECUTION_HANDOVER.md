@@ -1651,3 +1651,12 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - Updated only the local E2E harness to wait for the dashboard status to report exactly one loaded record after selecting the Verified filter, before locating/clicking the Verify action.
 - No production UI, Worker/payment logic, schema, credentials, acceptance criteria or deployed resources changed.
 - Next gate: rerun CI/security; require Verify, Reverse, final D1 state, audit/entitlement checks and logout/session revocation to pass.
+
+
+## Checkpoint 13 — 2026-12-17 — M310 owner filter status locator correction
+
+- Run #223 confirmed the asynchronous filter wait was added, but the test targeted `#dashboardStatus`, which belongs to the separate static owner page and is not present in the Worker-owned `/owner` HTML.
+- The Worker-owned owner console uses `#status`; its source sets the exact completion text to `N record(s) loaded.` after replacing the payment list.
+- Corrected only the local E2E test locator to wait for `#status` to contain `1 record(s) loaded.` after selecting the Verified filter.
+- No Worker/owner UI, API, payment state machine, D1 schema, acceptance criteria, or deployed resource was modified.
+- Retest from a fresh disposable local D1 is required; this is not yet a PASS.
