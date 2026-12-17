@@ -1259,8 +1259,16 @@ def main():
         check("premium features, pricing cards, Marathi copy and 360/390/414 mobile layout", premium_landing_pricing_and_mobile, page)
 
         def adsense_loader_and_ad_safety():
-            assert page.locator('script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"]').count() == 1, "AdSense loader must occur exactly once"
-            assert page.locator('head script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"][crossorigin="anonymous"]').count() == 1
+            production_ads = page.evaluate("() => location.hostname === 'marathi-design-studio-full.pages.dev'")
+            loader = page.locator('script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"]')
+            verification = page.locator('meta[name="google-adsense-account"][content="ca-pub-4183895966428727"]')
+            if production_ads:
+                assert loader.count() == 1, "production AdSense loader must occur exactly once"
+                assert page.locator('head script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"][crossorigin="anonymous"]').count() == 1
+                assert verification.count() == 1, "production verification meta must occur exactly once"
+            else:
+                assert loader.count() == 0, "preview/local hosts must not load production AdSense"
+                assert verification.count() == 0, "preview/local hosts must not expose production verification meta"
             old_publisher = "633648706920" + "5388"
             assert page.locator(f'script[src*="{old_publisher}"]').count() == 0
             expect(page.locator("#ad-landing-reserved")).to_be_visible()
