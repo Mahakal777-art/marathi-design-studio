@@ -100,7 +100,6 @@ test("404 and non-HTML responses are not rewritten", async () => {
 });
 
 test("publisher file, crawler rules, sitemap and content pages match the production identity", async () => {
-  assert.match(routesText, /"\\/guides"/);
   const [ads, robotsText, sitemapText, indexText, routesText, privacyText, termsText, aboutText, guidesText] = await Promise.all([
     readFile(new URL("ads.txt", root), "utf8"),
     readFile(new URL("robots.txt", root), "utf8"),
@@ -112,6 +111,7 @@ test("publisher file, crawler rules, sitemap and content pages match the product
     readFile(new URL("about.html", root), "utf8"),
     readFile(new URL("guides.html", root), "utf8")
   ]);
+  assert.ok(JSON.parse(routesText).include.includes("/guides"));
   assert.equal(ads.trim(), "google.com, " + publisher + ", DIRECT, f08c47fec0942fa0");
   assert.match(robotsText, /Sitemap: https:\/\/marathi-design-studio-full\.pages\.dev\/sitemap\.xml/);
   assert.doesNotMatch(robotsText, /Disallow:\s*\/ads\.txt/);
