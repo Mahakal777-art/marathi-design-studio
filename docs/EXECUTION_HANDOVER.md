@@ -1669,3 +1669,31 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - The Reverse action is now checked by confirming the row disappears from the Verified filter after its automatic refresh.
 - These are test-harness ordering/assertion changes only. No Worker UI/API, payment transition logic, D1 schema, acceptance criteria, owner credentials, live bank data, or deployed resource was changed.
 - Fresh disposable Wrangler-local D1 execution is required; M310 remains incomplete until browser, independent D1, audit-event, entitlement, and logout/session assertions all pass.
+
+## Checkpoint 18 — 2026-12-17 — M310.2 authenticated owner-console local E2E PASS
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested/deployed SHA:** `7683a7836aa49777c5e4aa3a51996d1160259d3f`  
+**Workflow:** [Run #225](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50130924899) — **SUCCESS**.
+
+### M310.2 — authenticated owner-console actions against disposable local D1
+
+- CI used a throwaway local-only admin token and rate-limit salt in temporary `worker/.dev.vars`; the script refused to overwrite an existing file and removed its created file in cleanup. Wrangler ran with `--local` and a disposable temporary persistence directory. No remote/preview/production D1 was used by this test.
+- Two synthetic pending ₹99 INR payment orders and one synthetic offer/business were seeded locally.
+- Browser login succeeded; the payment dashboard stayed hidden before authentication; both orders loaded; a 64-character short-lived session token was stored in the browser tab; the raw admin token was not stored.
+- Owner Reject moved the first pending order to rejected; Verify moved the second to verified; Reverse/revoke changed it to reversed. Pending/verified/rejected/reversed/all filters returned expected rows after each refresh.
+- Logout returned to the login screen. The old session then received HTTP 403 and a no-store response.
+- Independent local D1 assertions passed: rejected and reversed payment states, zero entitlement for rejected order, verified entitlement revoked after reversal, payment events for rejection/verification/reversal, three owner audit events, zero active admin sessions after logout, and no raw session token persisted in the session hash column.
+- Result: **29 PASS assertions**, `OWNER CONSOLE LOCAL AUTHENTICATED E2E: PASS`; CI browser suite **57 PASS / 0 FAIL / 0 BLOCKED**.
+- CI unit/source/route/model tests and required security audit passed. Static-pattern inventory: **88 reviewed / 0 undispositioned**, negative validator regression PASS; npm audit, Gitleaks working-tree/full-history, Semgrep and OSV-Scanner all exited 0.
+- Preview Worker/Pages deployment and post-deploy checks passed on the same SHA. Preview Pages: https://2e2ef515.marathi-design-studio-preview.pages.dev  
+  Preview Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Pages runtime/security: 43 paths / 0 failures. A116 PASS. M314 deployed owner-console browser PASS. Route matrix: 77 static assets and 12 method routes; 0 failures, 0 blocked; exact Worker/Pages SHA match.
+- Evidence: `artifacts/owner-console-local-e2e.json` and `artifacts/owner-console-local-e2e.png` in CI artifact `marathi-design-studio-ci-50130924899` (ID `17153670473`). Preview checks are in artifact ID `17153406298`.
+- **M310.2 synthetic local owner lifecycle: PASS.** This does not certify real bank-credit verification. A submitted UTR is still only a customer claim; the owner must independently inspect the receiving bank/UPI account before verifying. No real customer money, bank statement or production admin secret was used.
+
+### Release boundary
+
+- One-time Model 3 public offer/analytics/UPI-pending E2E was skipped in #225 because the one-time commit marker was absent; Run #213 remains separate evidence for its 41-assertion preview lifecycle.
+- No `main` or production Worker/Pages/D1/secret/configuration was modified. A001–A127 certification and production promotion remain separate release gates.
