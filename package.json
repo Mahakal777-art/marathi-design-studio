@@ -9,6 +9,7 @@
     "test": "node tools/verify.mjs && node --test tools/unit-tests.mjs && npm run test:adsense",
     "test:browser": "python tools/browser-tests.py",
     "test:model3": "node --test tools/model3-tests.mjs",
-    "test:adsense": "node --test tools/adsense-tests.mjs"
+    "test:adsense": "node --test tools/adsense-tests.mjs",
+    "build:full": "node tools/build-full.mjs"
   }
 }
