@@ -145,3 +145,39 @@ GitHub Actions [run #151](https://github.com/Mahakal777-art/marathi-design-studi
 - GATE-8's deployed A116, Worker smoke, security-header and route-matrix checks have new PASS evidence, but the broader offline/update/physical-device acceptance is not certified by these checks.
 - Production remains **NO-GO**. The Worker and D1 used here are preview resources. No separate production Worker, D1, queues/DLQ, secrets, production Pages service binding, custom domain/route or production backup environment was provisioned. Owner policy decisions (support, retention/deletion, refunds/reversals, pricing and tax treatment) also remain open.
 - No main merge, production deployment, production resource creation or production configuration change was performed.
+
+
+## Addendum — 2026-12-17 current resource and preview verification
+
+This addendum supersedes the earlier snapshot above where it stated that no separate production Worker/D1/queue/Pages service binding existed. The earlier statement was accurate for that snapshot, but is no longer accurate for the current Cloudflare account state.
+
+### Current preview candidate
+
+- Candidate SHA: `313ee72b6032ecf441d3d267ab362d0cf804ef30`.
+- Pages preview deployment alias `feature-model-3-local-busine-u4yl.marathi-design-studio-preview.pages.dev`: deployment API stage success.
+- Pages `/api/health` and Worker `/api/health`: HTTP 200 and report the exact candidate SHA. Worker health reports ASSETS, D1 and analytics healthy; preview payments are enabled.
+- Preview D1 `mds-model3-preview`: migrations 0001–0005 and the expected Model 3 application tables are present. Read-only verification queries report zero rows written.
+- Preview analytics queue `mds-analytics`: consumer is attached to `marathi-design-studio-platform`, DLQ is `mds-analytics-dlq`, observed backlog is zero.
+- Live browser verification on the deployed preview: six gallery cards rendered; seven category filters rendered; hotel filter returned one card; selecting a template opened the editor; SVG text escaping rejected markup injection; mobile viewport had no horizontal overflow; PNG download completed as `poster-diwali.png`.
+
+### Current production isolation
+
+- Pages project `marathi-design-studio-full` remains on production deployment SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`.
+- Its current deployment configuration has `MDS_PLATFORM` bound to `marathi-design-studio-platform-prod`.
+- The production Worker is a separate script and remains on SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`. Its health endpoint returns HTTP 200 and reports ASSETS, DB and analytics healthy; `payments_enabled=false`.
+- Production Worker bindings reference separate `mds-prod` D1 and `mds-prod-analytics` queue. The production queue has a consumer attached to the production Worker and a separate `mds-prod-analytics-dlq`.
+- Production D1 migrations 0001–0005 and expected application tables are present. Verification was read-only; zero rows were written.
+- Secret values were not read. No production write, deployment, migration, secret change or configuration mutation was performed.
+
+### Fresh CI and acceptance integrity
+
+- PR #4 CI run [50032466207](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50032466207): success; 57 browser scenarios PASS, 0 FAIL, 0 BLOCKED. Includes all six poster gallery templates and export.
+- PR #3 CI run [50033400588](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50033400588): success; 56 browser scenarios PASS, 0 FAIL, 0 BLOCKED. It is a separate `full/v2` AdSense/privacy candidate.
+- Detailed A001–A127 register on `go/launch-readiness`: 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. Original requirement wording was compared across all 127 IDs with `release/127-acceptance-closure`: zero differences. `legacy/index.legacy.html` blob SHA matches `full/v2` exactly.
+- The root `ACCEPTANCE-GATE.md` summary was reconciled to 93 PASS / 34 BLOCKED. This does not certify the gate.
+
+### Updated release decision
+
+The prior P0 finding about the absence of separate production Worker/D1/queue resources and a Pages production service binding is superseded by the observations above. However, **production remains NO-GO**: production still serves the older SHA, production payments are disabled, current candidate is only independently exercised on preview, 34 acceptance rows remain BLOCKED, and live Model 3 offer CRUD/payment/UTR/entitlement lifecycle plus the outstanding owner commercial/privacy decisions remain unverified or unresolved. Full production release is not authorized by this evidence.
+
+No A001–A127 requirement wording was changed. No main merge or production deployment was performed.
