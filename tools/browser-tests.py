@@ -691,12 +691,100 @@ def main():
             page.locator("#logoZoom").evaluate("(el) => { el.value='1.4'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
             page.locator("#bizCropModeToggle").click()
             expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "true")
+            page.locator("#preview").scroll_into_view_if_needed()
+
+            def read_business_media_state():
+                return page.evaluate("""async () => {
+                  const db = await new Promise((resolve, reject) => {
+                    const request = indexedDB.open("marathi-design-studio");
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                  });
+                  const projectId = document.querySelector("#projectSelect").value;
+                  const tx = db.transaction(["projects", "assets"], "readonly");
+                  const project = await new Promise((resolve, reject) => {
+                    const request = tx.objectStore("projects").get(projectId);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                  });
+                  const ids = project?.content?.assetIds || {};
+                  const [bizAsset, logoAsset] = await Promise.all(["biz", "logo"].map(slot =>
+                    new Promise((resolve, reject) => {
+                      const request = ids[slot] ? tx.objectStore("assets").get(ids[slot]) : null;
+                      if (!request) { resolve(null); return; }
+                      request.onsuccess = () => resolve(request.result || null);
+                      request.onerror = () => reject(request.error);
+                    })
+                  ));
+                  db.close();
+                  const layers = project?.document?.layers || [];
+                  const imageLayers = Object.fromEntries(["biz", "logo"].map(slot => {
+                    const layer = layers.find(item => item.type === "image" && item.slot === slot);
+                    return [slot, layer ? { id: layer.id, assetId: layer.assetId, x: layer.x, y: layer.y, width: layer.width, height: layer.height, zoom: layer.zoom, px: layer.px || 0, py: layer.py || 0 } : null];
+                  }));
+                  return {
+                    assetIds: { biz: ids.biz || null, logo: ids.logo || null },
+                    assets: { bizBytes: bizAsset?.blob?.size || 0, logoBytes: logoAsset?.blob?.size || 0 },
+                    state: {
+                      biz: { zoom: project?.content?.state?.biz?.zoom || 1, px: project?.content?.state?.biz?.px || 0, py: project?.content?.state?.biz?.py || 0 },
+                      logo: { zoom: project?.content?.state?.logo?.zoom || 1, px: project?.content?.state?.logo?.px || 0, py: project?.content?.state?.logo?.py || 0 }
+                    },
+                    imageLayers
+                  };
+                }""")
+
+            def crop_business_image(slot):
+                geometry = page.evaluate("""async (slot) => {
+                  const db = await new Promise((resolve, reject) => {
+                    const request = indexedDB.open("marathi-design-studio");
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                  });
+                  const id = document.querySelector("#projectSelect").value;
+                  const project = await new Promise((resolve, reject) => {
+                    const request = db.transaction("projects").objectStore("projects").get(id);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                  });
+                  db.close();
+                  const layer = (project?.document?.layers || []).find(item => item.type === "image" && item.slot === slot);
+                  const canvas = document.querySelector("#preview");
+                  const rect = canvas.getBoundingClientRect();
+                  if (!layer) return null;
+                  return {
+                    x: rect.left + (layer.x + layer.width / 2) * rect.width / canvas.width,
+                    y: rect.top + (layer.y + layer.height / 2) * rect.height / canvas.height
+                  };
+                }""", slot)
+                assert geometry, f"{slot} image layer missing before crop drag"
+                page.mouse.move(geometry["x"], geometry["y"])
+                page.mouse.down()
+                page.mouse.move(geometry["x"] + 18, geometry["y"] + 12, steps=3)
+                page.mouse.up()
+                page.wait_for_timeout(180)
+
+            crop_business_image("biz")
+            crop_business_image("logo")
             page.locator("#bizCropModeToggle").click()
             expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "false")
             page.wait_for_timeout(650)
             page.locator("#btnUndo").click()
             page.locator("#btnRedo").click()
             page.wait_for_timeout(900)
+            media_before_reload = read_business_media_state()
+            assert media_before_reload["assetIds"]["biz"] and media_before_reload["assetIds"]["logo"], f"business photo/logo asset references missing: {media_before_reload}"
+            assert media_before_reload["assets"]["bizBytes"] > 0 and media_before_reload["assets"]["logoBytes"] > 0, f"business photo/logo bytes not stored: {media_before_reload}"
+            for slot, zoom in [("biz", 1.6), ("logo", 1.4)]:
+                state = media_before_reload["state"][slot]
+                assert abs(state["zoom"] - zoom) < 0.01, f"{slot} zoom not saved: {state}"
+                assert abs(state["px"]) > 0.001 or abs(state["py"]) > 0.001, f"{slot} crop drag was not committed: {state}"
+                assert media_before_reload["imageLayers"][slot]["assetId"] == media_before_reload["assetIds"][slot], f"{slot} image layer lost its asset reference"
+            empty_canvas_point_before_reload = page.locator("#preview").evaluate(
+                "canvas => ({x: canvas.clientWidth - 3, y: Math.round(canvas.clientHeight * 0.225)})"
+            )
+            page.locator("#preview").click(position=empty_canvas_point_before_reload)
+            page.wait_for_timeout(200)
+            preview_before_reload = page.locator("#preview").evaluate("canvas => canvas.toDataURL('image/png')")
             page.reload(wait_until="domcontentloaded")
             page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bizName")).to_have_value(long_name)
@@ -706,6 +794,18 @@ def main():
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "business editor clips horizontally at 360px"
             page.evaluate("() => document.fonts.ready")
             page.wait_for_timeout(350)
+            media_after_reload = read_business_media_state()
+            assert media_after_reload["assetIds"] == media_before_reload["assetIds"], f"business photo/logo asset references changed on reload: {media_after_reload}"
+            assert media_after_reload["assets"]["bizBytes"] > 0 and media_after_reload["assets"]["logoBytes"] > 0, f"business photo/logo bytes missing after reload: {media_after_reload}"
+            for slot in ["biz", "logo"]:
+                before_state = media_before_reload["state"][slot]
+                after_state = media_after_reload["state"][slot]
+                for key in ["zoom", "px", "py"]:
+                    assert abs(after_state[key] - before_state[key]) < 0.001, f"{slot} {key} crop state not restored: before={before_state}; after={after_state}"
+                assert media_after_reload["imageLayers"][slot]["assetId"] == media_after_reload["assetIds"][slot], f"{slot} image layer lost its asset reference after reload"
+            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+            preview_after_reload = page.locator("#preview").evaluate("canvas => canvas.toDataURL('image/png')")
+            assert preview_after_reload == preview_before_reload, "business photo/logo crop preview changed after reload"
             # The editor canvas includes selection handles; deselect before comparing the export
             # with the artwork pixels so the test compares poster content, not editor chrome.
             empty_canvas_point = page.locator("#preview").evaluate(
