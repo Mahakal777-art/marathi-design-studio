@@ -37,9 +37,10 @@ test("homepage receives ownership meta but never auto-places ads inside the edit
 });
 
 test("AdSense script is limited to the Marathi guides content page on production", async () => {
+  assert.equal(isAdContentDocument("/guides"), true);
   assert.equal(isAdContentDocument("/guides.html"), true);
   assert.equal(isAdContentDocument("/posters.html"), false);
-  const result = await run(production + "/guides.html");
+  const result = await run(production + "/guides");
   const markup = await result.text();
   assert.match(markup, /google-adsense-account/);
   assert.match(markup, /pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-4183895966428727/);
@@ -51,9 +52,9 @@ test("AdSense script is limited to the Marathi guides content page on production
 test("preview and alternate hosts strip AdSense markup and retain strict CSP", async () => {
   const source = '<!doctype html><html><head><meta name="google-adsense-account" content="' + publisher + '"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + publisher + '" crossorigin="anonymous"></script><script src="/app.mjs"></script></head><body></body></html>';
   for (const url of [
-    "https://branch.marathi-design-studio-full.pages.dev/guides.html",
-    "https://marathi-design-studio-preview.pages.dev/guides.html",
-    "http://" + ADSENSE_PRODUCTION_HOST + "/guides.html"
+    "https://branch.marathi-design-studio-full.pages.dev/guides",
+    "https://marathi-design-studio-preview.pages.dev/guides",
+    "http://" + ADSENSE_PRODUCTION_HOST + "/guides"
   ]) {
     const result = await run(url, "GET", new Response(source, { headers: { "content-type": "text/html" } }));
     const markup = await result.text();
@@ -81,7 +82,7 @@ test("Worker-owned API, offer and owner paths bypass HTML rewriting", async () =
 });
 
 test("HEAD returns guide policy headers and no HTML body", async () => {
-  const result = await run(production + "/guides.html", "HEAD");
+  const result = await run(production + "/guides", "HEAD");
   assert.equal(result.status, 200);
   assert.equal(result.headers.get("cache-control"), "no-store");
   assert.match(result.headers.get("content-security-policy"), /strict-dynamic/);
@@ -113,7 +114,7 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.equal(ads.trim(), "google.com, " + publisher + ", DIRECT, f08c47fec0942fa0");
   assert.match(robotsText, /Sitemap: https:\/\/marathi-design-studio-full\.pages\.dev\/sitemap\.xml/);
   assert.doesNotMatch(robotsText, /Disallow:\s*\/ads\.txt/);
-  for (const path of ["/", "/guides.html", "/posters.html", "/privacy.html", "/terms.html", "/about.html"]) {
+  for (const path of ["/", "/guides", "/posters", "/privacy", "/terms", "/about"]) {
     assert.ok(sitemapText.includes("https://marathi-design-studio-full.pages.dev" + path), path + " missing from sitemap");
   }
   assert.match(indexText, /rel="canonical" href="https:\/\/marathi-design-studio-full\.pages\.dev\//);

@@ -14,7 +14,7 @@ export function isVerificationDocument(pathname) {
   return pathname === "/" || pathname === "/index.html";
 }
 export function isAdContentDocument(pathname) {
-  return pathname === "/guides.html";
+  return pathname === "/guides" || pathname === "/guides.html";
 }
 export function isWorkerOwnedPath(pathname) {
   return pathname === "/owner" || pathname.startsWith("/owner/") ||

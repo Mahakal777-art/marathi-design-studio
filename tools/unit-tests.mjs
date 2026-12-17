@@ -527,10 +527,10 @@ test("Pages Functions routing includes AdSense documents and keeps dynamic API, 
   const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
   assert.deepEqual(routes, {
     version: 1,
-    include: ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/index.html", "/guides.html"],
+    include: ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/index.html", "/guides", "/guides.html"],
     exclude: []
   });
-  for (const path of ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/index.html", "/guides.html"]) {
+  for (const path of ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/index.html", "/guides", "/guides.html"]) {
     assert.ok(routes.include.includes(path), "Pages Functions must execute for " + path);
   }
 });

@@ -7,7 +7,8 @@
     "/owner/*",
     "/",
     "/index.html",
-    "/guides.html"
+    "/guides.html",
+    "/guides"
   ],
   "exclude": []
 }

@@ -6,7 +6,9 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -22,6 +24,7 @@ RUNTIME_PATHS = [
     "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
     "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
     "/js/studios/business.mjs", "/js/studios/registry.mjs",
+    "/posters", "/guides", "/about", "/privacy", "/terms",
     "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html",
     "/css/poster-gallery.css", "/css/content-pages.css", "/js/poster-gallery.mjs",
     "/js/core/poster-templates.mjs", "/ads.txt", "/robots.txt", "/sitemap.xml", "/build-info.json",
@@ -58,6 +61,21 @@ def fetch(base_url: str, path: str) -> dict:
         return {"path": path, "requested_url": url, "status": 0, "bytes": 0, "error": str(error)}
 
 
+
+def fetch_when_ready(base_url: str, path: str, attempts: int = 12, delay_seconds: float = 5.0) -> dict:
+    """Wait for a fresh Pages deployment to propagate to the requested edge path."""
+    result = {}
+    for attempt in range(attempts):
+        result = fetch(base_url, path)
+        if result.get("status") == 200 and result.get("bytes", 0) > 0:
+            return result
+        if result.get("status") not in (0, 404, 429, 500, 502, 503, 504):
+            return result
+        if attempt + 1 < attempts:
+            time.sleep(delay_seconds)
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True)
@@ -68,7 +86,7 @@ def main() -> int:
 
     failures: list[str] = []
     results: list[dict] = []
-    root = fetch(args.base_url, "/")
+    root = fetch_when_ready(args.base_url, "/")
     root_body = root.pop("body", b"")
     root_headers = root.pop("headers", {})
     if root.get("status") != 200:
@@ -99,7 +117,7 @@ def main() -> int:
             failures.append(f"CSP directive missing: {directive}")
 
     for path in RUNTIME_PATHS[1:]:
-        item = fetch(args.base_url, path)
+        item = fetch_when_ready(args.base_url, path) if path == "/index.html" else fetch(args.base_url, path)
         body = item.pop("body", b"")
         headers = item.pop("headers", {})
         results.append(item)
@@ -107,7 +125,7 @@ def main() -> int:
             failures.append(f"{path} returned HTTP {item.get('status')}")
         if item.get("bytes", 0) <= 0:
             failures.append(f"{path} returned an empty response")
-        if path in {"/", "/index.html", "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"}:
+        if path in {"/", "/index.html", "/posters", "/guides", "/about", "/privacy", "/terms", "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"}:
             lowered = body.lower()
             robots_marker = b'<meta name="robots" content="noindex, nofollow">' if args.mode == "preview" else b'<meta name="robots" content="index, follow">'
             if robots_marker not in lowered:
@@ -115,7 +133,7 @@ def main() -> int:
             if args.mode == "preview":
                 if b"adsbygoogle.js" in lowered or b"google-adsense-account" in lowered:
                     failures.append(f"{path} unexpectedly includes AdSense markup on the preview host")
-            elif path == "/guides.html":
+            elif path in ("/guides", "/guides.html"):
                 if b"google-adsense-account" not in lowered or b"adsbygoogle.js" not in lowered:
                     failures.append("Production /guides.html must contain the AdSense publisher meta and script")
                 if b'nonce="' not in lowered:
@@ -127,6 +145,19 @@ def main() -> int:
                 failures.append(f"AdSense script must not be placed on {path}")
             elif path == "/" and b"google-adsense-account" not in lowered:
                 failures.append("Production homepage is missing the AdSense publisher ownership meta tag")
+        canonical_paths = {
+            "/": "https://marathi-design-studio-full.pages.dev/",
+            "/posters": "https://marathi-design-studio-full.pages.dev/posters",
+            "/guides": "https://marathi-design-studio-full.pages.dev/guides",
+            "/about": "https://marathi-design-studio-full.pages.dev/about",
+            "/privacy": "https://marathi-design-studio-full.pages.dev/privacy",
+            "/terms": "https://marathi-design-studio-full.pages.dev/terms",
+        }
+        if path in canonical_paths:
+            match = re.search(rb'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)', lowered)
+            actual_canonical = match.group(1).decode("utf-8", "replace") if match else ""
+            if actual_canonical != canonical_paths[path]:
+                failures.append(f"{path} has incorrect canonical URL: {actual_canonical!r}")
         if path == "/ads.txt" and body.strip() != b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0":
             failures.append("/ads.txt does not match the configured AdSense publisher")
         if path == "/sitemap.xml" and b"https://marathi-design-studio-full.pages.dev/" not in body:
