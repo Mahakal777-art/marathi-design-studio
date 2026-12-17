@@ -24,7 +24,7 @@ RUNTIME_PATHS = [
     "/js/studios/business.mjs", "/js/studios/registry.mjs",
     "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html",
     "/css/poster-gallery.css", "/css/content-pages.css", "/js/poster-gallery.mjs",
-    "/js/core/poster-templates.mjs", "/ads.txt", "/robots.txt", "/sitemap.xml",
+    "/js/core/poster-templates.mjs", "/ads.txt", "/robots.txt", "/sitemap.xml", "/build-info.json",
 ]
 REQUIRED_SECURITY_HEADERS = [
     "content-security-policy", "strict-transport-security",
@@ -63,6 +63,7 @@ def main() -> int:
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--commit", default=os.environ.get("GITHUB_SHA", "unknown"))
     parser.add_argument("--output", default="deployment-verification.json")
+    parser.add_argument("--mode", choices=("preview", "production"), default="preview")
     args = parser.parse_args()
 
     failures: list[str] = []
@@ -88,7 +89,7 @@ def main() -> int:
     for path in RUNTIME_PATHS[1:]:
         item = fetch(args.base_url, path)
         body = item.pop("body", b"")
-        item.pop("headers", None)
+        headers = item.pop("headers", {})
         results.append(item)
         if item.get("status") != 200:
             failures.append(f"{path} returned HTTP {item.get('status')}")
@@ -96,19 +97,41 @@ def main() -> int:
             failures.append(f"{path} returned an empty response")
         if path in {"/", "/index.html", "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"}:
             lowered = body.lower()
-            if b'<meta name="robots" content="noindex, nofollow">' not in lowered:
-                failures.append(f"{path} must be noindex in the preview deployment")
-            if b"adsbygoogle.js" in lowered or b"google-adsense-account" in lowered:
-                failures.append(f"{path} unexpectedly includes AdSense markup on the preview host")
+            robots_marker = b'<meta name="robots" content="noindex, nofollow">' if args.mode == "preview" else b'<meta name="robots" content="index, follow">'
+            if robots_marker not in lowered:
+                failures.append(f"{path} has incorrect robots indexing policy for {args.mode}")
+            if args.mode == "preview":
+                if b"adsbygoogle.js" in lowered or b"google-adsense-account" in lowered:
+                    failures.append(f"{path} unexpectedly includes AdSense markup on the preview host")
+            elif path == "/guides.html":
+                if b"google-adsense-account" not in lowered or b"adsbygoogle.js" not in lowered:
+                    failures.append("Production /guides.html must contain the AdSense publisher meta and script")
+                if b'nonce="' not in lowered:
+                    failures.append("Production /guides.html AdSense script is missing a CSP nonce")
+                guide_csp = headers.get("content-security-policy", "")
+                if "strict-dynamic" not in guide_csp or "pagead2.googlesyndication.com" not in guide_csp:
+                    failures.append("Production /guides.html CSP does not permit the nonce-based AdSense loader")
+            elif b"adsbygoogle.js" in lowered:
+                failures.append(f"AdSense script must not be placed on {path}")
+            elif path == "/" and b"google-adsense-account" not in lowered:
+                failures.append("Production homepage is missing the AdSense publisher ownership meta tag")
         if path == "/ads.txt" and body.strip() != b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0":
             failures.append("/ads.txt does not match the configured AdSense publisher")
         if path == "/sitemap.xml" and b"https://marathi-design-studio-full.pages.dev/" not in body:
             failures.append("/sitemap.xml must use the canonical full-site hostname")
+        if path == "/build-info.json":
+            try:
+                info = json.loads(body)
+                if info.get("mode") != args.mode or info.get("commit_sha") != args.commit:
+                    failures.append("build-info.json mode or commit SHA does not match the deployment")
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                failures.append("build-info.json is not valid JSON")
 
     report = {
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "commit": args.commit,
         "base_url": args.base_url,
+        "mode": args.mode,
         "runtime_paths_checked": len(RUNTIME_PATHS),
         "security_headers": {name: root_headers.get(name, "") for name in REQUIRED_SECURITY_HEADERS},
         "csp_directives_checked": [
@@ -123,7 +146,7 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: report[key] for key in (
-        "status", "commit", "base_url", "runtime_paths_checked", "failure_count", "failures"
+        "status", "mode", "commit", "base_url", "runtime_paths_checked", "failure_count", "failures"
     )}, indent=2))
     return 1 if failures else 0
 
