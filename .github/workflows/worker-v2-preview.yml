@@ -91,6 +91,32 @@ jobs:
             --var "PAYMENTS_ENABLED:false" \
             --message "Isolated MDS V2 preview $BUILD_SHA"
 
+      - name: Provision isolated V2 rate-limit secret
+        working-directory: worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          value="$(openssl rand -hex 32)"
+          echo "::add-mask::$value"
+          printf '%s' "$value" | npx --yes wrangler@4.135.0 secret put RATE_LIMIT_SALT --config wrangler.v2-preview.toml
+          unset value
+          echo "PASS: dedicated V2 rate-limit secret provisioned."
+
+      - name: Provision optional V2 owner verification secret
+        working-directory: worker
+        shell: bash
+        env:
+          ADMIN_VERIFICATION_TOKEN: ${{ secrets.MDS_V2_ADMIN_VERIFICATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ADMIN_VERIFICATION_TOKEN" ]; then
+            echo "::add-mask::$ADMIN_VERIFICATION_TOKEN"
+            printf '%s' "$ADMIN_VERIFICATION_TOKEN" | npx --yes wrangler@4.135.0 secret put ADMIN_VERIFICATION_TOKEN --config wrangler.v2-preview.toml
+            echo "PASS: dedicated V2 owner verification secret provisioned."
+          else
+            echo "BLOCKED: MDS_V2_ADMIN_VERIFICATION_TOKEN repository secret is not configured; owner console authentication is not enabled."
+          fi
+
       - name: Verify V2 Worker runtime and assets
         shell: bash
         run: |
