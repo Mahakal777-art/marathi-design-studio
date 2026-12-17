@@ -23,6 +23,7 @@ const DIRECTORIES = ["css", "js", "assets", "functions"];
 const PUBLIC_FILES = [
   ["public/robots.txt", "robots.txt"],
   ["public/sitemap.xml", "sitemap.xml"],
+  ["public/ads.txt", "ads.txt"],
   ["public/og-image.png", "og-image.png"]
 ];
 const PUBLIC_HTML = new Set(["index.html", "studio.html", "privacy.html"]);
