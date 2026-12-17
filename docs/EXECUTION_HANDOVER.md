@@ -546,6 +546,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:609` | `fetch(` | SAFE | Admin payment-action rate-limit coverage invokes a synthetic POST Request with mocked D1/session state; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:626` | `fetch(` | SAFE | Disabled-payments coverage invokes a synthetic offer payment-intent Request against mocked D1; no external payment provider or outbound request is used. | Info |
 | `tools/model3-tests.mjs:628` | `fetch(` | SAFE | Disabled-payments QR coverage invokes a synthetic QR Request against mocked D1; no external payment provider or outbound request is used. | Info |
+| `tools/model3-tests.mjs:670` | `fetch(` | SAFE | Public-offer route regression invokes the in-process Worker using a synthetic same-origin Request and mocked D1 row; it does not issue an outbound network request. | Info |
 | `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:315` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
