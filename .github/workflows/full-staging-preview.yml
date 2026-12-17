@@ -165,6 +165,7 @@ jobs:
           worker_health = json.loads(worker_health_body)
           assert worker_health.get("commit_sha") == expected, worker_health
           assert worker_health.get("assets") is True and worker_health.get("db") is True and worker_health.get("analytics") is True, worker_health
+          assert worker_health.get("payments_enabled") is False, "Preview payments must remain disabled."
           print("PASS: Pages and Worker exact SHA; gallery routes, assets, noindex and service bindings verified.")
           PY
 
