@@ -15,6 +15,10 @@ const requiredFiles = [
   "manifest.webmanifest",
   "sw.js",
   "_headers",
+  "functions/_middleware.js",
+  "public/ads.txt",
+  "public/robots.txt",
+  "public/sitemap.xml",
   "assets/icons/icon.svg",
   "css/app.css",
   "css/experience.css",
@@ -32,6 +36,7 @@ const requiredFiles = [
 
 const jsFiles = [
   "sw.js",
+  "functions/_middleware.js",
   "js/app.mjs",
   "js/v1.mjs",
   "js/core/geometry.mjs",
