@@ -47,3 +47,19 @@
 - Physical-device, actual print-to-PDF and two-version service-worker update acceptance remain open.
 
 **Production remains NO-GO.** No production deployment, migration, D1 write, secret change, main merge or production configuration change was performed.
+
+
+## Addendum — 2026-12-17 production workflow incident
+
+This addendum supersedes earlier statements in this file that Production remained entirely unchanged.
+
+- PR #3 was merged into `full/v2` at `2b0faba31f4f0fdb2603aacb4b02944d72d46cad`. A push-triggered production-candidate workflow then ran as GitHub Actions run [50042784820](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50042784820).
+- The workflow applied its production D1 migration step, deployed the production Worker, wrote the configured production Worker secrets, and deployed Pages project `marathi-design-studio-full`.
+- Production candidate smoke passed health, owner unauthenticated denial, synthetic offer create/update/public render/QR, payments-disabled behavior and exact-ID cleanup. Cleanup reported zero residue for the synthetic test IDs; no payment order or UTR was created.
+- The final V1 smoke failed at the sitemap assertion. The check expected `https://marathi-design-studio.pages.dev/`, but the deployed sitemap returned `https://marathi-design-studio-full.pages.dev/`.
+- The workflow automatically restored the previous Worker version. Current production Worker health reports SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`, healthy ASSETS/DB/analytics and payments disabled.
+- Pages did not roll back. Current Pages deployment `73218022-cc6a-492c-a767-f8a1ef26a6d2` serves SHA `2b0faba31f4f0fdb2603aacb4b02944d72d46cad` in production mode. Production Pages and Worker therefore currently have different SHAs.
+- Current production root returns HTTP 200 and the V1 poster-maker page. `/posters` and `/posters.html` both return HTTP 404. The six-template gallery is not in Production.
+- Production D1 `mds-prod` currently reports migrations 0001–0005. The synthetic offer cleanup was successful; no live payment/UTR or entitlement activation occurred.
+
+No manual production rollback or further production write was performed after this workflow. Do not run another production deployment as part of this staging task. All further candidate work must use `release/mds-full-staging` and its preview-only workflow. Production remains NO-GO until the Pages/Worker SHA mismatch is resolved through an explicitly authorized recovery and the candidate passes the complete gates.
