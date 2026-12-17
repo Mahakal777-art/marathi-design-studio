@@ -83,7 +83,7 @@ jobs:
       - name: Install deterministic project and browser dependencies
         run: |
           npm ci
-          python -m pip install --disable-pip-version-check -r requirements-test.txt
+          python -m pip install --disable-pip-version-check -r requirements-ci.txt
           python -m playwright install chromium
 
       - name: Verify additive migration policy and preview D1 migration 0005
