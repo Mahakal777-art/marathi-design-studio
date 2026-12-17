@@ -7,7 +7,7 @@ import worker, {
   createUpiPaymentUri,
   assetCspNonceFor
 } from "../worker/src/index.mjs";
-import { ADSENSE_CLIENT, ADSENSE_PRODUCTION_HOST, onRequest as middlewareOnRequest } from "../functions/_middleware.js";
+import { ADSENSE_CLIENT, ADSENSE_PRODUCTION_HOST, isAdsenseProductionHost, onRequest as middlewareOnRequest } from "../functions/_middleware.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -27,6 +27,8 @@ test("AdSense publisher ID is correct and the old ID is absent everywhere", () =
   const oldPublisher = "633648706920" + "5388";
   for (const source of sources) assert.ok(!source.includes(oldPublisher), "old publisher ID must not remain");
   assert.equal(ADSENSE_PRODUCTION_HOST, "marathi-design-studio-full.pages.dev");
+  assert.equal(isAdsenseProductionHost(ADSENSE_PRODUCTION_HOST, "https:"), true);
+  assert.equal(isAdsenseProductionHost(ADSENSE_PRODUCTION_HOST, "http:"), false);
   assert.equal((indexHtml.match(/adsbygoogle\.js\?client=/g) || []).length, 0, "shared HTML must not load AdSense on preview hosts");
   assert.ok(!indexHtml.includes("google-adsense-account"), "verification tag must be injected by the production host middleware");
   assert.ok(!ownerHtml.includes("adsbygoogle"), "owner.html must not load AdSense");
@@ -141,6 +143,7 @@ test("worker static root and index get public nonce CSP; ads.txt gets text/plain
   assert.equal(assetCspNonceFor("/", ADSENSE_PRODUCTION_HOST), "public");
   assert.equal(assetCspNonceFor("/index.html", ADSENSE_PRODUCTION_HOST), "public");
   assert.equal(assetCspNonceFor("/", "preview.pages.dev"), "strict");
+  assert.equal(assetCspNonceFor("/", ADSENSE_PRODUCTION_HOST, "http:"), "strict");
   assert.equal(assetCspNonceFor("/owner.html", ADSENSE_PRODUCTION_HOST), "strict");
   for (const path of ["/", "/index.html"]) {
     const response = await worker.fetch(new Request("https://" + ADSENSE_PRODUCTION_HOST + path), env);
