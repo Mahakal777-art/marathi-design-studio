@@ -1296,6 +1296,25 @@ def main():
                 offline_page.reload(wait_until="domcontentloaded", timeout=15000)
                 offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
                 assert offline_page.evaluate("!!navigator.serviceWorker.controller"), "service worker must control the offline page"
+
+                # The standalone poster gallery is a separately routed app shell.
+                # It must be available from the install precache on the first offline visit.
+                offline_gallery_page = offline_context.new_page()
+                gallery_response = offline_gallery_page.goto(
+                    BASE_URL.rstrip("/") + "/posters.html",
+                    wait_until="domcontentloaded",
+                    timeout=10000,
+                )
+                assert gallery_response is not None and gallery_response.status == 200, (
+                    f"poster gallery must open from the offline precache; "
+                    f"response={gallery_response.status if gallery_response else None}"
+                )
+                expect(offline_gallery_page.locator("#v1Gallery .v1-card")).to_have_count(6, timeout=10000)
+                offline_gallery_page.locator("#v1Gallery .v1-card").first.click()
+                expect(offline_gallery_page.locator("#editorView")).to_be_visible(timeout=10000)
+                expect(offline_gallery_page.locator("#posterPreview svg")).to_be_attached(timeout=10000)
+                expect(offline_gallery_page.locator("#posterForm [data-field]")).not_to_have_count(0, timeout=10000)
+
                 unknown_offline = BASE_URL.rstrip("/") + "/__offline_unknown_route__"
                 unknown_page = offline_context.new_page()
                 try:
