@@ -90,7 +90,7 @@ def main() -> int:
     elif "googlesyndication" in csp:
         failures.append("Preview/local CSP must not enable AdSense origins")
     nonce_match = re.search(r"'nonce-([a-f0-9]{32})'", csp)
-    script_tags = re.findall(rb"<script\\b[^>]*>", root_body, flags=re.I)
+    script_tags = re.findall(rb"<script\b[^>]*>", root_body, flags=re.I)
     if not nonce_match:
         failures.append("CSP missing a per-response 128-bit nonce")
     else:
@@ -101,7 +101,7 @@ def main() -> int:
             if b'nonce="' + nonce + b'"' not in tag:
                 failures.append("Homepage script tag missing matching CSP nonce: " + tag[:120].decode("utf-8", "replace"))
     loader_tags = [tag for tag in script_tags if b"adsbygoogle.js?client=ca-pub-" in tag]
-    meta_tags = re.findall(rb"<meta\\b(?=[^>]*\\bname=[\"']google-adsense-account[\"'])[^>]*>", root_body, flags=re.I)
+    meta_tags = re.findall(rb"<meta\b(?=[^>]*\bname=[\"']google-adsense-account[\"'])[^>]*>", root_body, flags=re.I)
     if adsense_site:
         if len(loader_tags) != 1:
             failures.append(f"Production AdSense loader must occur exactly once (found {len(loader_tags)})")
