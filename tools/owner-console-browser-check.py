@@ -152,7 +152,7 @@ def main() -> int:
             unauth = page.request.get(BASE_URL + "/api/admin/payments?status=pending", timeout=25000)
             report["api_unauthorized_http"] = unauth.status
             require(unauth.status == 403, "payment records remain protected from unauthenticated requests", checks)
-            unauth_headers = unauth.all_headers()
+            unauth_headers = unauth.headers
             require("no-store" in unauth_headers.get("cache-control", "").lower(), "unauthenticated payment response is not cached", checks)
 
             report["page_errors"] = page_errors

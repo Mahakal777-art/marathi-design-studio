@@ -1565,3 +1565,19 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - Production promotion remains **NO-GO** pending the remaining A001–A127 acceptance evidence and owner approval of outstanding commercial/policy decisions.
 - A001–A127 certification is still separate from these preview checks; do not promote acceptance IDs solely because Issue 9 or Issue 10 sub-steps passed.
 
+
+
+## Checkpoint 10 — 2026-12-17 — M314 deployed browser harness correction
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Preview candidate:** `bdb2ed1d794b59ef121bf5b2059289510e14bb79`  
+**Workflow:** [Run #216](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50120804070).
+
+- Required CI: PASS. Existing Playwright suite: 57 PASS / 0 FAIL / 0 BLOCKED. The owner-console source regression is included and passed.
+- Required security audit: PASS. npm audit, Gitleaks current-tree/full-history, Semgrep and OSV-Scanner all exited 0. The strict static-pattern validator reviewed 87 current source matches, 0 undispositioned; its negative regression passed.
+- Preview Worker and Pages deployed from the exact candidate SHA; exact-SHA smoke, Pages runtime/security, A116 and live Worker smoke passed.
+- The new M314 browser test passed 26 checks covering owner login structure, authentication-hidden dashboard, all filters/actions, noindex/no-store/CSP, desktop/mobile horizontal overflow, local invalid-token rejection and unauthenticated API denial. The final response-header assertion exposed a test-harness API mismatch: Playwright's `APIResponse` has the `headers` property, not `all_headers()`. This was not an application failure.
+- The deployment workflow automatically rolled the preview Worker back to the captured previous version at 100% traffic; rollback step reported PASS. The route matrix was skipped due to the earlier M314 test failure. Pages remains preview-only and will be redeployed with the next candidate.
+- Fix scope: replace only the `APIResponse.all_headers()` call with the documented `APIResponse.headers` property. Do not alter the actual page `Response.all_headers()` call. Re-run the complete required CI/security and preview deployment; require M314 browser check and route audit to pass before closing the issue.
+- No main/production resource or branch was changed.
