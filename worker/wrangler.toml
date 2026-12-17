@@ -38,6 +38,7 @@ invocation_logs = true
 
 [vars]
 BUILD_SHA = "unversioned"
+PAYMENTS_ENABLED = "false"
 
 [env.production]
 name = "marathi-design-studio-platform-prod"
