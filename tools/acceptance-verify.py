@@ -6,10 +6,10 @@ machine-readable result line. Only checks that actually pass may be promoted in
 docs/A001-A127-TRACEABILITY.md.
 """
 import base64
-import io
 import json
 import os
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -200,15 +200,22 @@ def main():
             path = Path(info.value.path())
             data = path.read_bytes()
             (OUT / "download.png").write_bytes(data)
-            from PIL import Image
-            exported = Image.open(io.BytesIO(data)).convert("RGB")
-            live = Image.open(io.BytesIO(canvas_bytes)).convert("RGB")
-            ok_art = exported.size == live.size == (1080, 1080) and data[:8] == b"\x89PNG\r\n\x1a\n" and b"IEND" in data
-            record("A091", "Export contains the actual canvas artwork", ok_art, f"downloaded {path.name} {exported.size}, canvas {live.size}")
-            # The solid test photo is a single 1x1 pixel; after upload the photo box paints that colour.
-            photo_pixels = sum(1 for x in range(0, 1080, 30) for y in range(260, 560, 20)
-                               if live.getpixel((x, y)) == (139, 0, 0) or live.getpixel((x, y))[:3] == (0, 0, 0))
-            region = [live.getpixel((x, y)) for x in range(120, 960, 120) for y in range(300, 540, 60)]
+            live_size = struct.unpack(">II", canvas_bytes[16:24])
+            exported_size = struct.unpack(">II", data[16:24]) if len(data) >= 24 else (0, 0)
+            ok_art = exported_size == live_size == (1080, 1080) and data[:8] == b"\x89PNG\r\n\x1a\n" and b"IEND" in data[-16:]
+            record("A091", "Export contains the actual canvas artwork", ok_art, f"downloaded {path.name} {exported_size}, canvas {live_size}")
+            # Sample the photo area directly from the live browser canvas; this avoids Pillow
+            # and keeps the acceptance verifier on Python's standard library + Playwright.
+            region = page.locator("#preview").evaluate("""canvas => {
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              const pixels = [];
+              for (let x = 120; x < 960; x += 120) {
+                for (let y = 300; y < 540; y += 60) {
+                  pixels.push(Array.from(ctx.getImageData(x, y, 1, 1).data).slice(0, 3).join(","));
+                }
+              }
+              return pixels;
+            }""")
             uniform = len(set(region)) <= 3
             record("A092", "Export includes the correct photograph and crop", ok_art and uniform, f"photo region uniform colours={len(set(region))}, zoom applied, download {len(data)} bytes")
             tmp.unlink(missing_ok=True)
