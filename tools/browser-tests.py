@@ -1326,6 +1326,28 @@ def main():
                 expect(gallery.locator("#btnBack")).to_be_hidden()
                 expect(gallery.locator("#categoryChips [data-category]")).to_have_count(7)
                 expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(6)
+                saved_project_id = gallery.evaluate("""async () => {
+                    const [{ StudioStorage }, { createProject }] = await Promise.all([
+                        import("/js/core/storage.mjs"),
+                        import("/js/core/project-model.mjs")
+                    ]);
+                    const storage = await new StudioStorage().init();
+                    const project = createProject({ studioId: "business", title: "Gallery saved-link smoke" });
+                    await storage.saveProject(project);
+                    return project.id;
+                }""")
+                gallery.reload(wait_until="domcontentloaded")
+                saved_button = gallery.locator(f'.v1-saved-item[data-project-id="{saved_project_id}"]')
+                expect(saved_button).to_be_visible(timeout=10000)
+                saved_button.click()
+                gallery.wait_for_url(re.compile(r"/studio\\.html\\?project=" + __import__("re").escape(saved_project_id)), timeout=15000)
+                expect(gallery.locator("#projectSelect")).to_have_value(saved_project_id, timeout=15000)
+                gallery.goto(gallery_url, wait_until="domcontentloaded")
+                gallery.evaluate("""async (id) => {
+                    const { StudioStorage } = await import("/js/core/storage.mjs");
+                    const storage = await new StudioStorage().init();
+                    await storage.deleteProject(id);
+                }""", saved_project_id)
                 OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
                 gallery.screenshot(path=str(OUTPUT_DIR / "screenshots" / "poster-gallery-desktop.png"), full_page=True)
                 for category, expected in [("सण", 1), ("दुकान", 1), ("हॉटेल", 1), ("सलून", 1), ("सुविचार", 1), ("निमंत्रण", 1), ("सर्व", 6)]:
