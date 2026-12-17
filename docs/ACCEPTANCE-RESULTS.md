@@ -1,6 +1,6 @@
 # A001–A127 Acceptance Results
 
-**Release state: OPEN — 93/127 independently verified PASS (73.2%)**
+**Release state: OPEN — 92/127 currently verified PASS (72.4%)**
 
 Register validation: 127 unique acceptance IDs, A001 through A127. Current detailed traceability totals:
 
@@ -16,7 +16,7 @@ Register validation: 127 unique acceptance IDs, A001 through A127. Current detai
 
 Branch `feature/model-3-local-business-offers`, commit `386f0ed`, CI run #136 (`49373467083`, success: unit/browser, security audit and preview deploy jobs).
 
-All 13 in-app checks were executed on 2026-12-14 by `tools/acceptance-verify.py` against a local static server (`http://127.0.0.1:8765`) with headless Chromium 1.66. The script asserts each requirement in the real app and stores the observed values in `evidence/acceptance/results.json` (13 PASS, 0 FAIL). A116 was executed by `tools/module-load-check.py` against the deployed preview, which served `build-info.json` commit `386f0ed`.
+All 13 in-app checks were executed on 2026-12-14 by `tools/acceptance-verify.py` against a local static server (`http://127.0.0.1:8765`) with headless Chromium 1.66. The script asserts each requirement in the real app and stores the observed values in `evidence/acceptance/results.json` (13 PASS, 0 FAIL). A116 was previously executed by `tools/module-load-check.py` against an earlier deployed preview (`386f0ed`). That evidence is historical for the earlier SHA; A116 is currently BLOCKED until the exact full-candidate SHA is deployed and independently verified.
 
 | ID | Requirement | Observed evidence |
 |---|---|---|
@@ -31,7 +31,7 @@ All 13 in-app checks were executed on 2026-12-14 by `tools/acceptance-verify.py`
 | A091 | Export contains the actual canvas artwork | Downloaded PNG: valid signature, IEND chunk, 1080×1080, same size as the live canvas |
 | A092 | Export includes the correct photograph and crop | Uploaded photo plus zoom change rendered as a uniform photo region in the exported canvas |
 | A098 | Site-sharing control works | Mocked `navigator.share` captured the site URL, title and text |
-| A116 | Cloudflare Pages root deployment loads all modules | Run #151 preview SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`; 22/22 service-worker modules loaded; app booted; six business poster choices rendered; zero missing modules, failed requests, page errors, console errors or external font requests |
+| A116 | Cloudflare Pages root deployment loads all modules | Historical run #151 on SHA `5f63d5c7c9e3bb76010d37f447d5a260c92172ec`: 22/22 modules loaded. Not current-candidate evidence; currently BLOCKED pending exact-SHA staging deployment and browser verification. |
 | A118 | No user design data is sent to a backend | Zero non-GET requests while editing business fields |
 | A127 | Site-sharing fallback works | With `navigator.share` removed, the control opened the `https://wa.me/?text=…` fallback |
 
@@ -74,7 +74,7 @@ Screenshot evidence was captured as `artifacts/a116-preview-business.png` in the
 - `tools/route-audit.py`: PASS; 12 declared API method routes checked, zero failures, zero blocked checks; Worker and Pages-proxied Worker SHA matched.
 - Required CI and security audit jobs: PASS.
 
-This updates evidence for A116, which was already included in the existing PASS total. It does not promote any additional acceptance ID or change the register totals.
+This is historical evidence for A116 on the earlier preview SHA. It does not verify the current full-candidate SHA and does not override the current BLOCKED status.
 
 
 ## Latest deployed preview evidence — workflow run #151
@@ -93,8 +93,8 @@ This updates evidence for A116, which was already included in the existing PASS 
 - Worker/Pages route matrix: PASS; 65 static assets, 12 declared API method routes, zero failures, zero blocked checks, exact Worker/Pages SHA match.
 - Deployment evidence artifact: `mds-preview-release-5f63d5c7c9e3bb76010d37f447d5a260c92172ec` (artifact ID `16917153909`).
 
-The existing A001–A127 totals remain 93 PASS / 34 BLOCKED / 0 FAIL / 0 NOT RUN. This refreshes evidence for an already-PASS A116 and does not promote any additional acceptance ID.
+The current candidate register records 92 PASS / 35 BLOCKED / 0 FAIL / 0 NOT RUN. A116 is BLOCKED pending exact-SHA staging deployment; the older run #151 remains historical evidence only.
 
-The remaining 34 BLOCKED rows still have no executed evidence. They are physical-device, print/PDF, share-target, theme-reference, migration-failure and browser-API scenarios that no executed test covers yet. No blocked row was promoted without a real run.
+The remaining 35 BLOCKED rows still have no current-candidate executed evidence. They are physical-device, print/PDF, share-target, theme-reference, migration-failure and browser-API scenarios that no executed test covers yet. No blocked row was promoted without a real run.
 
 **A001–A127 certification remains NOT GRANTED.**
