@@ -89,8 +89,9 @@ jobs:
       - name: Verify additive migration policy and preview D1 migration 0005
         run: |
           python tools/check-additive-migrations.py
-          npx --yes wrangler@4.135.0 d1 migrations list mds-model3-preview --remote --config worker/wrangler.toml | tee artifacts-preview-d1-migrations.txt
-          grep -Fq '0005_offer_event_daily_metrics_atomic.sql' artifacts-preview-d1-migrations.txt
+          cd worker
+          npx --yes wrangler@4.135.0 d1 migrations list mds-model3-preview --remote --config wrangler.toml | tee ../artifacts-preview-d1-migrations.txt
+          grep -Fq '0005_offer_event_daily_metrics_atomic.sql' ../artifacts-preview-d1-migrations.txt
 
       - name: Capture previous preview Worker version for rollback
         id: previous_worker
@@ -108,8 +109,9 @@ jobs:
 
       - name: Deploy preview Worker from exact staging SHA
         id: worker_deploy
+        working-directory: worker
         run: |
-          npx --yes wrangler@4.135.0 deploy --config worker/wrangler.toml --var "BUILD_SHA:$BUILD_SHA" --message "MDS staging preview $BUILD_SHA" | tee artifacts-preview-worker-deploy.log
+          npx --yes wrangler@4.135.0 deploy --config wrangler.toml --var "BUILD_SHA:$BUILD_SHA" --message "MDS staging preview $BUILD_SHA" | tee ../artifacts-preview-worker-deploy.log
 
       - name: Build preview Pages bundle with noindex marker
         run: |
