@@ -493,6 +493,11 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `js/v1.mjs:272` | `fetch(` | SAFE | Fetches only bundled same-origin font assets using a file name from the fixed font manifest; no user-controlled destination is accepted. | Low |
 | `template-test.html:86` | `.innerHTML` | SAFE | Development-only template QA page (excluded from the full Pages build); inserts only SVG returned by the fixed local template renderer with static test data and XML-escaped text. | Low |
 | `tools/build-v1.mjs:63` | `XMLHttpRequest` | SAFE | Build-time static scanner regex recognizes forbidden remote API request patterns in source files; this token is data inside the validator regex and never performs a request. | Low |
+| `worker/tests/assets-binding.test.mjs:6` | `fetch(` | SAFE | Calls the in-process Worker handler with a synthetic Request and empty mock environment to verify fail-closed ASSETS behavior; no network request is made. | Info |
+| `worker/tests/assets-binding.test.mjs:22` | `fetch(` | SAFE | Defines the mock ASSETS binding's fetch method; it returns a fixed in-memory Response and performs no network request. | Info |
+| `worker/tests/assets-binding.test.mjs:32` | `fetch(` | SAFE | Calls the in-process Worker handler with a synthetic Request and mock ASSETS binding; no outbound request is made. | Info |
+| `worker/tests/assets-binding.test.mjs:46` | `fetch(` | SAFE | Calls the in-process Worker health handler with synthetic Requests and mock bindings; no external request is made. | Info |
+| `worker/tests/assets-binding.test.mjs:55` | `fetch(` | SAFE | Calls the in-process Worker health handler with synthetic Requests and mock bindings; no external request is made. | Info |
 | `js/app.mjs:853` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
 | `js/app.mjs:901` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/offer-page.mjs:3` | `fetch(` | SAFE | Relative same-origin event endpoint; slug is URL-encoded; event types are fixed in this module and Worker validates against EVENTS. | Low |
