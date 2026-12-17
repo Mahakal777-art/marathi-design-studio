@@ -2,6 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /owner
 Disallow: /api/
-Disallow: /o/
 
 Sitemap: https://marathi-design-studio-full.pages.dev/sitemap.xml
