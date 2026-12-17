@@ -1340,7 +1340,7 @@ def main():
                 saved_button = gallery.locator(f'.v1-saved-item[data-project-id="{saved_project_id}"]')
                 expect(saved_button).to_be_visible(timeout=10000)
                 saved_button.click()
-                gallery.wait_for_url(re.compile(r"/studio\\.html\\?project=" + __import__("re").escape(saved_project_id)), timeout=15000)
+                gallery.wait_for_url(re.compile(r"/studio\.html\?project=" + __import__("re").escape(saved_project_id)), timeout=15000)
                 expect(gallery.locator("#projectSelect")).to_have_value(saved_project_id, timeout=15000)
                 gallery.goto(gallery_url, wait_until="domcontentloaded")
                 gallery.evaluate("""async (id) => {
