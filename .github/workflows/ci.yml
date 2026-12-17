@@ -257,6 +257,7 @@ jobs:
         with:
           name: marathi-design-studio-ci-${{ github.run_id }}
           path: |
+            dist-full/
             artifacts/
             test-results/
             playwright-report/
