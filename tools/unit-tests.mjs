@@ -525,7 +525,7 @@ test("Pages proxy returns a controlled 502 when the Worker service binding fails
 
 test("Pages Functions routing invokes dynamic handlers for API, public offers and owner paths", async () => {
   const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
-  assert.deepEqual(routes, { version: 1, include: ["/api/*", "/o/*", "/owner", "/owner/*"], exclude: [] });
+  assert.deepEqual(routes, { version: 1, include: ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/index.html"], exclude: [] });
 });
 
 
