@@ -40,6 +40,8 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 - Production uses separate `mds-prod` D1 and `mds-prod-analytics` queue/DLQ; production Pages deployment configuration has an `MDS_PLATFORM` binding to the production Worker.
 - No production deployment, production D1 write, migration, or production resource/configuration change was performed in this verification.
 
+- Live production route check: `https://marathi-design-studio-full.pages.dev/` returns HTTP 200 and `/build-info.json` reports SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`; `/posters.html` returns HTTP 404. The six-template gallery is therefore verified on preview, not live on production.
+
 ## Remaining release blockers
 
 - 34 A001–A127 rows remain BLOCKED; physical-device, actual print-to-PDF and two-version service-worker update checks remain open.
