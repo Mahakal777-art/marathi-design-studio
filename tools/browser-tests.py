@@ -1207,6 +1207,64 @@ def main():
                 business_context.close()
         check("Design A business editor: type, instant preview, long Marathi copy, photo/logo crop, themes, undo, autosave and PNG download at 360px", business_editor_full_flow, page)
 
+        def long_marathi_business_copy_layout():
+            cases = page.evaluate("""async () => {
+              const { createStudioProject, syncStudioLayers } = await import('/js/core/studio-content.mjs');
+              const { CanvasRenderer } = await import('/js/core/canvas-renderer.mjs');
+              await document.fonts.ready;
+              const form = {
+                bizName: "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट नाशिक पंचवटी महाराष्ट्र ".repeat(2),
+                bizHead: "संपूर्ण कुटुंबासाठी विश्वासार्ह खरेदी आणि आकर्षक बचत, ताजा माल आणि घरपोच सेवा ".repeat(2),
+                bizDesc: "ताजा किराणा, भाजीपाला, धान्य, मसाले, घरगुती वस्तू, पॅकबंद खाद्यपदार्थ आणि घरपोच सेवा उपलब्ध. प्रत्येक खरेदीत योग्य दर, उत्तम गुणवत्ता आणि विश्वासार्ह सेवा. आजच भेट द्या. ".repeat(2),
+                bizPrice: "किफायतशीर दरात सर्व वस्तू उपलब्ध",
+                bizValid: "३१ डिसेंबर २०२६ पर्यंत वैध",
+                bizPhone: "+91 9876543210",
+                bizOwner: "संचालक: गणेश पाटील",
+                bizAddress: "श्री गणेश किराणा स्टोअर्स, पंचवटी, नाशिक, महाराष्ट्र"
+              };
+              const templates = ["retail-premium", "retail-local", "food-premium", "food-local", "salon-premium", "salon-local"];
+              const results = [];
+              for (const size of ["square", "story"]) {
+                for (const template of templates) {
+                  const project = createStudioProject("business", {
+                    form,
+                    state: { size, biz: { posterTemplate: template } },
+                    assetIds: { biz: "qa-product-photo", logo: "qa-business-logo" }
+                  });
+                  syncStudioLayers(project);
+                  const canvas = document.createElement("canvas");
+                  const renderer = new CanvasRenderer({ canvas, project });
+                  try {
+                    const rendered = await renderer.renderToCanvas({ scale: 1 });
+                    const strip = project.document.layers.find(layer => layer.id === "business-contact-strip");
+                    const contact = new Set(["business-phone", "business-owner", "business-address"]);
+                    const overlap = strip ? project.document.layers
+                      .filter(layer => layer.type === "text" && layer.visible !== false && !contact.has(layer.id) && layer.y + layer.height > strip.y + 1)
+                      .map(layer => layer.id) : [];
+                    const outOfCanvas = project.document.layers
+                      .filter(layer => layer.type === "text" && layer.visible !== false &&
+                        (layer.x < 0 || layer.y < 0 || layer.x + layer.width > project.document.size.width ||
+                         layer.y + layer.height > project.document.size.height))
+                      .map(layer => layer.id);
+                    results.push({ size, template, overflow: rendered.overflow, overlap, outOfCanvas });
+                  } finally {
+                    renderer.destroy();
+                  }
+                }
+              }
+              return results;
+            }""")
+            failed = [
+                item for item in cases
+                if item["overflow"] or item["overlap"] or item["outOfCanvas"]
+            ]
+            assert not failed, f"long Marathi business copy must fit all six square/story posters with photo and contact details: {failed}"
+        check(
+            "long Marathi business names, headlines and descriptions fit all six square/story templates with photo and contact details",
+            long_marathi_business_copy_layout,
+            page,
+        )
+
         def studio_specific_file_names():
             expected = {
                 "quote": "suvichar-card",
