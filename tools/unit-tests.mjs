@@ -466,10 +466,13 @@ test("every service-worker precache entry resolves to a real static application 
   assert.ok(core, "service worker must declare its core precache list");
   const assets = [...core[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.ok(assets.includes("/posters.html"), "poster gallery must be available in the offline shell");
-  assert.ok(assets.includes("/js/poster-gallery.mjs"), "poster gallery entry module must be precached");
+  const galleryHtml = await readFile(join(root, "posters.html"), "utf8");
+  const galleryModuleUrl = galleryHtml.match(/<script type="module" src="([^"]+)"/)?.[1];
+  assert.ok(galleryModuleUrl, "poster gallery must declare its module entrypoint");
+  assert.ok(assets.includes(galleryModuleUrl), "the exact versioned poster gallery module URL must be precached");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
-    const path = asset === "/" ? "index.html" : asset.replace(/^\//, "");
+    const path = asset === "/" ? "index.html" : asset.replace(/^\//, "").split("?", 1)[0];
     await readFile(join(root, path), "utf8");
   }
 });
