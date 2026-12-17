@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -F 'database_id = "$PROD_D1_ID"' worker/wrangler.toml
+          grep -F "database_id = \"$PROD_D1_ID\"" worker/wrangler.toml
           body='{"sql":"SELECT version, name FROM schema_migrations WHERE version = 5"}'
           response="$(curl --fail --silent --show-error --retry 2 --retry-all-errors \
             -X POST \
