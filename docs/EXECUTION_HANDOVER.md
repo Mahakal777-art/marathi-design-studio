@@ -1519,3 +1519,22 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 - **Separate backend B5.1 — PASS.** This is not active ten-issue checklist item #5; that item is Photo / Logo upload. Event insert and metric increment are atomic, duplicate delivery does not double-count, all four event types are covered, failed metric writes roll back the event, and unknown offers create neither row.
 - B5.2 remains on HOLD; no follow-on work was started.
 - go/launch-readiness was not pushed to. Its push workflow deploys preview Worker and Pages, so no push, workflow dispatch, preview write, remote D1 write or deployment was performed for this verification.
+## Checkpoint 12 — 2026-12-17 Active Issue #5: Photo / Logo Upload — PASS
+
+**Test commit:** d455aee3445150d3314a056141e5d8884777120e. **Branch:** go/product-quality-track. **Draft PR:** https://github.com/Mahakal777-art/marathi-design-studio/pull/7.
+
+### Verified upload, crop, preview and persistence
+- The existing product implementation already had separate business product-photo and logo uploads, crop mode, zoom, instant preview, IndexedDB asset storage and PNG export. No product-source change was needed for this issue.
+- Extended the real 360px Business editor Playwright flow to drag-crop both the biz photo and logo layers, then read the persisted IndexedDB project and asset records.
+- The regression asserts both asset IDs and non-empty Blob bytes exist, both image layers point to the correct asset IDs, zoom values (1.6 / 1.4) and non-zero crop offsets are committed, and all crop values plus asset IDs/bytes survive a full page reload.
+- It also asserts the rendered preview PNG pixels are identical before and after reload, and the existing PNG export is pixel-identical to the preview.
+- A first run exposed a test timing race: the test read project metadata before the existing 380ms autosave debounce completed. The test now waits 650ms before reading IndexedDB; no application-code workaround or source change was made.
+
+### Fresh execution evidence
+- GitHub Actions run #50091447359: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50091447359 — completed success on test commit d455aee3445150d3314a056141e5d8884777120e.
+- Browser result: **59 PASS / 0 FAIL / 0 BLOCKED**. The Design A Business editor flow, A041/A042 business photo upload/zoom/removal, generic image asset reload, crop gestures, and PNG preview/export checks all passed.
+- Screenshot artifact: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50091447359/artifacts/17134875679. Includes business-editor-preview-mobile-360.png and the four 360px studio screenshots.
+
+### Result and boundary
+- **Active ten-issue checklist #5 — PASS.** Product photo and logo upload, crop drag, zoom, preview, autosave, reload recovery and PNG export are verified.
+- Test-only changes in tools/browser-tests.py plus this handover note; no product-source change, new dependency, architecture rewrite, Cloudflare write, preview/production deployment or main-branch change.
