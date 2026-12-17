@@ -113,7 +113,7 @@ def main():
             ) if "fonts.g" in request.url else None)
 
             try:
-                response = page.goto(BASE_URL, wait_until="networkidle", timeout=30000)
+                response = page.goto(BASE_URL + "/studio.html", wait_until="networkidle", timeout=30000)
                 if response is None or response.status != 200:
                     raise RuntimeError(
                         f"Application navigation did not return HTTP 200: "
