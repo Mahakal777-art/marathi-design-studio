@@ -260,11 +260,22 @@ function updatePreviewOnly() {
 function openResult() {
   const template = templateById.get(activeTemplateId);
   const root = $("#resultPoster");
-  if (!template || !root) return;
+  const resultView = $("#resultView");
+  if (!template || !root || !resultView) {
+    toast("पोस्टर तयार करता आले नाही. कृपया टेम्पलेट पुन्हा निवडा.");
+    return false;
+  }
   renderTemplateInto(root, template, activeData);
+  root.dataset.templateId = activeTemplateId;
   latestBlob = null;
   latestFileName = "";
   showView("result");
+  resultView.hidden = false;
+  $("#homeView").hidden = true;
+  $("#editorView").hidden = true;
+  $("#btnBack").hidden = false;
+  window.scrollTo({ top: 0 });
+  return true;
 }
 
 async function loadFontBase64(file) {
