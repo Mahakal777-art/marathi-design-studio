@@ -6,9 +6,9 @@ Register validation: 127 unique acceptance IDs, A001 through A127. Current detai
 
 | Status | Count |
 |---|---:|
-| PASS | 93 |
+| PASS | 92 |
 | FAIL | 0 |
-| BLOCKED | 34 |
+| BLOCKED | 35 |
 | NOT RUN | 0 |
 | **Total** | **127** |
 
