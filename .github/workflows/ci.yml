@@ -103,6 +103,22 @@ jobs:
           set -o pipefail
           npm test 2>&1 | tee artifacts/npm-test.log
 
+      - name: Build complete production Pages candidate
+        run: npm run build:full
+
+      - name: Verify AdSense production build contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist-full/functions/_middleware.js
+          test -f dist-full/ads.txt
+          test -f dist-full/robots.txt
+          test -f dist-full/sitemap.xml
+          grep -Fx 'google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0' dist-full/ads.txt
+          grep -Fq 'marathi-design-studio-full.pages.dev' dist-full/index.html
+          ! grep -Fq 'adsbygoogle.js' dist-full/index.html
+          grep -Fq '"/"' dist-full/_routes.json
+
       - name: Start static application server
         shell: bash
         run: |
