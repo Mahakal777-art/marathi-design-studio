@@ -487,7 +487,11 @@ test("API method inventory is declared once in Worker source",()=>{
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v27-local-fonts/);
+ assert.match(serviceWorker,/v28-poster-gallery/);
+ assert.ok(serviceWorker.includes('"/posters.html"'));
+ assert.ok(serviceWorker.includes('"/css/poster-gallery.css"'));
+ assert.ok(serviceWorker.includes('"/js/poster-gallery.mjs"'));
+ assert.ok(serviceWorker.includes('"/js/core/poster-templates.mjs"'));
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
