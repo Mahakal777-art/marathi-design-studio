@@ -1,0 +1,18 @@
+:root{color-scheme:light;--paper:#f7f0e4;--surface:#fffaf1;--ink:#26372e;--muted:#68776c;--line:#dce3d8;--green:#1f513b}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif;line-height:1.75}
+a{color:var(--green);text-underline-offset:3px}
+.content-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px max(18px,calc((100vw - 1080px)/2));background:#233f34;color:#fff}
+.content-top>a{color:#fff;text-decoration:none;font-weight:800;font-size:18px}.content-top nav{display:flex;flex-wrap:wrap;gap:16px}.content-top nav a{color:#f6e7c4;font-size:14px}
+.content-wrap{width:min(920px,calc(100% - 32px));margin:28px auto 48px;padding:clamp(20px,4vw,42px);background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:0 14px 38px rgba(36,62,48,.06)}
+.eyebrow,.guide-number{margin:0 0 6px;color:#8d6030;font-size:13px;font-weight:800;letter-spacing:.03em}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,42px);line-height:1.35;color:#243e32}
+h2{margin:28px 0 8px;font-size:clamp(20px,3vw,25px);line-height:1.5;color:#315744}
+p{margin:10px 0 14px}ul,ol{padding-left:26px;margin:10px 0 18px}li{margin:7px 0;padding-left:3px}
+.updated{font-size:13px;color:var(--muted)}.lede{font-size:18px;color:#4b5d50}
+.guide-index{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0;padding:16px;background:#f3ecd9;border-radius:14px}
+.guide-index a{padding:6px 10px;border:1px solid #e0d5bb;border-radius:999px;text-decoration:none;background:#fffdf7;font-size:14px}
+.guide-article{padding:18px 0;border-top:1px solid var(--line);scroll-margin-top:18px}.guide-article h2{margin-top:0}
+.guide-cta,.page-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.guide-cta a,.page-links a{display:inline-block;padding:9px 14px;border-radius:999px;background:#315744;color:#fff;text-decoration:none;font-weight:700}
+.content-footer{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;padding:0 16px 28px;font-size:14px}
+@media(max-width:600px){.content-top{align-items:flex-start;flex-direction:column}.content-top nav{gap:12px}.content-wrap{width:calc(100% - 20px);margin:12px auto 28px;padding:18px;border-radius:16px}body{line-height:1.7}}
