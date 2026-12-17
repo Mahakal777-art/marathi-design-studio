@@ -17,6 +17,7 @@ const ownerJs = read("js/owner.mjs");
 const appJs = read("js/app.mjs");
 const workerSource = read("worker/src/index.mjs");
 const adsTxt = read("ads.txt");
+const robotsTxt = read("robots.txt");
 const PUBLIC_PUBLISHER = "ca-pub-4183895966428727";
 const PUBLISHER_NUMBER = "pub-4183895966428727";
 
@@ -36,6 +37,15 @@ test("ads.txt contains the correct publisher line and only text", () => {
   assert.equal(adsTxt.trim(), `google.com, ${PUBLISHER_NUMBER}, DIRECT, f08c47fec0942fa0`);
   assert.ok(!adsTxt.includes("633648706920" + "5388"));
   assert.equal(adsTxt.trim().split(/\r?\n/).length, 1);
+});
+
+test("robots.txt allows public crawling and excludes private owner/API routes", () => {
+  const rules = robotsTxt.split(/\r?\n/).map((line) => line.trim().toLowerCase()).filter(Boolean);
+  assert.ok(rules.includes("user-agent: *"));
+  assert.ok(rules.includes("allow: /"));
+  assert.ok(rules.includes("disallow: /owner"));
+  assert.ok(rules.includes("disallow: /api/"));
+  assert.ok(!rules.includes("disallow: /"));
 });
 
 test("middleware CSP nonce matches every script tag and differs per response", async () => {
