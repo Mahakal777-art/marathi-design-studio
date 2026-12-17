@@ -138,6 +138,23 @@ def save_report(started_at):
     print(f"HTML report: {html_path}")
 
 
+def install_local_api_fixtures(page):
+    """Stub only the read-only health endpoint for the local static UI server.
+
+    The local Python static server cannot execute the Cloudflare Worker. Live
+    browser runs keep using the real Worker API and are never intercepted.
+    """
+    if BASE_URL.startswith(("http://127.0.0.1:", "http://localhost:")):
+        page.route(
+            "**/api/health",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"status":"ok","payments_enabled":false}',
+            ),
+        )
+
+
 def check(name, fn, page):
     started = perf_counter()
     try:
@@ -168,6 +185,7 @@ def main():
         context = browser.new_context(accept_downloads=True, viewport={"width": 1440, "height": 1100})
         context.tracing.start(screenshots=True, snapshots=True, sources=True)
         page = context.new_page()
+        install_local_api_fixtures(page)
         browser_errors = []
         navigation_state = {"pending": False}
 
@@ -1273,6 +1291,7 @@ def main():
             # offline test from that deliberate reload to avoid overlapping navigations.
             offline_context.add_init_script("sessionStorage.setItem('mds-sw-reload-v22', '1')")
             offline_page = offline_context.new_page()
+            install_local_api_fixtures(offline_page)
             try:
                 offline_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 offline_page.locator("#preview").wait_for(state="visible", timeout=15000)
