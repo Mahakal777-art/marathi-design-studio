@@ -1224,10 +1224,32 @@ def main():
 
         def mobile_layout():
             page.set_viewport_size({"width": 360, "height": 800})
-            expect(page.locator(".tabs")).to_be_visible()
-            expect(page.locator("#preview")).to_be_visible()
-            assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
-        check("360px mobile viewport layout remains within screen width", mobile_layout, page)
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            studios = ("quote", "biodata", "invite", "business")
+            for studio in studios:
+                page.locator(f'.tabs [data-tab="{studio}"]').click()
+                page.wait_for_timeout(350)
+                expect(page.locator(f'.tabs [data-tab="{studio}"]')).to_have_attribute("aria-selected", "true")
+                expect(page.locator(f"#view-{studio}")).to_be_visible()
+                expect(page.locator("#preview")).to_be_visible()
+                layout = page.evaluate("""() => {
+                  const viewport = window.innerWidth;
+                  const selectors = [".project-manager", ".tabs", ".studio", ".controls-col", ".preview-col", "#preview"];
+                  const boxes = Object.fromEntries(selectors.map(selector => {
+                    const element = document.querySelector(selector);
+                    if (!element) return [selector, null];
+                    const rect = element.getBoundingClientRect();
+                    return [selector, {left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width)}];
+                  }));
+                  return {viewport, bodyWidth: document.body.scrollWidth, boxes};
+                }""")
+                assert layout["bodyWidth"] <= 361, f"{studio} page overflows at 360px: {layout}"
+                for selector in (".project-manager", ".tabs", ".studio", ".controls-col", ".preview-col", "#preview"):
+                    box = layout["boxes"][selector]
+                    if box is not None:
+                        assert box["left"] >= -1 and box["right"] <= 361, f"{studio} {selector} clips at 360px: {layout}"
+                page.screenshot(path=str(OUTPUT_DIR / "screenshots" / f"studio-{studio}-editor-mobile-360.png"), full_page=True)
+        check("all four studio editors fit 360px mobile viewport with per-studio screenshots", mobile_layout, page)
 
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
