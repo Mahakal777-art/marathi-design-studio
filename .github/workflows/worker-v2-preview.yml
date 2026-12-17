@@ -65,6 +65,9 @@ jobs:
         with:
           python-version: '3.12.8'
 
+      - name: Verify isolated V2 preview configuration
+        run: python tools/verify-v2-preview-config.py
+
       - name: Verify additive migrations and replay on isolated local D1
         run: |
           python tools/check-additive-migrations.py
