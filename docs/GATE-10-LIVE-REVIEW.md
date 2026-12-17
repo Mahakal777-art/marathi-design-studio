@@ -181,3 +181,14 @@ This addendum supersedes the earlier snapshot above where it stated that no sepa
 The prior P0 finding about the absence of separate production Worker/D1/queue resources and a Pages production service binding is superseded by the observations above. However, **production remains NO-GO**: production still serves the older SHA, production payments are disabled, current candidate is only independently exercised on preview, 34 acceptance rows remain BLOCKED, and live Model 3 offer CRUD/payment/UTR/entitlement lifecycle plus the outstanding owner commercial/privacy decisions remain unverified or unresolved. Full production release is not authorized by this evidence.
 
 No A001–A127 requirement wording was changed. No main merge or production deployment was performed.
+
+
+### Production route confirmation — 2026-12-17
+
+A live read-only browser request against `https://marathi-design-studio-full.pages.dev` returned:
+- `/`: HTTP 200.
+- `/build-info.json`: HTTP 200, SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`.
+- `/api/health`: HTTP 200, same older SHA.
+- `/posters.html`: HTTP 404.
+
+The six-template gallery is live and verified on the preview deployment only. It is not yet present on the production Pages project. This is a direct, current production release blocker; no promotion was attempted.
