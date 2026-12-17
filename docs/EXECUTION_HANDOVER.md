@@ -1500,3 +1500,22 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Result and boundary
 - **Issue #4 — PASS** for long Marathi business copy across all six square/story poster templates with photo and contact details.
 - This is regression coverage for text fit and layout collision, not A001–A127 certification. No Worker, D1, queue, payment, Pages or production resource was changed; no dependency was added; no legacy file or existing architecture was rewritten.
+## Checkpoint 11 — 2026-12-17 Issue #5 / B5.1: Atomic Analytics Event Metrics
+
+**Result:** PASS — the required implementation already exists on go/launch-readiness; no backend code change or Cloudflare write was necessary.
+
+### Source identity and implementation
+- go/launch-readiness HEAD inspected: 02b45baca4f631559a2808f90754a9ad2cc7f411.
+- Migration worker/migrations/0005_offer_event_daily_metrics_atomic.sql is an additive AFTER INSERT trigger on offer_events. It increments the appropriate daily_offer_metrics counter in the same SQLite statement and uses NEW.created_at for updated_at. It does not backfill or rewrite historical rows.
+- worker/src/index.mjs queue consumer uses INSERT OR IGNORE ... SELECT ... WHERE EXISTS(SELECT 1 FROM offers...), so duplicate event IDs do not fire the trigger and unknown offers insert neither event nor metric.
+- Verified the exact Git blob SHAs for migration 0005, worker/src/index.mjs and tools/test-offer-events-atomic.py are identical on go/launch-readiness and go/product-quality-track.
+
+### Fresh local-only execution evidence
+- GitHub Actions run #50088104898: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50088104898 — the CI step 'Verify atomic offer event metrics in disposable local D1' completed successfully.
+- Logs explicitly passed: historical rows preserved; migration re-apply idempotent; all four event types counted once despite duplicate delivery; unknown offer ignored without metrics; failed metric update rolled back the event insert; retry after failure persisted once without double-counting.
+- The test script invokes Wrangler D1 with --local and a temporary persist directory. Its final log states 'local D1 only; remote D1 untouched'.
+
+### Result and boundary
+- **Issue #5 / B5.1 — PASS.** Event insert and metric increment are atomic, duplicate delivery does not double-count, all four event types are covered, failed metric writes roll back the event, and unknown offers create neither row.
+- B5.2 remains on HOLD; no follow-on work was started.
+- go/launch-readiness was not pushed to. Its push workflow deploys preview Worker and Pages, so no push, workflow dispatch, preview write, remote D1 write or deployment was performed for this verification.
