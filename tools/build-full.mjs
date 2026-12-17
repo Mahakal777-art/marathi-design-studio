@@ -52,7 +52,9 @@ for (const file of ROOT_FILES) {
     html = setMeta(html, "mds-build", MODE);
     if (PUBLIC_HTML.has(file)) {
       html = setMeta(html, "robots", MODE === "production" ? "index, follow" : "noindex, nofollow");
-      if (FORBIDDEN_HTML_MARKER.test(html)) throw new Error("Preview marker present in " + file);
+      const hasPreviewMarker = FORBIDDEN_HTML_MARKER.test(html);
+      if (MODE === "production" && hasPreviewMarker) throw new Error("Preview marker present in production file " + file);
+      if (MODE === "preview" && !hasPreviewMarker) throw new Error("Preview marker missing from preview file " + file);
     } else {
       html = setMeta(html, "robots", file === "owner.html" ? "noindex,nofollow" : "noindex, follow");
     }
