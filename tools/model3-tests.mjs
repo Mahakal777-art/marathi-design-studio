@@ -40,7 +40,7 @@ import { readFileSync } from "node:fs";
 const workerSource=readFileSync(new URL("../worker/src/index.mjs",import.meta.url),"utf8");
 const editorSource=readFileSync(new URL("../js/app.mjs",import.meta.url),"utf8");
 const offerPageSource=readFileSync(new URL("../js/offer-page.mjs",import.meta.url),"utf8");
-const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const htmlSource=readFileSync(new URL("../studio.html",import.meta.url),"utf8");
 const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const registerSource=readFileSync(new URL("../js/register-sw.js",import.meta.url),"utf8");
 const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
