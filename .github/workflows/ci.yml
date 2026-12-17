@@ -122,7 +122,9 @@ jobs:
           grep -Fq 'marathi-design-studio-full.pages.dev' dist-full/index.html
           grep -Fq 'rel="canonical" href="https://marathi-design-studio-full.pages.dev/guides"' dist-full/guides.html
           grep -Fq 'google-adsense-account' dist-full/functions/_middleware.js
+          grep -Fq '"/"' dist-full/_routes.json
           grep -Fq '"/guides"' dist-full/_routes.json
+          ! grep -Fq '"/index.html"' dist-full/_routes.json
           ! grep -Fq '"/guides.html"' dist-full/_routes.json
           ! grep -Fq 'adsbygoogle.js' dist-full/index.html
           ! grep -Fq 'adsbygoogle.js' dist-full/posters.html
