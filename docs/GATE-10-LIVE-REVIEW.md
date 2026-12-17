@@ -6,7 +6,7 @@
 
 - Integration branch: `release/mds-full-launch-candidate`.
 - PR #5 base: `release/mds-full-staging`, branched from `full/v2`.
-- No merge to `full/v2` or `main` has occurred. The production-triggering `full/v2` branch remains untouched.
+- PR #3 was merged into `full/v2` at `2b0faba31f4f0fdb2603aacb4b02944d72d46cad`, which triggered production workflow run `50042784820`. PR #5 remains isolated on `release/mds-full-staging`; `main` has not been changed.
 - `legacy/index.legacy.html` is byte-identical to `full/v2` (Git blob SHA `ab154020a3b0cd083881b7446d3f5261fc617f29`).
 - A001–A127 requirement wording matches `release/127-acceptance-closure` for all 127 IDs with zero wording differences.
 
@@ -30,12 +30,12 @@
 
 ### Production resources
 
-- Production Pages project `marathi-design-studio-full` remains on SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`.
-- Production Worker `marathi-design-studio-platform-prod` remains on the same older SHA. Its health endpoint is HTTP 200; ASSETS, DB and analytics are healthy; payments are disabled.
+- Production Pages project `marathi-design-studio-full` currently serves SHA `2b0faba31f4f0fdb2603aacb4b02944d72d46cad` (deployment `73218022-cc6a-492c-a767-f8a1ef26a6d2`).
+- Production Worker `marathi-design-studio-platform-prod` was automatically rolled back after that workflow failed and currently serves SHA `f8ef9d9579f8a1ac9a898ca0305295ae04b584af`. Its health endpoint is HTTP 200; ASSETS, DB and analytics are healthy; payments are disabled.
 - Production Worker binds to separate D1 `mds-prod` (UUID `f5c0b6a8-bfa3-446e-8784-1800bb5dd55a`) and queue `mds-prod-analytics` with separate DLQ `mds-prod-analytics-dlq`.
 - Production Pages Production environment has `MDS_PLATFORM` bound to the production Worker.
 - Read-only D1 query confirmed production migrations 0001–0005 and expected application tables; zero rows were written.
-- Live Production `/` returns HTTP 200, `/build-info.json` reports the older SHA, and `/posters.html` returns HTTP 404. The six-template gallery is not yet in Production.
+- Live Production `/` returns HTTP 200 and serves the V1 poster-maker page; `/build-info.json` reports Pages SHA `2b0faba…`; `/posters` and `/posters.html` return HTTP 404. The six-template gallery is not yet in Production.
 
 ## Acceptance and release decision
 
@@ -46,7 +46,7 @@
 - Support contact/SLA, data retention/deletion, refunds/reversals, final pricing and tax treatment remain unresolved owner policy decisions.
 - Physical-device, actual print-to-PDF and two-version service-worker update acceptance remain open.
 
-**Production remains NO-GO.** No production deployment, migration, D1 write, secret change, main merge or production configuration change was performed.
+**Production remains NO-GO.** The failed workflow changed Production Pages/Worker/D1/secret state as documented in the addendum. No `main` merge occurred; no manual production recovery was performed.
 
 
 ## Addendum — 2026-12-17 production workflow incident
