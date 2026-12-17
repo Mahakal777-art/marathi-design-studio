@@ -76,6 +76,18 @@ def main() -> int:
     for marker in (b'data-tab="quote"', b'data-tab="biodata"', b'data-tab="invite"', b'data-tab="business"'):
         if marker not in root_body:
             failures.append(f"Homepage missing studio marker: {marker.decode()}")
+    root_lower = root_body.lower()
+    expected_robots = b'<meta name="robots" content="noindex, nofollow">' if args.mode == "preview" else b'<meta name="robots" content="index, follow">'
+    if expected_robots not in root_lower:
+        failures.append(f"Homepage has incorrect robots indexing policy for {args.mode}")
+    if args.mode == "preview":
+        if b"adsbygoogle.js" in root_lower or b"google-adsense-account" in root_lower:
+            failures.append("Preview homepage unexpectedly includes AdSense markup")
+    else:
+        if b'google-adsense-account' not in root_lower:
+            failures.append("Production homepage is missing the AdSense publisher ownership meta tag")
+        if b"adsbygoogle.js" in root_lower:
+            failures.append("AdSense loader must not be injected into the interactive editor homepage")
     results.append(root)
 
     missing_headers = [name for name in REQUIRED_SECURITY_HEADERS if not root_headers.get(name)]
