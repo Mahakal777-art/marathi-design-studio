@@ -451,7 +451,7 @@ async function renderSavedProjects() {
     const studio = STUDIO_TITLES[project.studioId] || "डिझाईन";
     button.textContent = project.title ? `${studio} · ${project.title}` : studio;
     button.addEventListener("click", () => {
-      window.location.href = `/?project=${encodeURIComponent(project.id)}`;
+      window.location.href = `/studio.html?project=${encodeURIComponent(project.id)}`;
     });
     list.append(button);
   }
