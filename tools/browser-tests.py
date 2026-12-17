@@ -691,6 +691,8 @@ def main():
             page.locator("#logoZoom").evaluate("(el) => { el.value='1.4'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
             page.locator("#bizCropModeToggle").click()
             expect(page.locator("#bizCropModeToggle")).to_have_attribute("aria-pressed", "true")
+            # Project metadata is debounced separately from the asset Blob write.
+            page.wait_for_timeout(650)
             page.locator("#preview").scroll_into_view_if_needed()
 
             def read_business_media_state():
