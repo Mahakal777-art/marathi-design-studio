@@ -267,9 +267,10 @@ def main() -> int:
 
                 reject_card = page.locator("#list article").filter(has_text=reject_ref)
                 expect(reject_card).to_have_count(1)
-                with page.expect_event("dialog") as reject_dialog:
-                    reject_card.get_by_role("button", name="Reject").click()
-                reject_dialog.value.accept("Synthetic QA rejection: UTR did not match")
+                # Handle the synchronous JavaScript prompt before clicking; otherwise the
+                # modal dialog blocks the click promise and causes a 30-second test timeout.
+                page.once("dialog", lambda dialog: dialog.accept("Synthetic QA rejection: UTR did not match"))
+                reject_card.get_by_role("button", name="Reject").click()
                 expect(page.locator("#list article").filter(has_text=reject_ref)).to_have_count(0, timeout=10000)
                 expect(page.locator("#list article")).to_have_count(1, timeout=10000)
                 require(True, "owner Reject action updates the pending row and refreshes the list", checks)
@@ -277,17 +278,15 @@ def main() -> int:
                 page.locator('#filters button[data-filter="verified"]').click()
                 verify_card = page.locator("#list article").filter(has_text=verify_ref)
                 expect(verify_card).to_have_count(1, timeout=10000)
-                with page.expect_event("dialog") as verify_dialog:
-                    verify_card.get_by_role("button", name="Verify bank credit").click()
-                verify_dialog.value.accept()
+                page.once("dialog", lambda dialog: dialog.accept())
+                verify_card.get_by_role("button", name="Verify bank credit").click()
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(1, timeout=10000)
                 require(True, "owner Verify bank credit action transitions a pending UTR to verified", checks)
 
-                with page.expect_event("dialog") as reverse_dialog:
-                    page.locator("#list article").filter(has_text=verify_ref).get_by_role(
-                        "button", name="Reverse / revoke"
-                    ).click()
-                reverse_dialog.value.accept("Synthetic QA reversal reference LOCAL-ONLY-1")
+                page.once("dialog", lambda dialog: dialog.accept("Synthetic QA reversal reference LOCAL-ONLY-1"))
+                page.locator("#list article").filter(has_text=verify_ref).get_by_role(
+                    "button", name="Reverse / revoke"
+                ).click()
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
                 require(True, "owner Reverse / revoke action removes the verified row from verified filter", checks)
 

@@ -1628,3 +1628,17 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - No preview/remote/production database or Cloudflare resource was written by the failed local runner.
 - Correct only the required CI Node version from 22.16.0 to 22.19.0. Keep Wrangler pinned at 4.175.0 and keep compatibility date 2026-12-12 unchanged.
 - Re-run the disposable local owner-console E2E. Require local Worker startup, browser login/action/filter/logout, database state, entitlement, event, audit and session assertions to pass.
+
+
+## Checkpoint 11 — 2026-12-17 — M310 authenticated owner-console E2E dialog fix
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Candidate:** `5f881ca2e4c1eca08a0f270f8439f600cdacff6d`  
+**Workflow:** [Run #221](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50128832678).
+
+- Run #221's existing unit/model tests passed before the new authenticated owner E2E began.
+- The test created two synthetic payment orders in a disposable Wrangler-local D1, started the local Worker, authenticated successfully, loaded both orders, confirmed a 64-character tab session token, and confirmed the raw admin token was not persisted.
+- The first Reject button click timed out. Playwright located the visible/enabled button and dispatched the click, but the owner UI invokes synchronous `window.prompt()`. The test waited for the dialog only after awaiting the click, leaving the modal prompt unhandled and blocking the click promise. This is a test-harness sequencing defect, not a payment API assertion or production data issue.
+- Fix only the test harness: register a one-shot dialog handler with `page.once("dialog", ...)` before clicking Reject, Verify, and Reverse. No owner UI, Worker route, D1 schema, payment logic, security rule or acceptance criterion is changed.
+- The test uses a disposable local D1, synthetic records and throwaway local-only credentials; it does not touch preview/production Cloudflare resources. Re-run CI/security and require the authenticated reject/verify/reverse flow, final D1 state, entitlement revocation, audit events, and logout/session revocation to pass before closure.
