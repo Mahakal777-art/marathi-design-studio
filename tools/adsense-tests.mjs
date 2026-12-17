@@ -111,7 +111,11 @@ test("publisher file, crawler rules, sitemap and content pages match the product
     readFile(new URL("about.html", root), "utf8"),
     readFile(new URL("guides.html", root), "utf8")
   ]);
-  assert.ok(JSON.parse(routesText).include.includes("/guides"));
+  const pagesFunctionRoutes = JSON.parse(routesText).include;
+  assert.ok(pagesFunctionRoutes.includes("/"));
+  assert.ok(pagesFunctionRoutes.includes("/guides"));
+  assert.ok(!pagesFunctionRoutes.includes("/index.html"));
+  assert.ok(!pagesFunctionRoutes.includes("/guides.html"));
   assert.equal(ads.trim(), "google.com, " + publisher + ", DIRECT, f08c47fec0942fa0");
   assert.match(robotsText, /Sitemap: https:\/\/marathi-design-studio-full\.pages\.dev\/sitemap\.xml/);
   assert.doesNotMatch(robotsText, /Disallow:\s*\/ads\.txt/);
@@ -121,8 +125,6 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.match(indexText, /rel="canonical" href="https:\/\/marathi-design-studio-full\.pages\.dev\//);
   assert.match(indexText, /href="\/guides"/);
   assert.match(indexText, /href="\/posters"/);
-  assert.doesNotMatch(routesText, /"\/guides\.html"/);
-  assert.ok(JSON.parse(routesText).include.includes("/guides"));
   assert.match(routesText, /"\/api\/\*"/);
   assert.match(routesText, /"\/o\/\*"/);
   assert.match(privacyText, /Google AdSense/);
