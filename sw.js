@@ -1,7 +1,7 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v27-local-fonts`;
+const CACHE_VERSION = `${CACHE_PREFIX}v28-premium-adsense`;
 const CORE_ASSETS = [
-  "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
+  "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/css/premium.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
   "/js/register-sw.js", "/js/app.mjs", "/js/data/legacy-data.mjs",
   "/js/core/project-model.mjs", "/js/core/geometry.mjs", "/js/core/history.mjs",

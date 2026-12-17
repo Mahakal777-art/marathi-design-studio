@@ -1,0 +1,78 @@
+const ADSENSE_CLIENT = "ca-pub-4183895966428727";
+
+export function createCspNonce(api = globalThis.crypto) {
+  const bytes = new Uint8Array(16);
+  api.getRandomValues(bytes);
+  return [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+export function publicCsp(nonce) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://pagead2.googlesyndication.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com",
+    "frame-src https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://www.google.com https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests"
+  ].join("; ");
+}
+
+export function strictCsp(nonce) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests"
+  ].join("; ");
+}
+
+export function injectNonce(html, nonce) {
+  return String(html).replace(/<script\b(?![^>]*\snonce=)/gi, `<script nonce="${nonce}"`);
+}
+
+export function isPublicDocument(pathname) {
+  return pathname === "/" || pathname === "/index.html";
+}
+
+export function isWorkerOwnedPath(pathname) {
+  return pathname === "/owner" || pathname.startsWith("/owner/") ||
+    pathname.startsWith("/api/") || pathname.startsWith("/o/");
+}
+
+export async function onRequest(context) {
+  const { request, next } = context;
+  const url = new URL(request.url);
+  if (isWorkerOwnedPath(url.pathname)) return next();
+  if (request.method !== "GET" && request.method !== "HEAD") return next();
+  const response = await next();
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("text/html")) return response;
+  const nonce = createCspNonce();
+  const headers = new Headers(response.headers);
+  headers.set("content-security-policy", isPublicDocument(url.pathname) ? publicCsp(nonce) : strictCsp(nonce));
+  headers.set("cache-control", "no-store");
+  if (request.method === "HEAD" || response.status === 304) {
+    return new Response(null, { status: response.status, statusText: response.statusText, headers });
+  }
+  const html = await response.text();
+  return new Response(injectNonce(html, nonce), {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
+export { ADSENSE_CLIENT };

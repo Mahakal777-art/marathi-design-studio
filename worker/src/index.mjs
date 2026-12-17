@@ -3,6 +3,18 @@ const PLANS=Object.freeze({pro_monthly:{amount:9900,days:30,label:"Pro monthly"}
 const EVENTS=new Set(["page_view","whatsapp_click","share","qr_scan"]);
 function validEventDay(value){const s=String(value||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00.000Z");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;}
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","strict-transport-security":"max-age=31536000; includeSubDomains; preload"};
+const ADSENSE_CLIENT="ca-pub-4183895966428727";
+export function createCspNonce(api=globalThis.crypto){const a=new Uint8Array(16);api.getRandomValues(a);return [...a].map(v=>v.toString(16).padStart(2,"0")).join("");}
+export function publicPageCsp(nonce){
+ return "default-src 'self'; script-src 'self' 'nonce-"+nonce+"' 'strict-dynamic' https://pagead2.googlesyndication.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com; frame-src https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://www.google.com https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+}
+export function strictPageCsp(nonce){
+ return "default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+}
+export function injectNonce(html,nonce){return String(html).replace(/<script\b(?![^>]*\snonce=)/gi,'<script nonce="'+nonce+'"');}
+export function assetCspNonceFor(path){return path==="/"||path==="/index.html"?"public":"strict";}
+export function assetAdsenseClient(){return ADSENSE_CLIENT;}
+
 function httpError(message,status=400){const error=new Error(message);error.status=status;return error;}
 export function paymentsEnabled(env){return String(env?.PAYMENTS_ENABLED??"true").trim().toLowerCase()!=="false";}
 const PAYMENTS_DISABLED_MR="UPI पेमेंट सध्या बंद आहे. कृपया नंतर प्रयत्न करा.";
@@ -196,18 +208,39 @@ async function recordEvent(req,env,slug){
 }
 async function createPayment(req,env,slug){
  const row=await getOffer(env,slug);if(!row)return fail("Offer not found.",404);
- if(!equal(await ownerHash(req),row.edit_token_hash))return fail("Owner token is invalid.",403);
+ const owner=await ownerHash(req);if(!equal(owner,row.edit_token_hash))return fail("Owner token is invalid.",403);
  if(!paymentsEnabled(env))return fail(PAYMENTS_DISABLED_MR,503);
- const input=await readBody(req,2048),plan=PLANS[input.plan_code];if(!plan)throw httpError("Unknown plan.");
+ const input=await readBody(req,2048),plan=PLANS[input.plan_code];if(!plan)throw httpError("Unknown plan.",400);
  if(!env.PAYMENT_UPI_VPA)return fail("Direct UPI receiving VPA is not configured.",503);
+ const idem=req.headers.get("Idempotency-Key");if(idem&&!/^[a-f0-9-]{16,80}$/i.test(idem))throw httpError("Invalid Idempotency-Key.");
+ const fingerprint=idem?await sha256Hex(JSON.stringify({schema_version:1,slug,owner_hash:owner,plan_code:input.plan_code})):"",now=Date.now();
+ const readCached=async()=>{const existing=await env.DB.prepare("SELECT response_json,request_fingerprint_hash FROM idempotency_keys WHERE scope='payment.create' AND idempotency_key=? AND expires_at>?").bind(idem,now).first();if(!existing)return null;if(!existing.request_fingerprint_hash||!equal(existing.request_fingerprint_hash,fingerprint))return fail("This idempotency key is already bound to a different or legacy request. Use a new key.",409);return json(JSON.parse(existing.response_json),200);};
+ if(idem){const cached=await readCached();if(cached)return cached;}
  await limit(req,env,"payment-create:"+slug,4,3600000);
- const now=Date.now(),reference="MDS-"+randomHex(12).toUpperCase(),description="Marathi Design Studio "+plan.label,uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,plan.amount,reference,description);
- await env.DB.batch([
+ const reference="MDS-"+randomHex(12).toUpperCase(),description="Marathi Design Studio "+plan.label,uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,plan.amount,reference,description);
+ const result={payment_ref:reference,amount_paise:plan.amount,currency:"INR",upi_uri:uri,upi_vpa:env.PAYMENT_UPI_VPA,status:"pending",validity_days:plan.days};
+ const statements=[
   env.DB.prepare("INSERT INTO payment_orders(id,payment_ref,business_id,offer_id,plan_code,amount_paise,currency,status,description,validity_days,created_at) VALUES(?,?,?,?,?,?,'INR','pending',?,?,?)").bind(randomHex(),reference,row.business_id,row.id,input.plan_code,plan.amount,description,plan.days,now),
   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'created','merchant','UPI intent created; awaiting customer payment and owner verification',? FROM payment_orders WHERE payment_ref=?").bind(randomHex(),now,reference),
   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"merchant","payment.created","payment_order",reference,JSON.stringify({plan_code:input.plan_code,amount_paise:plan.amount}),now)
- ]);
- return json({payment_ref:reference,amount_paise:plan.amount,currency:"INR",upi_uri:uri,upi_vpa:env.PAYMENT_UPI_VPA,status:"pending",validity_days:plan.days},201);
+ ];
+ if(idem)statements.push(env.DB.prepare("INSERT INTO idempotency_keys(scope,idempotency_key,resource_id,request_fingerprint_hash,response_json,created_at,expires_at) VALUES('payment.create',?,?,?,?,?,?)").bind(idem,reference,fingerprint,JSON.stringify(result),now,now+86400000));
+ try{await env.DB.batch(statements);}
+ catch(error){
+  if(idem){const cached=await readCached().catch(()=>null);if(cached&&cached.status===200)return cached;}
+  throw error;
+ }
+ return json(result,201);
+}
+async function getBilling(req,env,slug){
+ const row=await getOffer(env,slug);if(!row)return fail("Offer not found.",404);
+ if(!equal(await ownerHash(req),row.edit_token_hash))return fail("Owner token is invalid.",403);
+ await limit(req,env,"billing-read:"+slug,60);
+ const now=Date.now();
+ const payments=await env.DB.prepare("SELECT payment_ref,plan_code,amount_paise,currency,status,description,utr_submitted_at,created_at,verified_at,reversed_at,validity_days FROM payment_orders WHERE business_id=? ORDER BY created_at DESC LIMIT 20").bind(row.business_id).all();
+ const entitlement=await env.DB.prepare("SELECT plan_code,status,starts_at,expires_at FROM payment_entitlements WHERE business_id=? ORDER BY CASE WHEN status='active' AND expires_at>? THEN 0 ELSE 1 END, expires_at DESC LIMIT 1").bind(row.business_id,now).first();
+ const active=!!(entitlement&&entitlement.status==="active"&&Number(entitlement.expires_at)>now);
+ return json({offer_slug:slug,payments_enabled:paymentsEnabled(env),payments:payments.results||[],entitlement:entitlement?{plan_code:entitlement.plan_code,status:entitlement.status,starts_at:entitlement.starts_at,expires_at:entitlement.expires_at,active}:null,server_time:now});
 }
 async function submitUtr(req,env,ref){
  await limit(req,env,"utr-submit:"+ref,5,3600000);
@@ -301,7 +334,7 @@ async function adminPayment(req,env,ref,action){
 }
 function staticContentType(path){
  const ext=String(path||"").toLowerCase().split(".").pop();
- return ({html:"text/html; charset=utf-8",mjs:"text/javascript; charset=utf-8",js:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",svg:"image/svg+xml",webmanifest:"application/manifest+json",json:"application/json; charset=utf-8",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",ico:"image/x-icon"})[ext]||"application/octet-stream";
+ return ({html:"text/html; charset=utf-8",mjs:"text/javascript; charset=utf-8",js:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",svg:"image/svg+xml",webmanifest:"application/manifest+json",json:"application/json; charset=utf-8",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",ico:"image/x-icon",txt:"text/plain; charset=utf-8"})[ext]||"application/octet-stream";
 }
 async function serveStaticAsset(req,env){
  const assetUrl=new URL(req.url);
@@ -320,7 +353,12 @@ async function serveStaticAsset(req,env){
  if(!headers.has("permissions-policy"))headers.set("permissions-policy","camera=(), microphone=(), geolocation=()");
  if(!headers.has("x-frame-options"))headers.set("x-frame-options","DENY");
  if(!headers.has("strict-transport-security"))headers.set("strict-transport-security","max-age=31536000; includeSubDomains; preload");
- if(assetUrl.pathname.endsWith(".html"))headers.set("content-security-policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
+ if(assetUrl.pathname.endsWith(".html")){
+  const nonce=createCspNonce(),isPublic=assetCspNonceFor(assetUrl.pathname)==="public";
+  headers.set("content-security-policy",isPublic?publicPageCsp(nonce):strictPageCsp(nonce));
+  headers.set("cache-control","no-store");
+  if(req.method!=="HEAD"&&response.status===200){const html=await response.text();return new Response(injectNonce(html,nonce),{status:response.status,statusText:response.statusText,headers});}
+ }
  if((assetUrl.pathname.endsWith(".mjs")||assetUrl.pathname.endsWith(".css"))&&!headers.has("cache-control"))headers.set("cache-control","public, max-age=3600");
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
@@ -422,6 +460,7 @@ const API_ROUTE_METHODS=Object.freeze([
  ["/api/offers/{slug}/events","POST"],
  ["/api/offers/{slug}","PUT"],
  ["/api/offers/{slug}/{offer_action}","POST"],
+ ["/api/offers/{slug}/billing","GET"],
  ["/api/offers/{slug}/payments","POST"],
  ["/api/payments/{payment_ref}/qr.svg","GET"],
  ["/api/payments/{payment_ref}/utr","POST"],
@@ -455,6 +494,7 @@ async function routeApi(req,env,url){
  let m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/events$/);if(m&&req.method==="POST")return recordEvent(req,env,m[1]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})$/);if(m&&req.method==="PUT")return updateOffer(req,env,m[1]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/(disable|delete)$/);if(m&&req.method==="POST")return ownerAction(req,env,m[1],m[2]);
+ m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/billing$/);if(m&&req.method==="GET")return getBilling(req,env,m[1]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/payments$/);if(m&&req.method==="POST")return createPayment(req,env,m[1]);
  m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})\/qr\.svg$/);if(m&&req.method==="GET")return paymentQr(env,m[1]);
  m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})\/utr$/);if(m&&req.method==="POST")return submitUtr(req,env,m[1]);

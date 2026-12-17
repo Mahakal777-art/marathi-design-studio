@@ -1,0 +1,352 @@
+/* Additive premium landing, pricing and payment interface. Scoped with mds- prefixes. */
+.mds-premium {
+  margin: 34px auto 10px;
+  padding: 0 16px;
+}
+.mds-premium .mds-section-head,
+.mds-pricing .mds-section-head {
+  max-width: 720px;
+  margin: 0 auto 22px;
+  text-align: center;
+}
+.mds-kicker {
+  margin: 0 0 8px;
+  color: #b94d35;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.mds-premium h2,
+.mds-pricing h2 {
+  margin: 0 0 10px;
+  color: #17263e;
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  font-size: clamp(23px, 3.2vw, 34px);
+  line-height: 1.35;
+  font-weight: 800;
+}
+.mds-section-sub {
+  margin: 0;
+  color: #5d6b78;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.mds-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.mds-feature-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e2e6e2;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #fffdf8, #fff8ec);
+  box-shadow: 0 8px 24px rgba(23, 38, 62, .05);
+}
+.mds-feature-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: #17263e;
+  color: #f0d5a6;
+  font-size: 17px;
+  font-weight: 800;
+}
+.mds-feature-card h3 {
+  margin: 0 0 6px;
+  color: #17263e;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mds-feature-card p {
+  margin: 0;
+  color: #5f6b67;
+  font-size: 13px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+/* Reserved public ad space. It stays in landing content, away from editor controls. */
+.mds-ad-reserved {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 96px;
+  margin: 22px 0 4px;
+  padding: 12px;
+  border: 1px dashed #d3c6ab;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, .7);
+  text-align: center;
+}
+.mds-ad-reserved-label {
+  color: #8a7d64;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.mds-ad-reserved-note {
+  color: #9a917f;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.mds-pricing {
+  margin: 30px 0 8px;
+  padding: 34px 0 30px;
+  background: linear-gradient(180deg, rgba(23, 38, 62, .045), rgba(185, 77, 53, .035));
+  border-top: 1px solid rgba(23, 38, 62, .06);
+  border-bottom: 1px solid rgba(23, 38, 62, .06);
+}
+.mds-pricing .container {
+  padding: 0 16px;
+}
+.mds-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.mds-price-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 22px 20px;
+  border: 1px solid #e1e5e0;
+  border-radius: 20px;
+  background: #fffdf8;
+  box-shadow: 0 12px 30px rgba(23, 38, 62, .06);
+  overflow-wrap: anywhere;
+}
+.mds-price-card-featured {
+  border-color: #c99e5d;
+  background: linear-gradient(165deg, #fffaf0, #fff3e2);
+  box-shadow: 0 16px 36px rgba(185, 77, 53, .12);
+}
+.mds-plan-badge {
+  align-self: flex-start;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #b94d35;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.mds-price-card h3 {
+  margin: 0 0 4px;
+  color: #17263e;
+  font-size: 20px;
+}
+.mds-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  color: #5f6b67;
+  font-size: 13px;
+}
+.mds-price strong {
+  color: #b94d35;
+  font-size: 34px;
+  line-height: 1;
+}
+.mds-benefits {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 9px;
+  color: #34463b;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.mds-benefits li {
+  position: relative;
+  padding-left: 22px;
+}
+.mds-benefits li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: #287b57;
+  font-weight: 800;
+}
+.mds-plan-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin-top: auto;
+  padding: 11px 14px;
+  border: 1px solid #17263e;
+  border-radius: 12px;
+  background: #17263e;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.mds-plan-cta:hover {
+  background: #24405f;
+  border-color: #24405f;
+}
+.mds-plan-cta:disabled {
+  opacity: .62;
+  cursor: progress;
+}
+.mds-plan-cta-light {
+  background: #fff;
+  color: #17263e;
+  border-color: #b9c2c7;
+}
+.mds-plan-cta-light:hover {
+  background: #f4efe4;
+  border-color: #b78d52;
+}
+.mds-plan-cta:focus-visible,
+.mds-feature-card:focus-within {
+  outline: 3px solid rgba(185, 77, 53, .4);
+  outline-offset: 2px;
+}
+.mds-pricing-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid #e1e5e0;
+  border-radius: 16px;
+  background: #fffdf8;
+}
+.mds-status-label {
+  display: block;
+  margin-bottom: 4px;
+  color: #7a847d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+#pricingPaymentStatus {
+  color: #17263e;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.mds-pricing-note {
+  max-width: 480px;
+  margin: 0;
+  color: #5f6b67;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.mds-payment-manual-note {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #c99e5d;
+  border-radius: 8px;
+  background: #f7efdf;
+  color: #5c4a2c;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.mds-payment-manual-note span {
+  display: inline;
+}
+.mds-pricing-manual {
+  max-width: 760px;
+  margin: 14px auto 0;
+  text-align: center;
+}
+.mds-entitlement-status {
+  margin: 10px 0;
+  color: #34463b;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 700;
+}
+.mds-payment-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 12px 0 14px;
+  padding: 13px;
+  border: 1px solid #dce5e8;
+  border-radius: 13px;
+  background: #f8faf8;
+}
+.mds-payment-summary p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mds-payment-summary span {
+  display: block;
+  margin-bottom: 3px;
+  color: #6c746b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mds-payment-summary strong {
+  color: #17263e;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#paymentStateBadge[data-state="pending"] { color: #936b32; }
+#paymentStateBadge[data-state="verified"] { color: #287b57; }
+#paymentStateBadge[data-state="rejected"],
+#paymentStateBadge[data-state="reversed"] { color: #a63e35; }
+.mds-payment-panel .offer-actions {
+  align-items: center;
+}
+.mds-payment-small {
+  margin: 8px 0 0;
+  color: #6c746b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.mds-payment-panel [aria-busy="true"] {
+  opacity: .65;
+  pointer-events: none;
+}
+#paymentUtr {
+  min-height: 44px;
+  font-size: 16px;
+}
+#btnSubmitUtr,
+#btnRefreshPaymentStatus {
+  min-height: 42px;
+}
+@media (max-width: 900px) {
+  .mds-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mds-pricing-grid { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; }
+  .mds-price-card-featured { transform: none; }
+  .mds-pricing-status { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 560px) {
+  .mds-feature-grid { grid-template-columns: 1fr; }
+  .mds-feature-card { padding: 15px; }
+  .mds-premium { margin-top: 26px; }
+  .mds-pricing { padding: 26px 0 24px; }
+  .mds-payment-summary { grid-template-columns: 1fr; }
+  .mds-price-card { padding: 18px 16px; }
+  .mds-price strong { font-size: 30px; }
+  .mds-pricing-status { padding: 14px; }
+  .mds-plan-cta { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mds-plan-cta { transition: none; }
+}

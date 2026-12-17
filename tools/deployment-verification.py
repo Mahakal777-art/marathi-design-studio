@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +22,7 @@ RUNTIME_PATHS = [
     "/js/core/text-layout.mjs", "/js/core/theme-renderer.mjs", "/js/core/canvas-renderer.mjs",
     "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
     "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
-    "/js/studios/business.mjs", "/js/studios/registry.mjs",
+    "/js/studios/business.mjs", "/js/studios/registry.mjs", "/ads.txt",
 ]
 REQUIRED_SECURITY_HEADERS = [
     "content-security-policy", "strict-transport-security",
@@ -78,9 +79,25 @@ def main() -> int:
     if missing_headers:
         failures.append("Missing security headers: " + ", ".join(missing_headers))
     csp = root_headers.get("content-security-policy", "")
-    for directive in ("default-src 'self'", "script-src 'self'", "object-src 'none'", "frame-ancestors 'none'"):
+    for directive in ("default-src 'self'", "script-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "'strict-dynamic'", "https://pagead2.googlesyndication.com"):
         if directive not in csp:
             failures.append(f"CSP directive missing: {directive}")
+    nonce_match = re.search(r"'nonce-([a-f0-9]{32})'", csp)
+    if not nonce_match:
+        failures.append("CSP missing a per-response 128-bit nonce")
+    else:
+        nonce = nonce_match.group(1).encode()
+        script_tags = re.findall(rb"<script\b[^>]*>", root_body, flags=re.I)
+        if not script_tags:
+            failures.append("Homepage contains no script tags")
+        for tag in script_tags:
+            if b'nonce="' + nonce + b'"' not in tag:
+                failures.append("Homepage script tag missing matching CSP nonce: " + tag[:120].decode("utf-8", "replace"))
+        loader_tags = [tag for tag in script_tags if b"adsbygoogle.js?client=ca-pub-" in tag]
+        if len(loader_tags) != 1:
+            failures.append(f"AdSense loader must occur exactly once (found {len(loader_tags)})")
+        elif b"nonce=\"" + nonce + b"\"" not in loader_tags[0]:
+            failures.append("AdSense loader missing matching CSP nonce")
 
     for path in RUNTIME_PATHS[1:]:
         item = fetch(args.base_url, path)
@@ -91,6 +108,19 @@ def main() -> int:
             failures.append(f"{path} returned HTTP {item.get('status')}")
         if item.get("bytes", 0) <= 0:
             failures.append(f"{path} returned an empty response")
+
+    ads_item = fetch(args.base_url, "/ads.txt")
+    ads_body = ads_item.pop("body", b"").decode("utf-8", "replace")
+    ads_item.pop("headers", None)
+    results.append(ads_item)
+    if ads_item.get("status") != 200:
+        failures.append(f"/ads.txt returned HTTP {ads_item.get('status')}")
+    if "text/plain" not in ads_item.get("content_type", "").lower():
+        failures.append("/ads.txt content type is not text/plain")
+    if "google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0" not in ads_body:
+        failures.append("/ads.txt missing the authorized publisher line")
+    if "6336487069205388" in ads_body:
+        failures.append("/ads.txt contains the old publisher ID")
 
     report = {
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),

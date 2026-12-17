@@ -483,11 +483,11 @@ test("disabled offer route and poster/QR assets never expose disabled merchant c
 
 test("API method inventory is declared once in Worker source",()=>{
  assert.ok(workerSource.includes("const API_ROUTE_METHODS=Object.freeze(["));
- assert.equal(workerSource.split("\n").filter(line=>line.trim().startsWith('["/api/')).length,12);
+ assert.equal(workerSource.split("\n").filter(line=>line.trim().startsWith('["/api/')).length,13);
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v27-local-fonts/);
+ assert.match(serviceWorker,/v28-premium-adsense/);
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
  assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));

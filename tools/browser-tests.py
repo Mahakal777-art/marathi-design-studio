@@ -1228,6 +1228,74 @@ def main():
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
         check("360px mobile viewport layout remains within screen width", mobile_layout, page)
 
+        def premium_landing_pricing_and_mobile():
+            page.set_viewport_size({"width": 1440, "height": 1100})
+            page.locator("#premium-features").scroll_into_view_if_needed()
+            expect(page.locator("#premium-features .mds-feature-card")).to_have_count(6)
+            expect(page.locator("#pricing .mds-price-card")).to_have_count(3)
+            expect(page.locator('#pricing [data-plan-cta="pro_monthly"]')).to_have_count(1)
+            expect(page.locator('#pricing [data-plan-cta="pro_yearly"]')).to_have_count(1)
+            expect(page.locator("#pricing")).to_contain_text("₹९९")
+            expect(page.locator("#pricing")).to_contain_text("₹४९९")
+            expect(page.locator("#pricing")).to_contain_text("३० दिवस")
+            expect(page.locator("#pricing")).to_contain_text("३६५ दिवस")
+            expect(page.locator("#pricing")).to_contain_text("UPI payment is manually verified by the owner. Pro access begins only after successful verification.")
+            expect(page.locator("#pricingPaymentStatus")).to_contain_text("Free योजना")
+            expect(page.locator("#paymentEntitlementStatus")).to_be_attached()
+            expect(page.locator("#btnRefreshPaymentStatus")).to_be_attached()
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            page.locator("#premium-features").screenshot(path=str(OUTPUT_DIR / "screenshots" / "premium-features-desktop-1440.png"))
+            page.locator("#pricing").screenshot(path=str(OUTPUT_DIR / "screenshots" / "premium-pricing-desktop-1440.png"))
+            for width in (360, 390, 414):
+                page.set_viewport_size({"width": width, "height": 844})
+                page.evaluate("() => window.scrollTo(0, 0)")
+                assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), f"premium section overflows at {width}px"
+                page.locator("#pricing").scroll_into_view_if_needed()
+                expect(page.locator('#pricing [data-plan-cta="pro_yearly"]')).to_be_visible()
+                assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), f"pricing overflows at {width}px"
+                assert page.locator(".mds-price-card").evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth + 1)"), f"pricing text clips at {width}px"
+                page.locator("#pricing").screenshot(path=str(OUTPUT_DIR / "screenshots" / f"premium-pricing-mobile-{width}.png"))
+            page.set_viewport_size({"width": 1440, "height": 1100})
+        check("premium features, pricing cards, Marathi copy and 360/390/414 mobile layout", premium_landing_pricing_and_mobile, page)
+
+        def adsense_loader_and_ad_safety():
+            assert page.locator('script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"]').count() == 1, "AdSense loader must occur exactly once"
+            assert page.locator('head script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"][crossorigin="anonymous"]').count() == 1
+            assert page.locator('script[src*="6336487069205388"]').count() == 0
+            expect(page.locator("#ad-landing-reserved")).to_be_visible()
+            page.locator("#studio-tabs").scroll_into_view_if_needed()
+            overlaps = page.evaluate("""() => {
+              const ads = ["ad-top-banner", "ad-mid-studio", "ad-bottom-sticky", "ad-landing-reserved"]
+                .map((id) => document.getElementById(id)).filter(Boolean);
+              const controls = ["#preview", ".controls-col", "#btnDownload", "#studio-tabs", "#btnCreateOffer", "#btnPayMonthly"]
+                .flatMap((selector) => Array.from(document.querySelectorAll(selector)));
+              const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden"; };
+              const hits = [];
+              for (const ad of ads) {
+                if (!visible(ad)) continue;
+                const a = ad.getBoundingClientRect();
+                for (const control of controls) {
+                  if (!visible(control)) continue;
+                  const c = control.getBoundingClientRect();
+                  const overlap = a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top;
+                  if (overlap) hits.push(`${ad.id} overlaps ${control.id || control.className || control.tagName}`);
+                }
+              }
+              return hits;
+            }""")
+            assert overlaps == [], overlaps
+        check("AdSense loader occurs once and ad containers do not overlap editor or download controls", adsense_loader_and_ad_safety, page)
+
+        def pricing_cta_wiring():
+            page.set_viewport_size({"width": 1440, "height": 1100})
+            page.locator("#pricing").scroll_into_view_if_needed()
+            page.locator('#pricing [data-plan-cta="pro_monthly"]').click()
+            expect(page.locator("#pricingPaymentStatus")).to_contain_text("ऑफर प्रकाशित करा", timeout=10000)
+            expect(page.locator("#paymentResult")).to_be_hidden()
+            page.locator('.tabs [data-tab="quote"]').click()
+            page.evaluate("() => window.scrollTo(0, 0)")
+        check("pricing CTA is wired to the payment flow and explains the published-offer requirement", pricing_cta_wiring, page)
+
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
             assert page.locator("#guides .gcards .gcard").count() == 4
