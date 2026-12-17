@@ -1464,3 +1464,21 @@ Branch `feature/model-3-local-business-offers`, commit `386f0ed` (previous HEAD 
 ### Acceptance register
 - `docs/ACCEPTANCE-RESULTS.md` and `docs/A001-A127-TRACEABILITY.md`: 93 PASS / 0 FAIL / 34 BLOCKED. Fourteen rows promoted with executed evidence: A003, A007, A010, A065, A069, A079, A080, A087, A091, A092, A098, A116, A118, A127. Evidence: `evidence/acceptance/results.json`.
 - A001–A127 certification is still NOT GRANTED. The 34 remaining blocked rows need physical-device, print/PDF, share-target, theme-reference or migration-failure runs that have not been executed.
+## Checkpoint 9 — 2026-12-17 Issue #3: 360px Mobile Editor UX
+
+**Product-code commit tested:** 764d51b924405ff27e8cf6a5927a6b9d78047cb2 on isolated branch go/product-quality-track. **Draft PR:** https://github.com/Mahakal777-art/marathi-design-studio/pull/7.
+
+### Reproduced defect and minimal fix
+- Added an all-four-studio Playwright check at a 360px viewport. The first run (#50084915155) reproduced the Biodata defect: the nine controls in three-column .row3 groups measured only 92.656px each; browser result was 57 PASS / 1 FAIL / 0 BLOCKED.
+- Minimal CSS-only correction in css/app.css: at max-width 420px, shared .row3 groups use two minmax(0,1fr) columns. The existing more-specific Business editor override remains single-column. No markup, project model, renderer, storage, routing, backend or studio architecture was changed.
+- Extended tools/browser-tests.py to visit Quote, Biodata, Invitation and Business at 360×800, assert no horizontal body overflow, assert .row3 controls are at least 130px wide, and capture one screenshot per studio.
+
+### Fresh verification
+- GitHub Actions run #50085168428: https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50085168428 — completed success on product-code commit 764d51b924405ff27e8cf6a5927a6b9d78047cb2.
+- Browser result: **58 PASS / 0 FAIL / 0 BLOCKED**. The new all-four-studio mobile check passed.
+- CI logs confirm these screenshots were captured and uploaded as artifacts: test-results/screenshots/studio-quote-editor-mobile-360.png, studio-biodata-editor-mobile-360.png, studio-invite-editor-mobile-360.png, and studio-business-editor-mobile-360.png.
+- The same run passed the existing quote, biodata, invitation, business, shared editor, PNG export, PWA/offline, poster-gallery and 360px business editor checks. Live Worker/Pages smoke steps were skipped by the workflow conditions; no Cloudflare resources were changed.
+
+### Result and boundary
+- **Issue #3 — PASS** for the 360px mobile editor scope. Biodata's cramped three-column field rows now become readable two-column rows; Business retains its dedicated one-column layout; all four studios passed the 360px regression.
+- This browser suite is not A001–A127 certification. No production deployment, main-branch change, D1 remote write, queue/payment change, dependency addition, legacy file change or architecture rewrite occurred.
