@@ -35,6 +35,9 @@ def route_rows():
     rows = [
         ("/", "GET", 200, "homepage"),
         ("/index.html", "GET", "200|307|308", "canonical homepage document alias"),
+        ("/studio.html", "GET", 200, "full studio editor"),
+        ("/posters.html", "GET", 200, "six-template poster gallery"),
+        ("/posters", "GET", 200, "clean six-template gallery path"),
         ("/owner.html", "GET", "200|307|308", "canonical owner document alias"),
         ("/404.html", "GET", "200|307|308", "canonical not-found document alias"),
         ("/owner", "GET", 200, "owner console"),
