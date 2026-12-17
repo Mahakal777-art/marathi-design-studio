@@ -12,8 +12,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin
-from urllib.request import Request, urlopen
+from urllib.parse import urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 RUNTIME_PATHS = [
     "/", "/index.html", "/manifest.webmanifest", "/sw.js", "/css/app.css",
@@ -33,13 +33,52 @@ REQUIRED_SECURITY_HEADERS = [
     "content-security-policy", "strict-transport-security",
     "x-content-type-options", "referrer-policy", "permissions-policy",
 ]
+CANONICAL_HTML_ALIASES = {
+    "/index.html": "/",
+    "/owner.html": "/owner",
+    "/404.html": "/404",
+    "/posters.html": "/posters",
+    "/guides.html": "/guides",
+    "/about.html": "/about",
+    "/privacy.html": "/privacy",
+    "/terms.html": "/terms",
+}
 
 
-def fetch(base_url: str, path: str) -> dict:
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        return None
+
+
+NO_REDIRECT_OPENER = build_opener(NoRedirect)
+
+
+def canonical_alias_redirect_ok(base_url: str, path: str, status: int, location: str) -> bool:
+    """Accept a direct document response or an exact same-origin Pages canonical redirect."""
+    expected_path = CANONICAL_HTML_ALIASES.get(path)
+    if expected_path is None:
+        return False
+    if status == 200:
+        return True
+    if status not in (307, 308) or not location:
+        return False
+    base = urlsplit(base_url)
+    target = urlsplit(urljoin(base_url.rstrip("/") + "/", location))
+    return (
+        target.scheme == base.scheme
+        and target.netloc == base.netloc
+        and target.path == expected_path
+        and not target.query
+        and not target.fragment
+    )
+
+
+def fetch(base_url: str, path: str, *, follow_redirects: bool = True) -> dict:
     url = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
     request = Request(url, headers={"User-Agent": "MarathiDesignStudio-DeploymentVerifier/1.0"})
     try:
-        with urlopen(request, timeout=25) as response:
+        opener = urlopen if follow_redirects else NO_REDIRECT_OPENER.open
+        with opener(request, timeout=25) as response:
             body = response.read()
             headers = {key.lower(): value for key, value in response.headers.items()}
             return {
@@ -117,11 +156,31 @@ def main() -> int:
             failures.append(f"CSP directive missing: {directive}")
 
     for path in RUNTIME_PATHS[1:]:
-        item = fetch_when_ready(args.base_url, path) if path == "/index.html" else fetch(args.base_url, path)
+        is_html_alias = path in CANONICAL_HTML_ALIASES
+        item = fetch(args.base_url, path, follow_redirects=False) if is_html_alias else (
+            fetch_when_ready(args.base_url, path) if path == "/index.html" else fetch(args.base_url, path)
+        )
         body = item.pop("body", b"")
         headers = item.pop("headers", {})
         results.append(item)
-        if item.get("status") != 200:
+        if is_html_alias:
+            status = item.get("status")
+            location = headers.get("location", "")
+            if status in (307, 308):
+                if canonical_alias_redirect_ok(args.base_url, path, status, location):
+                    item["canonical_alias_target"] = CANONICAL_HTML_ALIASES[path]
+                else:
+                    failures.append(
+                        f"{path} returned an unexpected canonical redirect: HTTP {status}, Location={location!r}"
+                    )
+                continue
+            if status != 200:
+                failures.append(
+                    f"{path} returned HTTP {status}; expected 200 or a same-origin 307/308 redirect "
+                    f"to {CANONICAL_HTML_ALIASES[path]}"
+                )
+                continue
+        elif item.get("status") != 200:
             failures.append(f"{path} returned HTTP {item.get('status')}")
         if item.get("bytes", 0) <= 0:
             failures.append(f"{path} returned an empty response")
