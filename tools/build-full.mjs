@@ -64,7 +64,7 @@ for (const [from, to] of PUBLIC_FILES) {
   await fs.copyFile(path.join(ROOT, from), path.join(OUT, to));
 }
 
-for (const required of ["index.html", "studio.html", "owner.html", "css/v1.css", "js/v1.mjs", "js/app.mjs", "functions/api/[[path]].js", "functions/o/[[path]].js"]) {
+for (const required of ["index.html", "studio.html", "owner.html", "css/v1.css", "js/v1.mjs", "js/app.mjs", "functions/_middleware.js", "functions/api/[[path]].js", "functions/o/[[path]].js", "ads.txt", "robots.txt", "sitemap.xml"]) {
   const stat = await fs.stat(path.join(OUT, required)).catch(() => null);
   if (!stat || !stat.isFile()) throw new Error("Missing candidate output file: " + required);
 }
