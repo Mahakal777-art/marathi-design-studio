@@ -103,6 +103,16 @@ jobs:
           set -o pipefail
           npm test 2>&1 | tee artifacts/npm-test.log
 
+      - name: Build complete full Pages candidate including gallery
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          node tools/build-full.mjs
+          test -s dist-full/posters.html
+          test -s dist-full/css/poster-gallery.css
+          test -s dist-full/js/poster-gallery.mjs
+          grep -Fq 'content="production"' dist-full/posters.html
+
       - name: Start static application server
         shell: bash
         run: |
