@@ -4,7 +4,9 @@
     "/api/*",
     "/o/*",
     "/owner",
-    "/owner/*"
+    "/owner/*",
+    "/",
+    "/index.html"
   ],
   "exclude": []
 }
