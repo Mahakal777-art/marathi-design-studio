@@ -462,14 +462,14 @@ test("the new modular HTML retains supported legacy IDs and excludes the preview
 
 test("every service-worker precache entry resolves to a real static application asset", async () => {
   const sw = await readFile(join(root, "sw.js"), "utf8");
-  const core = sw.match(/const CORE_ASSETS\\s*=\\s*\\[([\\s\\S]*?)\\];/);
+  const core = sw.match(/const CORE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
   assert.ok(core, "service worker must declare its core precache list");
   const assets = [...core[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.ok(assets.includes("/posters.html"), "poster gallery must be available in the offline shell");
   assert.ok(assets.includes("/js/poster-gallery.mjs"), "poster gallery entry module must be precached");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
-    const path = asset === "/" ? "index.html" : asset.replace(/^\\//, "");
+    const path = asset === "/" ? "index.html" : asset.replace(/^\//, "");
     await readFile(join(root, path), "utf8");
   }
 });
