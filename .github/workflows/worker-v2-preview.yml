@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - worker/v2-preview
-  pull_request:
-    branches:
-      - go/launch-readiness
   workflow_dispatch:
 
 permissions:
