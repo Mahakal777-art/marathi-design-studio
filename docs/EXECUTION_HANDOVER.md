@@ -1612,3 +1612,11 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 
 - The one-time Model 3 live CRUD/UPI E2E job was **SKIPPED** in #217 because the commit-message marker was absent; prior run #213 remains the evidence for the 41-assertion synthetic offer/analytics/UPI-pending lifecycle.
 - No main or production Worker/Pages/D1/secret/configuration change was performed. A001–A127 certification and production promotion remain separate release gates.
+
+
+## Checkpoint 12 — 2026-12-17 — M310.2 local runtime pin correction
+
+- Run #219 local owner-console E2E stopped before starting the Worker because Wrangler 4.135.0 bundled a workerd runtime that supports compatibility dates only through 2026-09-25; the project correctly remains pinned to compatibility date 2026-12-12.
+- The synthetic local D1 migration and two-payment seed completed successfully. No Cloudflare remote/preview/production resource was contacted or modified by this local E2E step.
+- Corrected only the E2E runner pin to Wrangler 4.175.0 so local workerd can evaluate the repository's existing compatibility date. No compatibility-date downgrade, Worker source, API, migration or production config changes.
+- Re-run the same authenticated local D1 browser test. Require local Worker health, UI actions, D1 ledger/audit/entitlement assertions and cleanup before M310.2 is closed.

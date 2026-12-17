@@ -18,7 +18,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "worker"
 DATABASE = "mds-model3-preview"
-WRANGLER = ["npx", "--yes", "wrangler@4.135.0"]
+WRANGLER = ["npx", "--yes", "wrangler@4.175.0"]
 DEV_VARS = WORKER / ".dev.vars"
 ARTIFACTS = ROOT / "artifacts"
 REPORT_PATH = ARTIFACTS / "owner-console-local-e2e.json"
