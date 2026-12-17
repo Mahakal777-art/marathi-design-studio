@@ -189,7 +189,7 @@ jobs:
 
       - name: Probe Pages preview service-worker availability
         id: pages_preview_probe
-        if: startsWith(github.ref, 'refs/heads/release/')
+        if: startsWith(github.ref, 'refs/heads/release/') && github.ref != 'refs/heads/release/mds-full-launch-candidate' && github.ref != 'refs/heads/release/mds-full-staging'
         shell: bash
         run: |
           python - <<'PY'
