@@ -4,6 +4,7 @@ const EVENTS=new Set(["page_view","whatsapp_click","share","qr_scan"]);
 function validEventDay(value){const s=String(value||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00.000Z");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;}
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","strict-transport-security":"max-age=31536000; includeSubDomains; preload"};
 const ADSENSE_CLIENT="ca-pub-4183895966428727";
+const ADSENSE_PRODUCTION_HOST="marathi-design-studio-full.pages.dev";
 export function createCspNonce(api=globalThis.crypto){const a=new Uint8Array(16);api.getRandomValues(a);return [...a].map(v=>v.toString(16).padStart(2,"0")).join("");}
 export function publicPageCsp(nonce){
  return "default-src 'self'; script-src 'self' 'nonce-"+nonce+"' 'strict-dynamic' https://pagead2.googlesyndication.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com; frame-src https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://www.google.com https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
@@ -12,7 +13,9 @@ export function strictPageCsp(nonce){
  return "default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
 }
 export function injectNonce(html,nonce){return String(html).replace(/<script\b(?![^>]*\snonce=)/gi,'<script nonce="'+nonce+'"');}
-export function assetCspNonceFor(path){return path==="/"||path==="/index.html"?"public":"strict";}
+export function assetCspNonceFor(path,hostname){return (path==="/"||path==="/index.html")&&String(hostname||"").toLowerCase()===ADSENSE_PRODUCTION_HOST?"public":"strict";}
+function stripAdsenseMarkup(html){return String(html).replace(/<meta\b(?=[^>]*\bname=["']google-adsense-account["'])[^>]*>\s*/gi,"").replace(/<script\b(?=[^>]*\bsrc=["'][^"']*adsbygoogle\.js[^"']*["'])[^>]*>[\s\S]*?<\/script>\s*/gi,"");}
+function injectAdsenseMarkup(html){const clean=stripAdsenseMarkup(html);if(!/<head\b[^>]*>/i.test(clean))return clean;return clean.replace(/<head\b[^>]*>/i,head=>head+'\n  <meta name="google-adsense-account" content="'+ADSENSE_CLIENT+'">\n  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADSENSE_CLIENT+'" crossorigin="anonymous"></script>');}
 export function assetAdsenseClient(){return ADSENSE_CLIENT;}
 
 function httpError(message,status=400){const error=new Error(message);error.status=status;return error;}
@@ -354,10 +357,10 @@ async function serveStaticAsset(req,env){
  if(!headers.has("x-frame-options"))headers.set("x-frame-options","DENY");
  if(!headers.has("strict-transport-security"))headers.set("strict-transport-security","max-age=31536000; includeSubDomains; preload");
  if(assetUrl.pathname.endsWith(".html")){
-  const nonce=createCspNonce(),isPublic=assetCspNonceFor(assetUrl.pathname)==="public";
+  const nonce=createCspNonce(),isPublic=assetCspNonceFor(assetUrl.pathname,assetUrl.hostname)==="public";
   headers.set("content-security-policy",isPublic?publicPageCsp(nonce):strictPageCsp(nonce));
   headers.set("cache-control","no-store");
-  if(req.method!=="HEAD"&&response.status===200){const html=await response.text();return new Response(injectNonce(html,nonce),{status:response.status,statusText:response.statusText,headers});}
+  if(req.method!=="HEAD"&&response.status===200){const sourceHtml=await response.text();const html=isPublic?injectAdsenseMarkup(sourceHtml):stripAdsenseMarkup(sourceHtml);return new Response(injectNonce(html,nonce),{status:response.status,statusText:response.statusText,headers});}
  }
  if((assetUrl.pathname.endsWith(".mjs")||assetUrl.pathname.endsWith(".css"))&&!headers.has("cache-control"))headers.set("cache-control","public, max-age=3600");
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
