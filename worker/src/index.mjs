@@ -439,7 +439,7 @@ async function routeApi(req,env,url){
  if(!allowed)return fail("API route not found.",404);
  if(!allowed.includes(req.method))return fail("Method not allowed.",405,{allow:allowed.join(", ")});
  if(req.method!=="GET")sameOrigin(req,url);
- if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE,payments_enabled:paymentsEnabled(env)});
+ if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform-v2",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE,payments_enabled:paymentsEnabled(env)});
  if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
  if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
