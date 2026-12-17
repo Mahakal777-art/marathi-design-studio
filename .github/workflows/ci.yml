@@ -96,6 +96,10 @@ jobs:
       - name: Run Model 3 worker and template unit tests
         run: npm run test:model3
 
+      - name: Run authenticated owner console E2E against disposable Wrangler-local D1
+        timeout-minutes: 4
+        run: python tools/owner-console-local-e2e.py
+
       - name: Run Worker ASSETS binding regression tests
         run: node --test worker/tests/assets-binding.test.mjs
 

@@ -95,7 +95,7 @@ jobs:
         run: python tools/test-offer-events-atomic.py
 
       - name: Validate GATE-6 probe and cleanup script syntax
-        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py tools/route-audit.py tools/owner-console-browser-check.py
+        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py tools/route-audit.py tools/owner-console-browser-check.py tools/owner-console-local-e2e.py
 
       - name: Verify preview Worker configuration
         run: python tools/verify-worker-config.py
