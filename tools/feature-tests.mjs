@@ -7,7 +7,7 @@ import worker, {
   createUpiPaymentUri,
   assetCspNonceFor
 } from "../worker/src/index.mjs";
-import { ADSENSE_CLIENT, onRequest as middlewareOnRequest } from "../functions/_middleware.js";
+import { ADSENSE_CLIENT, ADSENSE_PRODUCTION_HOST, onRequest as middlewareOnRequest } from "../functions/_middleware.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
@@ -25,11 +25,9 @@ test("AdSense publisher ID is correct and the old ID is absent everywhere", () =
   const sources = [indexHtml, ownerHtml, ownerJs, appJs, workerSource, adsTxt, read("functions/_middleware.js"), read("sw.js"), read("css/premium.css")];
   const oldPublisher = "633648706920" + "5388";
   for (const source of sources) assert.ok(!source.includes(oldPublisher), "old publisher ID must not remain");
-  assert.ok(indexHtml.includes(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${PUBLIC_PUBLISHER}`));
-  assert.equal((indexHtml.match(/adsbygoogle\.js\?client=/g) || []).length, 1);
-  assert.ok(indexHtml.includes('crossorigin="anonymous"'));
-  const headEnd = indexHtml.indexOf("</head>");
-  assert.ok(indexHtml.indexOf("adsbygoogle.js") < headEnd, "loader must be in head");
+  assert.equal(ADSENSE_PRODUCTION_HOST, "marathi-design-studio-full.pages.dev");
+  assert.equal((indexHtml.match(/adsbygoogle\.js\?client=/g) || []).length, 0, "shared HTML must not load AdSense on preview hosts");
+  assert.ok(!indexHtml.includes("google-adsense-account"), "verification tag must be injected by the production host middleware");
   assert.ok(!ownerHtml.includes("adsbygoogle"), "owner.html must not load AdSense");
   assert.ok(!ownerJs.includes("adsbygoogle"), "owner console JS must not load AdSense");
 });
@@ -42,7 +40,7 @@ test("ads.txt contains the correct publisher line and only text", () => {
 
 test("middleware CSP nonce matches every script tag and differs per response", async () => {
   const make = async (path) => middlewareOnRequest({
-    request: new Request("https://studio.test" + path),
+    request: new Request("https://" + ADSENSE_PRODUCTION_HOST + path),
     next: async () => new Response(indexHtml, { headers: { "content-type": "text/html; charset=utf-8" } })
   });
   const first = await make("/");
@@ -72,6 +70,22 @@ test("middleware CSP nonce matches every script tag and differs per response", a
     for (const tag of scriptTags) assert.ok(tag.includes(`nonce="${expectedNonce}"`), `missing nonce on ${tag}`);
   }
   assert.ok(rootHasLoaderNonce(firstHtml, nonce1));
+  assert.equal((firstHtml.match(/google-adsense-account/g) || []).length, 1);
+  assert.ok(firstHtml.includes('<meta name="google-adsense-account" content="' + PUBLIC_PUBLISHER + '">'));
+});
+
+
+test("preview homepage has no AdSense script or verification meta and uses strict CSP", async () => {
+  const response = await middlewareOnRequest({
+    request: new Request("https://feature-adsense-payments-fro.marathi-design-studio-preview.pages.dev/"),
+    next: async () => new Response(indexHtml, { headers: { "content-type": "text/html; charset=utf-8" } })
+  });
+  const csp = response.headers.get("content-security-policy");
+  assert.ok(csp && !csp.includes("googlesyndication"));
+  assert.ok(!csp.includes("strict-dynamic"));
+  const html = await response.text();
+  assert.ok(!html.includes("adsbygoogle.js"));
+  assert.ok(!html.includes("google-adsense-account"));
 });
 
 function rootHasLoaderNonce(html, nonce) {
@@ -114,11 +128,12 @@ test("worker static root and index get public nonce CSP; ads.txt gets text/plain
     }
   };
   const env = { ASSETS: assets, DB: {}, ANALYTICS_QUEUE: {} };
-  assert.equal(assetCspNonceFor("/"), "public");
-  assert.equal(assetCspNonceFor("/index.html"), "public");
-  assert.equal(assetCspNonceFor("/owner.html"), "strict");
+  assert.equal(assetCspNonceFor("/", ADSENSE_PRODUCTION_HOST), "public");
+  assert.equal(assetCspNonceFor("/index.html", ADSENSE_PRODUCTION_HOST), "public");
+  assert.equal(assetCspNonceFor("/", "preview.pages.dev"), "strict");
+  assert.equal(assetCspNonceFor("/owner.html", ADSENSE_PRODUCTION_HOST), "strict");
   for (const path of ["/", "/index.html"]) {
-    const response = await worker.fetch(new Request("https://studio.test" + path), env);
+    const response = await worker.fetch(new Request("https://" + ADSENSE_PRODUCTION_HOST + path), env);
     assert.equal(response.status, 200);
     const csp = response.headers.get("content-security-policy");
     const nonce = csp.match(/'nonce-([a-f0-9]{32})'/)?.[1];
@@ -128,7 +143,15 @@ test("worker static root and index get public nonce CSP; ads.txt gets text/plain
     const html = await response.text();
     for (const tag of html.match(/<script\b[^>]*>/gi) || []) assert.ok(tag.includes(`nonce="${nonce}"`), `missing nonce on ${tag}`);
     assert.ok(rootHasLoaderNonce(html, nonce));
+    assert.equal((html.match(/google-adsense-account/g) || []).length, 1);
   }
+  const preview = await worker.fetch(new Request("https://preview.pages.dev/"), env);
+  const previewCsp = preview.headers.get("content-security-policy");
+  assert.ok(!previewCsp.includes("googlesyndication"));
+  assert.ok(!previewCsp.includes("strict-dynamic"));
+  const previewHtml = await preview.text();
+  assert.ok(!previewHtml.includes("adsbygoogle.js"));
+  assert.ok(!previewHtml.includes("google-adsense-account"));
   const owner = await worker.fetch(new Request("https://studio.test/owner.html"), env);
   const ownerCsp = owner.headers.get("content-security-policy");
   assert.ok(ownerCsp.includes("script-src 'self' 'nonce-"));
