@@ -1660,3 +1660,12 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - Corrected only the local E2E test locator to wait for `#status` to contain `1 record(s) loaded.` after selecting the Verified filter.
 - No Worker/owner UI, API, payment state machine, D1 schema, acceptance criteria, or deployed resource was modified.
 - Retest from a fresh disposable local D1 is required; this is not yet a PASS.
+
+
+## Checkpoint 14 — 2026-12-17 — M310 Verify/Reverse action order corrected
+
+- Run #224 showed the status locator was fixed, but the local browser E2E still failed because it selected the Verified filter before invoking Verify.
+- The Worker UI exposes Verify only for pending payments. The test now invokes Verify while the Pending filter is active, checks that the row disappears after refresh, then selects Verified and checks that the row appears before invoking Reverse/revoke.
+- The Reverse action is now checked by confirming the row disappears from the Verified filter after its automatic refresh.
+- These are test-harness ordering/assertion changes only. No Worker UI/API, payment transition logic, D1 schema, acceptance criteria, owner credentials, live bank data, or deployed resource was changed.
+- Fresh disposable Wrangler-local D1 execution is required; M310 remains incomplete until browser, independent D1, audit-event, entitlement, and logout/session assertions all pass.

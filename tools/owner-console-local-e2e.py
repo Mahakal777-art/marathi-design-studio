@@ -275,24 +275,28 @@ def main() -> int:
                 expect(page.locator("#list article")).to_have_count(1, timeout=10000)
                 require(True, "owner Reject action updates the pending row and refreshes the list", checks)
 
-                page.locator('#filters button[data-filter="verified"]').click()
-                # The filter handler starts an asynchronous fetch and replaces the
-                # entire card list. Wait for the new list render before taking a
-                # locator for the action button, avoiding a detached stale card.
-                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
+                # Keep the Pending filter active while verifying: the action is
+                # available only on pending rows, and a successful transition makes
+                # that row disappear from this filter after the automatic reload.
                 verify_card = page.locator("#list article").filter(has_text=verify_ref)
                 expect(verify_card).to_have_count(1, timeout=10000)
                 page.once("dialog", lambda dialog: dialog.accept())
                 verify_card.get_by_role("button", name="Verify bank credit").click()
-                expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(1, timeout=10000)
-                require(True, "owner Verify bank credit action transitions a pending UTR to verified", checks)
-
-                page.once("dialog", lambda dialog: dialog.accept("Synthetic QA reversal reference LOCAL-ONLY-1"))
-                page.locator("#list article").filter(has_text=verify_ref).get_by_role(
-                    "button", name="Reverse / revoke"
-                ).click()
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
-                require(True, "owner Reverse / revoke action removes the verified row from verified filter", checks)
+                expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
+                require(True, "owner Verify bank credit action transitions the pending UTR and refreshes the Pending filter", checks)
+
+                # Only after verification should the Verified filter contain this
+                # payment and expose the Reverse / revoke action.
+                page.locator('#filters button[data-filter="verified"]').click()
+                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
+                verified_card = page.locator("#list article").filter(has_text=verify_ref)
+                expect(verified_card).to_have_count(1, timeout=10000)
+                page.once("dialog", lambda dialog: dialog.accept("Synthetic QA reversal reference LOCAL-ONLY-1"))
+                verified_card.get_by_role("button", name="Reverse / revoke").click()
+                expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
+                expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
+                require(True, "owner Reverse / revoke action transitions the verified payment and refreshes the Verified filter", checks)
 
                 page.locator('#filters button[data-filter="rejected"]').click()
                 expect(page.locator("#list article").filter(has_text=reject_ref)).to_have_count(1, timeout=10000)
