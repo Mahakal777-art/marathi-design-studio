@@ -4,7 +4,7 @@ const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
   "/js/register-sw.js", "/js/app.mjs", "/js/data/legacy-data.mjs",
-  "/posters.html", "/css/poster-gallery.css", "/js/poster-gallery.mjs", "/js/core/poster-templates.mjs",
+  "/posters.html", "/css/poster-gallery.css", "/js/poster-gallery.mjs", "/js/poster-gallery.mjs?v=1", "/js/core/poster-templates.mjs",
   "/js/core/project-model.mjs", "/js/core/geometry.mjs", "/js/core/history.mjs",
   "/js/core/storage.mjs", "/js/core/image-assets.mjs", "/js/core/legacy-migration.mjs", "/js/core/text-layout.mjs",
   "/js/core/theme-renderer.mjs", "/js/core/canvas-renderer.mjs", "/js/core/business-poster-layouts.mjs",
