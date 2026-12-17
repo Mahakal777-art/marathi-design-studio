@@ -712,12 +712,27 @@ test("monthly and annual UPI plans use exact INR amounts and unique server refer
  const digest=await sha256Hex(ownerToken),created=[];
  const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",edit_token_hash:digest};
  const DB={
-  prepare(sql){return{sql,bind(...values){return{sql,values,run:async()=>({meta:{changes:1}}),first:async()=>{
-   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
-   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
-   return null;
-  }};}},
-  batch:async statements=>{created.push(statements[0].values);return statements.map(()=>({meta:{changes:1}}));}
+  prepare(sql){
+   return {
+    sql,
+    bind(...values){
+     return {
+      sql,
+      values,
+      run:async()=>({meta:{changes:1}}),
+      first:async()=>{
+       if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+       if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+       return null;
+      }
+     };
+    }
+   };
+  },
+  batch:async statements=>{
+   created.push(statements[0].values);
+   return statements.map(()=>({meta:{changes:1}}));
+  }
  };
  const env={DB,RATE_LIMIT_SALT:"plan-amount-test-salt",PAYMENT_UPI_VPA:"merchant@example"};
  const make=plan=>new Request("https://studio.test/api/offers/"+slug+"/payments",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json","X-Offer-Edit-Token":ownerToken},body:JSON.stringify({plan_code:plan})});
@@ -748,20 +763,31 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
  let updateSql="",updateValues=[];
  const order={id:"33333333333333333333333333333333",status:"pending",utr:null};
  const DB={
-  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
-   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
-   if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
-   if(sql.includes("SELECT 1 AS used FROM payment_orders"))return null;
-   return null;
-  }};}},
+  prepare(sql){
+   return {
+    sql,
+    bind(...values){
+     return {
+      sql,
+      values,
+      first:async()=>{
+       if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+       if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
+       if(sql.includes("SELECT 1 AS used FROM payment_orders"))return null;
+       return null;
+      }
+     };
+    }
+   };
+  },
   batch:async statements=>{
    updateSql=statements[0].sql;updateValues=statements[0].values;
-   return statements.map((_,index)=>({meta:{changes:index===0?0:0}}));
+   return statements.map(()=>({meta:{changes:0}}));
   }
  };
  const response=await worker.fetch(new Request("https://studio.test/api/payments/"+ref+"/utr",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:JSON.stringify({utr:"SYNTHETICUTR123456"})}),{DB,RATE_LIMIT_SALT:"utr-race-test-salt"});
  assert.equal(response.status,409);
- assert.match(updateSql,/AND NOT EXISTS\(SELECT 1 FROM payment_orders WHERE utr_normalized=\? AND payment_ref<>\?\)/);
+ assert.match(updateSql,/AND NOT EXISTS\\(SELECT 1 FROM payment_orders WHERE utr_normalized=\\? AND payment_ref<>\\?\\)/);
  assert.deepEqual(updateValues.slice(-2),["SYNTHETICUTR123456",ref]);
  assert.match(migration,/utr_normalized TEXT UNIQUE/);
 });
