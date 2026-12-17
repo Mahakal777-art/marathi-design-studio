@@ -127,6 +127,11 @@ jobs:
           test -s dist-full/css/poster-gallery.css
           test -s dist-full/js/poster-gallery.mjs
           grep -Fq 'content="production"' dist-full/posters.html
+          grep -Fq '"mode": "production"' dist-full/build-info.json
+          MDS_BUILD_MODE=preview node tools/build-full.mjs
+          grep -Fq 'content="preview"' dist-full/posters.html
+          grep -Fq 'content="noindex, follow"' dist-full/posters.html
+          grep -Fq '"mode": "preview"' dist-full/build-info.json
 
       - name: Start static application server
         shell: bash
