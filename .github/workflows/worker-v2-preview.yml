@@ -26,6 +26,7 @@ jobs:
     uses: ./.github/workflows/security-audit.yml
 
   deploy-v2-preview:
+    if: github.event_name == 'push'
     name: Deploy isolated Worker V2 preview
     needs: [ci, security]
     runs-on: ubuntu-24.04
@@ -33,24 +34,21 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BUILD_SHA: ${{ github.sha }}
       WORKER_BASE_URL: https://marathi-design-studio-platform-v2.patilhemantt.workers.dev
     steps:
       - name: Checkout exact tested branch commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Require isolated preview branch and exact checkout
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            test "$GITHUB_HEAD_REF" = "worker/v2-preview"
-          else
-            test "$GITHUB_REF" = "refs/heads/worker/v2-preview"
-          fi
+          test "$GITHUB_EVENT_NAME" = "push"
+          test "$GITHUB_REF" = "refs/heads/worker/v2-preview"
           test "$(git rev-parse HEAD)" = "$BUILD_SHA"
           grep -Fx 'name = "marathi-design-studio-platform-v2"' worker/wrangler.v2-preview.toml
           grep -F 'database_name = "mds-v2-preview"' worker/wrangler.v2-preview.toml
