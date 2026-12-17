@@ -51,7 +51,7 @@ jobs:
               with urlopen(Request(url, headers=headers), timeout=30) as response:
                   return json.loads(response.read())
           for attempt in range(40):
-              ref = get(api + "/git/ref/heads/" + branch.replace("/", "%2F"))
+              ref = get(api + "/git/ref/heads/" + branch)
               if ref["object"]["sha"] != sha:
                   raise SystemExit("Staging branch advanced; refusing to deploy a superseded SHA.")
               checks = {}
