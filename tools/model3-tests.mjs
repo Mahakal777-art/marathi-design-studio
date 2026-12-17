@@ -802,3 +802,43 @@ test("deployed owner console template exposes all payment filters and actions",a
   assert.ok(html.includes(value),"owner console must expose "+value);
  }
 });
+
+test("owner reject transition records payment/audit events and refuses a second transition",async()=>{
+ const session="e".repeat(64),sqlBatches=[];
+ const order={id:"44444444444444444444444444444444",payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",utr:"SYNTHETICUTR123456",amount_paise:9900};
+ const env={
+  RATE_LIMIT_SALT:"owner-reject-unit-test-salt",
+  DB:{
+   prepare(sql){return{sql,bind(...values){return{sql,values,
+    first:async()=>{
+     if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+     if(sql.includes("FROM admin_sessions"))return{active:1};
+     if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
+     return null;
+    },
+    run:async()=>({meta:{changes:1}})
+   };}};},
+   batch:async statements=>{sqlBatches.push(statements.map(statement=>statement.sql));return statements.map(()=>({meta:{changes:1}}));}
+  }
+ };
+ const submit=()=>worker.fetch(new Request("https://studio.test/api/admin/payments/"+order.payment_ref+"/reject",{
+  method:"POST",
+  headers:{Origin:"https://studio.test",Authorization:"Bearer "+session,"Content-Type":"application/json"},
+  body:JSON.stringify({note:"Synthetic owner rejection test"})
+ }),env);
+ const rejected=await submit();
+ assert.equal(rejected.status,200);
+ assert.deepEqual(await rejected.json(),{payment_ref:order.payment_ref,status:"rejected"});
+ assert.equal(sqlBatches.length,1);
+ assert.equal(sqlBatches[0].length,3);
+ assert.match(sqlBatches[0][0],/UPDATE payment_orders SET status='rejected'/);
+ assert.match(sqlBatches[0][0],/WHERE id=\? AND status='pending'/);
+ assert.match(sqlBatches[0][1],/payment_events/);
+ assert.match(sqlBatches[0][1],/'rejected','owner'/);
+ assert.match(sqlBatches[0][2],/payment\.rejected/);
+ assert.ok(!sqlBatches[0].some(sql=>sql.includes("payment_entitlements")));
+ order.status="rejected";
+ const repeated=await submit();
+ assert.equal(repeated.status,409);
+ assert.equal(sqlBatches.length,1,"a repeated reject must not write payment or audit events");
+});

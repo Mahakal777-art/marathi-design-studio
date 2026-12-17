@@ -558,6 +558,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:386` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
 | `worker/src/index.mjs:465` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `tools/model3-tests.mjs:824` | `fetch(` | SAFE | Reject-transition regression invokes the in-process Worker with a synthetic same-origin request and mocked session/D1 state; it sends no outbound request and uses no real admin secret or payment. | Info |
 | `worker/tests/assets-binding.test.mjs:6` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and empty bindings, asserting the missing-ASSETS 503 response; no external request is made. | Info |
 | `worker/tests/assets-binding.test.mjs:22` | `fetch(` | SAFE | Defines the test-only mock ASSETS.fetch method that returns a fixed local HTML Response; it does not perform a network request. | Info |
 | `worker/tests/assets-binding.test.mjs:32` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and mocked ASSETS binding, asserting the local index.html response; no external request is made. | Info |
@@ -1581,3 +1582,33 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - The deployment workflow automatically rolled the preview Worker back to the captured previous version at 100% traffic; rollback step reported PASS. The route matrix was skipped due to the earlier M314 test failure. Pages remains preview-only and will be redeployed with the next candidate.
 - Fix scope: replace only the `APIResponse.all_headers()` call with the documented `APIResponse.headers` property. Do not alter the actual page `Response.all_headers()` call. Re-run the complete required CI/security and preview deployment; require M314 browser check and route audit to pass before closing the issue.
 - No main/production resource or branch was changed.
+
+## Checkpoint 11 — 2026-12-17 — M314 preview evidence and M310 reject subtask
+
+**Repository:** Mahakal777-art/marathi-design-studio  
+**Branch:** go/launch-readiness  
+**Preview SHA:** f8b992eb100547ac3fc46206fb38021401582868  
+**Workflow:** [Run #217](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50122500341) — **SUCCESS**.
+
+### M314 — owner console UI, deployed browser and route verification
+
+- Required CI and security jobs: **PASS**. CI browser suite: **57 PASS / 0 FAIL / 0 BLOCKED**.
+- Static-pattern inventory: **87 current source matches reviewed / 0 undispositioned**, negative validator regression PASS; npm audit, Gitleaks working-tree/full-history, Semgrep and OSV-Scanner all exited 0.
+- Worker and Pages deployed from the exact same SHA. Preview Pages: https://15fae56d.marathi-design-studio-preview.pages.dev  
+  Preview Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Pages runtime/security verification: **43 paths / 0 failures**. A116: **PASS**, 24 modules loaded, six poster choices rendered, zero missing modules, request/page/console errors or external font requests.
+- M314 deployed Chromium report: **31 PASS checks**. It verifies HTTPS and exact SHA, /owner HTTP 200, login title/form/password field, pre-auth dashboard hidden, all five payment filters, payment list and verify/reject/reverse controls, noindex/nofollow, no-store, X-Robots-Tag, X-Frame-Options, nonce CSP, desktop 1280px and mobile 390px layouts without horizontal overflow, local invalid-token rejection without network request/session storage, unauthenticated payment API HTTP 403/no-store, and zero browser page/console errors.
+- Desktop and mobile evidence images: owner-console-login-desktop.png, owner-console-login-mobile.png; machine report: owner-console-browser-check.json, all in preview artifact mds-preview-release-f8b992eb100547ac3fc46206fb38021401582868.
+- Worker/Pages route audit: **133 Worker + 133 Pages records = 266 PASS; 0 failures / 0 blocked**. Source contract: 77 static assets and 12 method routes. Both environments expose exact SHA f8b992e.
+- **M314 preview UI/browser subtask: PASS.** No valid production admin token was used and no real bank-credit decision was made. The CI check deliberately never reads an admin secret or executes a live owner payment transition.
+
+### M310 — next payment-action unit subtask
+
+- Added a synthetic in-process Worker test for the reject transition: pending-only conditional UPDATE; three atomic statements for order, payment event and audit event; no entitlement writes; a second reject attempt returns HTTP 409 and does not write again.
+- Exact test source line: tools/model3-tests.mjs:824; static-pattern SAFE disposition added for this synthetic fetch call.
+- This is a narrow unit subtask only. Authenticated owner UI against a disposable local D1 and live payment lifecycle remain separate checks.
+
+### Release boundary
+
+- The one-time Model 3 live CRUD/UPI E2E job was **SKIPPED** in #217 because the commit-message marker was absent; prior run #213 remains the evidence for the 41-assertion synthetic offer/analytics/UPI-pending lifecycle.
+- No main or production Worker/Pages/D1/secret/configuration change was performed. A001–A127 certification and production promotion remain separate release gates.
