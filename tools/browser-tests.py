@@ -1229,6 +1229,44 @@ def main():
             assert page.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1")
         check("360px mobile viewport layout remains within screen width", mobile_layout, page)
 
+        def four_studio_mobile_editor_layouts():
+            page.set_viewport_size({"width": 360, "height": 800})
+            OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+            studio_views = [
+                ("quote", "quote"),
+                ("biodata", "biodata"),
+                ("invite", "invite"),
+                ("business", "business"),
+            ]
+            for studio, view_id in studio_views:
+                page.locator(f'.tabs [data-tab="{studio}"]').click()
+                active_view = page.locator(f"#view-{view_id}")
+                expect(active_view).to_be_visible(timeout=5000)
+                page.wait_for_timeout(100)
+                assert page.locator("body").evaluate(
+                    "el => el.scrollWidth <= window.innerWidth + 1"
+                ), f"{studio} editor overflows horizontally at 360px"
+                row3_widths = active_view.locator(
+                    ".row3 input, .row3 select, .row3 textarea"
+                ).evaluate_all(
+                    "(items) => items.filter(el => el.getClientRects().length).map(el => ({id: el.id, width: el.getBoundingClientRect().width}))"
+                )
+                narrow = [item for item in row3_widths if item["width"] < 130]
+                assert not narrow, (
+                    f"{studio} editor has controls too narrow for mobile use at 360px: {narrow}"
+                )
+                assert active_view.locator(
+                    "input:not([type=file]):not([type=range]), select, textarea"
+                ).count() > 0, f"{studio} editor has no usable form controls"
+                screenshot = OUTPUT_DIR / "screenshots" / f"studio-{studio}-editor-mobile-360.png"
+                page.locator(".studio").screenshot(path=str(screenshot))
+                print(f"FOUR-STUDIO MOBILE SCREENSHOT: {screenshot}")
+        check(
+            "all four studio editors remain usable at 360px and capture mobile evidence",
+            four_studio_mobile_editor_layouts,
+            page,
+        )
+
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
             assert page.locator("#guides .gcards .gcard").count() == 4
