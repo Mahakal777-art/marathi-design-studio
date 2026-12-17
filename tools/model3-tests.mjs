@@ -660,3 +660,48 @@ test("queue consumer persists all four event types once and retries on failure",
  assert.equal(acked.filter(id=>id===valid[0].event_id).length,2,"duplicate delivery is acknowledged after the database ignores it");
  assert.equal(retried.length,1);
 });
+
+
+test("active public offer route renders Marathi details, WhatsApp CTA, poster and QR assets",async()=>{
+ const slug="1234567890abcdef1234567890abcdef";
+ const row={id:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",business_id:"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",slug,state:"published",expires_at:Date.now()+7*86400000,business_name:"महालक्ष्मी <दुकान>",headline:"दिवाळी विशेष ऑफर",description:"निवडक वस्तूंवर सवलत & भेट",price_text:"₹९९",discount_text:"१०% सूट",validity_text:"७ दिवस",phone_e164:"+919876543210",address:"पुणे",operating_hours:"सकाळी ९ ते रात्री ९"};
+ const queries=[];
+ const DB={prepare(sql){queries.push(sql);return{bind(){return{first:async()=>row,run:async()=>({meta:{changes:1}})}}}}};
+ const pageResponse=await worker.fetch(new Request("https://studio.test/o/"+slug),{DB});
+ assert.equal(pageResponse.status,200);
+ assert.equal(pageResponse.headers.get("cache-control"),"no-store");
+ const html=await pageResponse.text();
+ assert.match(html,/<html lang="mr">/);
+ assert.match(html,/दिवाळी विशेष ऑफर/);
+ assert.match(html,/निवडक वस्तूंवर सवलत &amp; भेट/);
+ assert.match(html,/महालक्ष्मी &lt;दुकान&gt;/);
+ assert.match(html,/href="https:\/\/wa\.me\/919876543210\?text=/);
+ assert.match(html,/WhatsApp चौकशी/);
+ assert.match(html,/पोस्टर डाउनलोड/);
+ assert.match(html,/QR डाउनलोड/);
+ assert.match(html,/वैधता/);
+ assert.doesNotMatch(html,/<script[^>]*>[^<]*<दुकान>/);
+ const poster=await worker.fetch(new Request("https://studio.test/o/"+slug+"/poster.svg"),{DB});
+ assert.equal(poster.status,200);assert.match(poster.headers.get("content-type"),/image\/svg\+xml/);
+ assert.match(await poster.text(),/दिवाळी विशेष ऑफर/);
+ const qr=await worker.fetch(new Request("https://studio.test/o/"+slug+"/qr.svg"),{DB});
+ assert.equal(qr.status,200);assert.match(qr.headers.get("content-type"),/image\/svg\+xml/);
+ assert.match(await qr.text(),/<svg/);
+ assert.ok(queries.some(sql=>sql.includes("SELECT o.*,b.name AS business_name")));
+});
+
+test("expired published offer is atomically marked expired and never renders merchant content",async()=>{
+ const slug="fedcba0987654321fedcba0987654321";
+ const row={id:"cccccccccccccccccccccccccccccccc",business_id:"dddddddddddddddddddddddddddddddd",slug,state:"published",expires_at:Date.now()-1000,business_name:"Expired QA Merchant",headline:"Expired private headline"};
+ const updates=[];
+ const DB={prepare(sql){return{sql,bind(...values){return{first:async()=>row,run:async()=>{updates.push({sql,values});return{meta:{changes:1}}}}}}}};
+ const response=await worker.fetch(new Request("https://studio.test/o/"+slug),{DB});
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get("x-robots-tag"),"noindex, nofollow");
+ const html=await response.text();
+ assert.match(html,/ऑफर उपलब्ध नाही/);
+ assert.doesNotMatch(html,/Expired QA Merchant|Expired private headline/);
+ assert.equal(updates.length,1);
+ assert.match(updates[0].sql,/UPDATE offers SET state='expired'/);
+ assert.deepEqual(updates[0].values[1],row.id);
+});
