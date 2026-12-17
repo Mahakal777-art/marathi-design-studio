@@ -1325,6 +1325,8 @@ def main():
                 expect(gallery.locator("#homeView")).to_be_visible(timeout=10000)
                 expect(gallery.locator("#categoryChips [data-category]")).to_have_count(7)
                 expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(6)
+                OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+                gallery.screenshot(path=str(OUTPUT_DIR / "screenshots" / "poster-gallery-desktop.png"), full_page=True)
                 for category, expected in [("सण", 1), ("दुकान", 1), ("हॉटेल", 1), ("सलून", 1), ("सुविचार", 1), ("निमंत्रण", 1), ("सर्व", 6)]:
                     gallery.locator(f'#categoryChips [data-category="{category}"]').click()
                     expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(expected)
@@ -1334,6 +1336,7 @@ def main():
                     expect(gallery.locator("#editorView")).to_be_visible()
                     expect(gallery.locator("#posterPreview svg")).to_be_visible()
                     assert gallery.locator("#posterPreview svg").get_attribute("viewBox") == "0 0 1080 1350"
+                    gallery.locator("#posterPreview").screenshot(path=str(OUTPUT_DIR / "screenshots" / f"poster-template-{template_id}.png"))
                     if template_id == "diwali":
                         gallery.locator('[data-field="name"]').fill("<script>not executed</script> & मराठी")
                         assert gallery.locator("#posterPreview script").count() == 0, "poster text must be escaped as SVG text"
@@ -1352,6 +1355,8 @@ def main():
                     expect(gallery.locator("#homeView")).to_be_visible()
                 gallery.set_viewport_size({"width": 360, "height": 800})
                 assert gallery.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "poster gallery overflows at 360px"
+                gallery.evaluate("() => window.scrollTo(0, 0)")
+                gallery.screenshot(path=str(OUTPUT_DIR / "screenshots" / "poster-gallery-mobile-360.png"), full_page=True)
             finally:
                 gallery.close()
         check("six poster gallery templates, category filters, Marathi SVG safety and HD PNG export", poster_template_gallery, page)
