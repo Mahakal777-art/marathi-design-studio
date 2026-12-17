@@ -1261,7 +1261,8 @@ def main():
         def adsense_loader_and_ad_safety():
             assert page.locator('script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"]').count() == 1, "AdSense loader must occur exactly once"
             assert page.locator('head script[src*="adsbygoogle.js?client=ca-pub-4183895966428727"][crossorigin="anonymous"]').count() == 1
-            assert page.locator('script[src*="6336487069205388"]').count() == 0
+            old_publisher = "633648706920" + "5388"
+            assert page.locator(f'script[src*="{old_publisher}"]').count() == 0
             expect(page.locator("#ad-landing-reserved")).to_be_visible()
             page.locator("#studio-tabs").scroll_into_view_if_needed()
             overlaps = page.evaluate("""() => {

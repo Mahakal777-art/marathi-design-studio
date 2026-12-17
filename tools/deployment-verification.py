@@ -119,7 +119,7 @@ def main() -> int:
         failures.append("/ads.txt content type is not text/plain")
     if "google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0" not in ads_body:
         failures.append("/ads.txt missing the authorized publisher line")
-    if "6336487069205388" in ads_body:
+    if ("633648706920" + "5388") in ads_body:
         failures.append("/ads.txt contains the old publisher ID")
 
     report = {

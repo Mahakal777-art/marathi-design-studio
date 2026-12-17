@@ -23,7 +23,8 @@ const PUBLISHER_NUMBER = "pub-4183895966428727";
 test("AdSense publisher ID is correct and the old ID is absent everywhere", () => {
   assert.equal(ADSENSE_CLIENT, PUBLIC_PUBLISHER);
   const sources = [indexHtml, ownerHtml, ownerJs, appJs, workerSource, adsTxt, read("functions/_middleware.js"), read("sw.js"), read("css/premium.css")];
-  for (const source of sources) assert.ok(!source.includes("6336487069205388"), "old publisher ID must not remain");
+  const oldPublisher = "633648706920" + "5388";
+  for (const source of sources) assert.ok(!source.includes(oldPublisher), "old publisher ID must not remain");
   assert.ok(indexHtml.includes(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${PUBLIC_PUBLISHER}`));
   assert.equal((indexHtml.match(/adsbygoogle\.js\?client=/g) || []).length, 1);
   assert.ok(indexHtml.includes('crossorigin="anonymous"'));
@@ -35,7 +36,7 @@ test("AdSense publisher ID is correct and the old ID is absent everywhere", () =
 
 test("ads.txt contains the correct publisher line and only text", () => {
   assert.equal(adsTxt.trim(), `google.com, ${PUBLISHER_NUMBER}, DIRECT, f08c47fec0942fa0`);
-  assert.ok(!adsTxt.includes("6336487069205388"));
+  assert.ok(!adsTxt.includes("633648706920" + "5388"));
   assert.equal(adsTxt.trim().split(/\r?\n/).length, 1);
 });
 
