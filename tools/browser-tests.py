@@ -18,12 +18,13 @@ import sys
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from time import perf_counter
 from browser_evidence import build_report, write_report
 from browser_request_monitor import is_navigation_abort
 from playwright.sync_api import sync_playwright, expect
 
-BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/studio.html")
+BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/")
 OUTPUT_DIR = Path(os.environ.get("PLAYWRIGHT_OUTPUT_DIR", "test-results"))
 PASS = []
 FAIL = []
@@ -245,10 +246,7 @@ def main():
             ]:
                 page.locator(selector).click()
                 expect(page.locator(f'.tabs [data-tab="{studio}"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
-        if BASE_URL.startswith(("http://127.0.0.1", "http://localhost")) or ".marathi-design-studio-preview.pages.dev" in BASE_URL:
-            check("landing page previews and opens the selected design studio", landing_visual_samples, page)
-        else:
-            print("SKIP  landing sample gallery check: deployed Worker remains unchanged until production deployment is authorized")
+        check("landing page previews and opens the selected design studio", landing_visual_samples, page)
 
         def landing_discovery_controls():
             cards = page.locator("#studioCards .studio-discovery-card")
@@ -268,7 +266,7 @@ def main():
             search.fill("")
             expect(page.locator("#studioSearchEmpty")).to_be_hidden()
             page.locator('#studioFilters [data-studio-filter="all"]').click()
-            page.locator(".design-a-secondary").click()
+            page.locator('.design-a-secondary[href="#studio-discovery"]').click()
             assert page.evaluate("location.hash") == "#studio-discovery"
             page.locator(".design-a-primary").click()
             expect(page.locator('.tabs [data-tab="business"]')).to_have_class(__import__("re").compile(r"\bactive\b"))
@@ -282,9 +280,9 @@ def main():
             }""")
             assert shared
             page.locator("#btnShareSite").click()
-            page.wait_for_function("!!window.__designAShared?.url")
+            page.wait_for_function("() => !!window.__designAShared?.url")
             assert page.evaluate("new URL(window.__designAShared.url).origin") == page.evaluate("location.origin")
-            assert page.evaluate("new URL(window.__designAShared.url).pathname") in ("/", "/studio.html")
+            assert page.evaluate("new URL(window.__designAShared.url).pathname") == "/"
             page.locator('.tabs [data-tab="quote"]').click()
         check("Design A home search, filters, navigation and share controls", landing_discovery_controls, page)
 
@@ -358,7 +356,7 @@ def main():
             page.locator("#qText").fill("A016 मराठी सुविचार मजकूर रीलोड चाचणी")
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#pName")).to_have_value("A011 हेमंत पाटील")
             expect(page.locator("#pSub")).to_have_value("A011 उपशीर्षक")
             expect(page.locator("#qText")).to_have_value("A016 मराठी सुविचार मजकूर रीलोड चाचणी")
@@ -530,7 +528,7 @@ def main():
             assert "bd" not in redone["project"]["content"]["assetIds"], "Redo did not reapply cleared asset reference"
 
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bdName")).to_have_value("")
             expect(page.locator("#bdHeader")).to_have_value(saved_header)
             expect(page.locator("#bdGender")).to_have_value(saved_gender)
@@ -589,7 +587,7 @@ def main():
             page.locator("#bdPhone").fill("9876543210")
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bdName")).to_have_value("A025 चि. आर्यन देशमुख")
             expect(page.locator("#bdFather")).to_have_value("सुरेश देशमुख")
             expect(page.locator("#bdPhone")).to_have_value("9876543210")
@@ -700,7 +698,7 @@ def main():
             page.locator("#btnRedo").click()
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bizName")).to_have_value(long_name)
             expect(page.locator("#bizHead")).to_have_value("सणासुदीची खास ऑफर")
             expect(page.locator("#bizPhotoLbl")).to_contain_text("सेव्ह")
@@ -815,7 +813,7 @@ def main():
             page.locator("#bizAddress").fill("मुख्य बाजारपेठ, पुणे")
             page.wait_for_timeout(900)
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("!!document.querySelector('#projectSelect')?.value", timeout=15000)
+            page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
             expect(page.locator("#bizName")).to_have_value("A043 शिवगंगा व्यवसाय")
             expect(page.locator("#bizOwner")).to_have_value("हेमंत पाटील")
             expect(page.locator("#bizAddress")).to_have_value("मुख्य बाजारपेठ, पुणे")
@@ -1057,7 +1055,7 @@ def main():
             page.evaluate("window.print = () => { window.__printCalled = true; }")
             page.locator('.tabs [data-tab="biodata"]').click()
             page.locator("#btnPrint").click()
-            page.wait_for_function("window.__printCalled === true", timeout=10000)
+            page.wait_for_function("() => window.__printCalled === true", timeout=10000)
         check("PNG download and biodata print invocation", export_workflow, page)
 
         def print_image_integrity():
@@ -1067,7 +1065,7 @@ def main():
             expect(page.locator("#canvasSizeLabel")).to_contain_text("1240 × 1754")
             page.evaluate("window.print = () => { window.__printCalled = true; }")
             page.locator("#btnPrint").click()
-            page.wait_for_function("window.__printCalled === true", timeout=10000)
+            page.wait_for_function("() => window.__printCalled === true", timeout=10000)
             dimensions = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
             assert dimensions == [1240, 1754], f"A4 canvas dimensions are wrong: {dimensions}"
             print_result = page.locator("#printImg").evaluate("""async (img) => {
@@ -1313,6 +1311,57 @@ def main():
             finally:
                 offline_context.close()
         check("A109 A110 service worker registers and cached application shell opens offline", pwa_offline_shell, page)
+
+
+        def poster_template_gallery():
+            parsed = urlsplit(BASE_URL)
+            gallery_url = f"{parsed.scheme}://{parsed.netloc}/posters.html"
+            gallery = context.new_page()
+            gallery_errors = []
+            gallery.on("pageerror", lambda error: gallery_errors.append(f"pageerror: {error}"))
+            gallery.on("console", lambda message: gallery_errors.append(f"console: {message.text}") if message.type == "error" else None)
+            try:
+                gallery.goto(gallery_url, wait_until="domcontentloaded", timeout=15000)
+                expect(gallery.locator("#homeView")).to_be_visible(timeout=10000)
+                expect(gallery.locator("#btnBack")).to_be_hidden()
+                expect(gallery.locator("#categoryChips [data-category]")).to_have_count(7)
+                expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(6)
+                OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
+                gallery.screenshot(path=str(OUTPUT_DIR / "screenshots" / "poster-gallery-desktop.png"), full_page=True)
+                for category, expected in [("सण", 1), ("दुकान", 1), ("हॉटेल", 1), ("सलून", 1), ("सुविचार", 1), ("निमंत्रण", 1), ("सर्व", 6)]:
+                    gallery.locator(f'#categoryChips [data-category="{category}"]').click()
+                    expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(expected)
+                gallery.locator('#categoryChips [data-category="सर्व"]').click()
+                for template_id in ["diwali", "fresh", "hotel", "beauty", "suvichar", "wedding"]:
+                    gallery.locator(f'#v1Gallery [data-template="{template_id}"]').click()
+                    expect(gallery.locator("#btnBack")).to_be_visible()
+                    expect(gallery.locator("#editorView")).to_be_visible()
+                    expect(gallery.locator("#posterPreview svg")).to_be_visible()
+                    assert gallery.locator("#posterPreview svg").get_attribute("viewBox") == "0 0 1080 1350"
+                    gallery.locator("#posterPreview").screenshot(path=str(OUTPUT_DIR / "screenshots" / f"poster-template-{template_id}.png"))
+                    if template_id == "diwali":
+                        gallery.locator('[data-field="name"]').fill("<script>not executed</script> & मराठी")
+                        assert gallery.locator("#posterPreview script").count() == 0, "poster text must be escaped as SVG text"
+                        gallery.locator("#btnCreatePoster").click()
+                        result_state = gallery.evaluate("""() => ({resultHidden: document.querySelector("#resultView")?.hidden, resultSvg: !!document.querySelector("#resultPoster svg"), editorHidden: document.querySelector("#editorView")?.hidden, templateId: document.querySelector("#resultPoster")?.dataset.templateId})""")
+                        assert not result_state["resultHidden"] and result_state["resultSvg"], f"Poster result view did not open: {result_state}; errors={gallery_errors}"
+                        expect(gallery.locator("#resultView")).to_be_visible()
+                        with gallery.expect_download(timeout=15000) as download_info:
+                            gallery.locator("#btnDownloadV1").click()
+                        data = Path(download_info.value.path()).read_bytes()
+                        assert data[:8] == bytes.fromhex("89504e470d0a1a0a"), "poster gallery export is not PNG"
+                        assert (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")) == (1080, 1350), "poster gallery export dimensions are incorrect"
+                    gallery.locator("#btnBack").click()
+                    if not gallery.locator("#homeView").is_visible():
+                        gallery.locator("#btnBack").click()
+                    expect(gallery.locator("#homeView")).to_be_visible()
+                gallery.set_viewport_size({"width": 360, "height": 800})
+                assert gallery.locator("body").evaluate("el => el.scrollWidth <= window.innerWidth + 1"), "poster gallery overflows at 360px"
+                gallery.evaluate("() => window.scrollTo(0, 0)")
+                gallery.screenshot(path=str(OUTPUT_DIR / "screenshots" / "poster-gallery-mobile-360.png"), full_page=True)
+            finally:
+                gallery.close()
+        check("six poster gallery templates, category filters, Marathi SVG safety and HD PNG export", poster_template_gallery, page)
 
         check("no uncaught browser console, page or request errors", lambda: assert_no_errors(browser_errors), page)
         context.tracing.stop(path=str(OUTPUT_DIR / "browser-trace.zip"))

@@ -11,6 +11,7 @@ const SHA = process.env.GITHUB_SHA || "local";
 const ROOT_FILES = [
   "index.html",
   "studio.html",
+  "posters.html",
   "owner.html",
   "404.html",
   "privacy.html",
@@ -25,7 +26,7 @@ const PUBLIC_FILES = [
   ["public/sitemap.xml", "sitemap.xml"],
   ["public/og-image.png", "og-image.png"]
 ];
-const PUBLIC_HTML = new Set(["index.html", "studio.html", "privacy.html"]);
+const PUBLIC_HTML = new Set(["index.html", "studio.html", "posters.html", "privacy.html"]);
 const FORBIDDEN_HTML_MARKER = /<meta\s+name=["']mds-build["']\s+content=["']preview["']/i;
 
 function setMeta(html, name, content) {
@@ -63,7 +64,7 @@ for (const [from, to] of PUBLIC_FILES) {
   await fs.copyFile(path.join(ROOT, from), path.join(OUT, to));
 }
 
-for (const required of ["index.html", "studio.html", "owner.html", "css/v1.css", "js/v1.mjs", "js/app.mjs", "functions/api/[[path]].js", "functions/o/[[path]].js"]) {
+for (const required of ["index.html", "studio.html", "owner.html", "css/v1.css", "js/v1.mjs", "js/app.mjs", "css/poster-gallery.css", "js/poster-gallery.mjs", "js/core/poster-templates.mjs", "functions/api/[[path]].js", "functions/o/[[path]].js"]) {
   const stat = await fs.stat(path.join(OUT, required)).catch(() => null);
   if (!stat || !stat.isFile()) throw new Error("Missing candidate output file: " + required);
 }
