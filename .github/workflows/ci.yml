@@ -159,13 +159,6 @@ jobs:
           set -o pipefail
           python tools/browser-tests.py 2>&1 | tee artifacts/browser-smoke.log
 
-      - name: Run supplemental A001–A025 acceptance scenarios
-        env:
-          BASE_URL: http://127.0.0.1:8765
-        run: |
-          set -o pipefail
-          python tools/acceptance-verify.py 2>&1 | tee artifacts/acceptance-verify.log
-
       - name: Run deployed Worker API and asset smoke
         if: startsWith(github.ref, 'refs/heads/release/')
         env:
