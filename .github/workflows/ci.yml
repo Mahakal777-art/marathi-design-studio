@@ -220,7 +220,7 @@ jobs:
 
 
       - name: Audit Worker and Pages preview route and asset matrix (pre-deploy diagnostic)
-        if: always() && startsWith(github.ref, 'refs/heads/release/')
+        if: always() && startsWith(github.ref, 'refs/heads/release/') && github.ref != 'refs/heads/release/mds-full-launch-candidate' && github.ref != 'refs/heads/release/mds-full-staging'
         continue-on-error: true
         env:
           WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
