@@ -8,8 +8,8 @@ export function createCspNonce(api = globalThis.crypto) {
   return [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-export function isAdsenseProductionHost(hostname) {
-  return String(hostname || "").toLowerCase() === ADSENSE_PRODUCTION_HOST;
+export function isAdsenseProductionHost(hostname, protocol = "https:") {
+  return protocol === "https:" && String(hostname || "").toLowerCase() === ADSENSE_PRODUCTION_HOST;
 }
 
 export function stripAdsenseMarkup(html) {
@@ -81,7 +81,7 @@ export async function onRequest(context) {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("text/html")) return response;
   const nonce = createCspNonce();
-  const adsensePage = isPublicDocument(url.pathname) && isAdsenseProductionHost(url.hostname);
+  const adsensePage = isPublicDocument(url.pathname) && isAdsenseProductionHost(url.hostname, url.protocol);
   const headers = new Headers(response.headers);
   headers.set("content-security-policy", adsensePage ? publicCsp(nonce) : strictCsp(nonce));
   headers.set("cache-control", "no-store");
