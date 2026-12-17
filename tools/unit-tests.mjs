@@ -471,7 +471,7 @@ test("every service-worker precache entry resolves to a real static application 
   assert.ok(galleryModuleUrl, "poster gallery must declare its module entrypoint");
   const galleryModulePath = galleryModuleUrl.split("?", 1)[0];
   assert.ok(assets.includes(galleryModulePath), "poster gallery module path must be precached");
-  assert.match(sw, /cache\\.match\\(request,\\s*\\{\\s*ignoreSearch:\\s*true\\s*\\}\\)/, "versioned static URLs must fall back to the precache key without a query string");
+  assert.match(sw, /cache\.match\(request,\s*\{\s*ignoreSearch:\s*true\s*\}\)/, "versioned static URLs must fall back to the precache key without a query string");
   assert.match(sw, /v29-query-safe-offline/, "query matching changes must activate a fresh offline cache");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
