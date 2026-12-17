@@ -1323,6 +1323,7 @@ def main():
             try:
                 gallery.goto(gallery_url, wait_until="domcontentloaded", timeout=15000)
                 expect(gallery.locator("#homeView")).to_be_visible(timeout=10000)
+                expect(gallery.locator("#btnBack")).to_be_hidden()
                 expect(gallery.locator("#categoryChips [data-category]")).to_have_count(7)
                 expect(gallery.locator("#v1Gallery [data-template]")).to_have_count(6)
                 OUTPUT_DIR.joinpath("screenshots").mkdir(parents=True, exist_ok=True)
@@ -1333,6 +1334,7 @@ def main():
                 gallery.locator('#categoryChips [data-category="सर्व"]').click()
                 for template_id in ["diwali", "fresh", "hotel", "beauty", "suvichar", "wedding"]:
                     gallery.locator(f'#v1Gallery [data-template="{template_id}"]').click()
+                    expect(gallery.locator("#btnBack")).to_be_visible()
                     expect(gallery.locator("#editorView")).to_be_visible()
                     expect(gallery.locator("#posterPreview svg")).to_be_visible()
                     assert gallery.locator("#posterPreview svg").get_attribute("viewBox") == "0 0 1080 1350"

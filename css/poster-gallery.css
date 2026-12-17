@@ -334,3 +334,7 @@ body {
 .v1-intro{max-width:760px;margin:0 auto 14px;padding:0 4px;color:var(--v1-muted);line-height:1.7}
 .v1-title{font-size:clamp(16px,3.2vw,22px)}
 @media(max-width:420px){.v1-header{flex-wrap:wrap}.v1-title{width:100%;order:2}}
+
+.v1-back-btn{border:0;padding:8px 10px;background:transparent;color:var(--v1-accent);font:inherit;font-weight:700;cursor:pointer}
+.v1-back-btn:focus-visible{outline:2px solid var(--v1-accent);outline-offset:3px;border-radius:8px}
+.v1-back-btn[hidden]{display:none}
