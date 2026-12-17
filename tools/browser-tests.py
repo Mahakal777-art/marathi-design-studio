@@ -856,6 +856,63 @@ def main():
             print(f"BUSINESS EDITOR SCREENSHOT: {OUTPUT_DIR / 'screenshots' / 'business-editor-preview-mobile-360.png'}")
         check("Design A business editor: 360px flow, themes, photo/logo crop, undo, autosave and PNG download", business_mobile_full_flow, page)
 
+        def all_studio_draft_undo_redo():
+            history_context = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+            history_page = history_context.new_page()
+            try:
+                history_page.goto(BASE_URL, wait_until="domcontentloaded")
+                history_page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
+                studios = [
+                    ("quote", [("qText", "जुना सुविचार - Q", "नवीन सुविचार - Q"), ("pName", "जुने लेखक - Q", "नवीन लेखक - Q")]),
+                    ("biodata", [("bdName", "जुने नाव - B", "नवीन नाव - B"), ("bdFather", "जुने वडील - B", "नवीन वडील - B")]),
+                    ("invite", [("invName1", "जुने नाव - I", "नवीन नाव - I"), ("invVenue", "जुने ठिकाण - I", "नवीन ठिकाण - I")]),
+                    ("business", [("bizName", "जुने दुकान - S", "नवे दुकान - S"), ("bizHead", "जुनी ऑफर - S", "नवी ऑफर - S")]),
+                ]
+                saved_projects = []
+                for tab, fields in studios:
+                    history_page.locator(f'.tabs [data-tab="{tab}"]').click()
+                    history_page.locator("#btnNewProject").click()
+                    history_page.wait_for_timeout(180)
+                    project_id = history_page.locator("#projectSelect").input_value()
+                    assert project_id, f"{tab} project was not created"
+                    for field, before_value, after_value in fields:
+                        history_page.locator("#" + field).fill(before_value)
+                    history_page.wait_for_timeout(550)
+                    for field, before_value, after_value in fields:
+                        history_page.locator("#" + field).fill(after_value)
+                    history_page.wait_for_timeout(550)
+                    assert not history_page.locator("#btnUndo").is_disabled(), f"{tab} undo not enabled after form edits"
+                    history_page.locator("#btnUndo").click()
+                    for field, before_value, after_value in fields:
+                        expect(history_page.locator("#" + field)).to_have_value(before_value)
+                    assert not history_page.locator("#btnRedo").is_disabled(), f"{tab} redo not enabled after undo"
+                    history_page.locator("#btnRedo").click()
+                    for field, before_value, after_value in fields:
+                        expect(history_page.locator("#" + field)).to_have_value(after_value)
+                    history_page.wait_for_timeout(700)
+                    saved_projects.append({
+                        "tab": tab,
+                        "project_id": project_id,
+                        "fields": [(field, after_value) for field, _before, after_value in fields],
+                    })
+
+                history_page.reload(wait_until="domcontentloaded")
+                history_page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
+                history_page.wait_for_function("() => document.querySelector('#projectSelect')?.options.length >= 4", timeout=15000)
+                for item in saved_projects:
+                    history_page.locator("#projectSelect").select_option(item["project_id"])
+                    for field, expected_value in item["fields"]:
+                        expect(history_page.locator("#" + field)).to_have_value(expected_value)
+                assert history_page.locator("#projectSelect option").count() >= 4, "not all four studio drafts survived reload"
+            finally:
+                history_context.close()
+
+        check(
+            "A070-A083 full-project draft autosave and form undo/redo recover across all four studios and project switches",
+            all_studio_draft_undo_redo,
+            page,
+        )
+
         def business_workflow():
             page.locator('.tabs [data-tab="business"]').click()
             assert page.locator("#bizTypes [data-biz-type]").count() == 8
