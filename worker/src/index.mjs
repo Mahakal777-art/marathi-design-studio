@@ -13,7 +13,7 @@ export function strictPageCsp(nonce){
  return "default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
 }
 export function injectNonce(html,nonce){return String(html).replace(/<script\b(?![^>]*\snonce=)/gi,'<script nonce="'+nonce+'"');}
-export function assetCspNonceFor(path,hostname){return (path==="/"||path==="/index.html")&&String(hostname||"").toLowerCase()===ADSENSE_PRODUCTION_HOST?"public":"strict";}
+export function assetCspNonceFor(path,hostname,protocol="https:"){return (path==="/"||path==="/index.html")&&protocol==="https:"&&String(hostname||"").toLowerCase()===ADSENSE_PRODUCTION_HOST?"public":"strict";}
 function stripAdsenseMarkup(html){return String(html).replace(/<meta\b(?=[^>]*\bname=["']google-adsense-account["'])[^>]*>\s*/gi,"").replace(/<script\b(?=[^>]*\bsrc=["'][^"']*adsbygoogle\.js[^"']*["'])[^>]*>[\s\S]*?<\/script>\s*/gi,"");}
 function injectAdsenseMarkup(html){const clean=stripAdsenseMarkup(html);if(!/<head\b[^>]*>/i.test(clean))return clean;return clean.replace(/<head\b[^>]*>/i,head=>head+'\n  <meta name="google-adsense-account" content="'+ADSENSE_CLIENT+'">\n  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADSENSE_CLIENT+'" crossorigin="anonymous"></script>');}
 export function assetAdsenseClient(){return ADSENSE_CLIENT;}
@@ -357,7 +357,7 @@ async function serveStaticAsset(req,env){
  if(!headers.has("x-frame-options"))headers.set("x-frame-options","DENY");
  if(!headers.has("strict-transport-security"))headers.set("strict-transport-security","max-age=31536000; includeSubDomains; preload");
  if(assetUrl.pathname.endsWith(".html")){
-  const nonce=createCspNonce(),isPublic=assetCspNonceFor(assetUrl.pathname,assetUrl.hostname)==="public";
+  const nonce=createCspNonce(),isPublic=assetCspNonceFor(assetUrl.pathname,assetUrl.hostname,assetUrl.protocol)==="public";
   headers.set("content-security-policy",isPublic?publicPageCsp(nonce):strictPageCsp(nonce));
   headers.set("cache-control","no-store");
   if(req.method!=="HEAD"&&response.status===200){const sourceHtml=await response.text();const html=isPublic?injectAdsenseMarkup(sourceHtml):stripAdsenseMarkup(sourceHtml);return new Response(injectNonce(html,nonce),{status:response.status,statusText:response.statusText,headers});}
