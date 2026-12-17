@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -67,6 +68,51 @@ class DeploymentVerificationTests(unittest.TestCase):
     def test_extensionless_content_route_is_independently_checked(self):
         self.assertIn("/guides", MODULE.RUNTIME_PATHS)
         self.assertIn("/guides.html", MODULE.RUNTIME_PATHS)
+
+    def test_guides_route_uses_bounded_edge_propagation_retry(self):
+        base = "https://studio.example.pages.dev"
+        expected = {"status": 200, "bytes": 100, "body": b"valid page"}
+        with patch.object(MODULE, "fetch_when_ready", return_value=expected) as retry:
+            with patch.object(MODULE, "fetch") as direct:
+                self.assertEqual(MODULE.fetch_runtime_path(base, "/guides"), expected)
+                retry.assert_called_once_with(base, "/guides")
+                direct.assert_not_called()
+
+    def test_guides_retry_keeps_404_failure_until_a_200_is_available(self):
+        base = "https://studio.example.pages.dev"
+        not_ready = {"status": 404, "bytes": 16140}
+        ready = {"status": 200, "bytes": 16852}
+        with patch.object(MODULE, "fetch", side_effect=[not_ready, ready]) as request:
+            with patch.object(MODULE.time, "sleep") as sleep:
+                result = MODULE.fetch_when_ready(
+                    base, "/guides", attempts=3, delay_seconds=0
+                )
+        self.assertEqual(result["status"], 200)
+        self.assertEqual(request.call_count, 2)
+        request.assert_any_call(base, "/guides")
+        sleep.assert_called_once_with(0)
+
+    def test_guides_retry_still_fails_after_bounded_attempts(self):
+        base = "https://studio.example.pages.dev"
+        not_ready = {"status": 404, "bytes": 16140}
+        with patch.object(MODULE, "fetch", return_value=not_ready) as request:
+            with patch.object(MODULE.time, "sleep"):
+                result = MODULE.fetch_when_ready(
+                    base, "/guides", attempts=3, delay_seconds=0
+                )
+        self.assertEqual(result["status"], 404)
+        self.assertEqual(request.call_count, 3)
+
+    def test_html_aliases_keep_redirect_validation(self):
+        base = "https://studio.example.pages.dev"
+        response = {"status": 308, "headers": {"location": "/guides"}}
+        with patch.object(MODULE, "fetch", return_value=response) as direct:
+            with patch.object(MODULE, "fetch_when_ready") as retry:
+                self.assertEqual(MODULE.fetch_runtime_path(base, "/guides.html"), response)
+                direct.assert_called_once_with(
+                    base, "/guides.html", follow_redirects=False
+                )
+                retry.assert_not_called()
 
 
 if __name__ == "__main__":

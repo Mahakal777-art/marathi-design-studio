@@ -1732,3 +1732,13 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - M309 now has a local real-Worker checkout/QR/D1 test for both plans. This is not a live UPI transaction, bank settlement confirmation, recurring mandate, or customer purchase.
 - M310 local synthetic owner lifecycle remains **PASS**. Real receiving-bank credit must still be independently checked by the owner before a real order is verified.
 - No `main`/production branch or production Worker/Pages/D1/secret/configuration was changed. R2 persistence, physical QR scanning and A001–A127 certification remain separate gates; production remains **NO-GO**.
+
+
+## Checkpoint 20 — 2026-12-18 — #228 Pages guides edge propagation failure; bounded verifier retry
+
+- Workflow #228 passed CI and Security but post-deploy Pages runtime verification failed only on `/guides`: HTTP 404 produced three derived checks (missing preview robots marker and canonical URL). The other 42 runtime paths passed. `/guides.html` still returned the expected same-origin HTTP 308 to `/guides`.
+- Comparison with successful #227 Pages evidence showed the same route on the prior deploy returned HTTP 200 with the expected page (16,852 bytes), robots marker and canonical URL. Source HTML, Pages function middleware, clean-route mapping and route inclusion had not changed between those deploys.
+- The #228 deployment workflow automatically restored the previously serving preview Worker version `7726309e-1943-4232-ace1-56dd9c9fa1af` to 100% traffic after the verification failure. Production was not involved.
+- Updated only `tools/deployment-verification.py` and its regression tests: the extensionless `/guides` route now uses the existing bounded `fetch_when_ready` retry (12 attempts, 5-second intervals) before applying the unchanged HTTP 200, non-empty body, preview robots and canonical URL assertions. A persistent 404 still fails after the retry window; redirects and security checks are not weakened.
+- Added tests for retry dispatch, transient 404-to-200 recovery, persistent 404 failure, and unchanged alias redirect validation.
+- No Pages content, Worker, function middleware, route config, D1 schema, business/payment logic, A001–A127 acceptance requirements, production resource or secret was modified. Run #229 must pass all CI/Security/deploy gates before this is closed.

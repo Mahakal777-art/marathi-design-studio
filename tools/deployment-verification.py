@@ -115,6 +115,17 @@ def fetch_when_ready(base_url: str, path: str, attempts: int = 12, delay_seconds
     return result
 
 
+def fetch_runtime_path(base_url: str, path: str) -> dict:
+    """Fetch HTML aliases without following redirects; retry the deployed guides route for edge propagation."""
+    if path in CANONICAL_HTML_ALIASES:
+        return fetch(base_url, path, follow_redirects=False)
+    if path == "/guides":
+        # Pages may publish the static asset before the Pages Functions route has
+        # propagated to every edge. Keep the same HTTP 200/content checks below.
+        return fetch_when_ready(base_url, path)
+    return fetch(base_url, path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True)
@@ -157,9 +168,7 @@ def main() -> int:
 
     for path in RUNTIME_PATHS[1:]:
         is_html_alias = path in CANONICAL_HTML_ALIASES
-        item = fetch(args.base_url, path, follow_redirects=False) if is_html_alias else (
-            fetch_when_ready(args.base_url, path) if path == "/index.html" else fetch(args.base_url, path)
-        )
+        item = fetch_runtime_path(args.base_url, path)
         body = item.pop("body", b"")
         headers = item.pop("headers", {})
         results.append(item)
