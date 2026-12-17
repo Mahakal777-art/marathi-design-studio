@@ -9,7 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "worker"
-DATABASE = "mds-model3-preview"
+DATABASE = os.environ.get("MDS_LOCAL_D1_DATABASE", "mds-model3-preview")
+CONFIG = os.environ.get("MDS_WRANGLER_CONFIG", "wrangler.toml")
 WRANGLER = ["npx", "--yes", "wrangler@4.135.0"]
 
 
@@ -52,7 +53,7 @@ def main() -> None:
             "--persist-to",
             persist,
             "--config",
-            "wrangler.toml",
+            CONFIG,
         ]
 
         # Local-only: never pass --remote and never address the remote D1.
