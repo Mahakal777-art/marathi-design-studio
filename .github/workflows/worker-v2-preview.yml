@@ -143,6 +143,7 @@ jobs:
                   health = {}
               if status == 200 and health.get("commit_sha") == expected:
                   assert health.get("status") == "ok", health
+                  assert health.get("service") == "marathi-design-studio-platform-v2", health
                   assert health.get("assets") is True and health.get("db") is True and health.get("analytics") is True, health
                   print("PASS: V2 health, exact SHA and all bindings")
                   break
