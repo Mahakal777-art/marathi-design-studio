@@ -145,7 +145,7 @@ class ProductionGoGateTests(unittest.TestCase):
     def test_owner_not_approved_prevents_go_even_when_all_tests_pass(self):
         report = GO.evaluate_readiness(acceptance_text(), owner_text(approved=False))
         self.assertEqual(report["status"], "NO-GO")
-        self.assertTrue(any("Owner decision sheet status" in item for item in report["blockers"]))
+        self.assertTrue(any("Owner decision sheet does not approve" in item for item in report["blockers"]))
 
     def test_any_undecided_owner_choice_prevents_go(self):
         report = GO.evaluate_readiness(
