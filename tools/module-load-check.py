@@ -28,6 +28,33 @@ def fetch(path, timeout=30):
         return response.status, response.read()
 
 
+def navigate_with_retry(page, url, *, max_attempts=3, delay_ms=2000):
+    """Retry only transient HTTP responses; a final non-200 remains a hard failure."""
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be at least 1.")
+    if delay_ms < 0:
+        raise ValueError("delay_ms cannot be negative.")
+
+    retryable_statuses = {404, 429, 500, 502, 503, 504}
+    attempts = []
+    response = None
+
+    for number in range(1, max_attempts + 1):
+        response = page.goto(url, wait_until="networkidle", timeout=30000)
+        status = None if response is None else response.status
+        attempts.append({
+            "attempt": number,
+            "status": status,
+            "url": None if response is None else response.url,
+        })
+        if status == 200 or status not in retryable_statuses:
+            break
+        if number < max_attempts:
+            page.wait_for_timeout(delay_ms)
+
+    return response, attempts
+
+
 def write_report(report):
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -49,6 +76,9 @@ def main():
         "page_errors": [],
         "console_errors": [],
         "external_font_requests": [],
+        "navigation_attempts": [],
+        "navigation_status": None,
+        "navigation_final_url": None,
         "screenshot": str(SCREENSHOT),
         "status": "FAIL",
     }
@@ -113,10 +143,14 @@ def main():
             ) if "fonts.g" in request.url else None)
 
             try:
-                response = page.goto(BASE_URL, wait_until="networkidle", timeout=30000)
+                response, navigation_attempts = navigate_with_retry(page, BASE_URL)
+                report["navigation_attempts"] = navigation_attempts
+                report["navigation_status"] = None if response is None else response.status
+                report["navigation_final_url"] = None if response is None else response.url
                 if response is None or response.status != 200:
                     raise RuntimeError(
-                        f"Application navigation did not return HTTP 200: "
+                        f"Application navigation did not return HTTP 200 after "
+                        f"{len(navigation_attempts)} attempt(s): "
                         f"{None if response is None else response.status}."
                     )
                 page.wait_for_function(
@@ -136,12 +170,11 @@ def main():
                 EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(SCREENSHOT), full_page=False)
             finally:
+                report["failed_requests"] = failed
+                report["page_errors"] = page_errors
+                report["console_errors"] = console_errors
+                report["external_font_requests"] = external_fonts
                 browser.close()
-
-            report["failed_requests"] = failed
-            report["page_errors"] = page_errors
-            report["console_errors"] = console_errors
-            report["external_font_requests"] = external_fonts
 
         report["status"] = "PASS" if (
             report["build_info_http"] == 200
