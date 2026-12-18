@@ -5,9 +5,28 @@
 **Reviewed baseline:** `a6e7947e284f3958baceab246eda83ab153bbfe8`  
 **Objective:** Minimum-friction launch with transparent customer terms and sustainable solo-founder operations.
 
+**Status: PARTIALLY APPROVED — 1 of 4 owner decisions recorded.**
+
+**Owner-confirmed decisions (2026-12-18):**
+
+| Decision | Owner decision |
+|---|---|
+| **Refund / reversal** | **APPROVED — ₹49 payment is voluntary; no forced purchase or subscription. If a customer requests a refund for the ₹49 purchase, the full ₹49 is to be refunded manually outside the app. Record the refund as complete only after the actual bank/UPI transfer is confirmed. The in-app Reverse / Revoke operation only removes entitlement; it is not a money refund. No automatic refund integration or unsupported processing-time promise is approved.** |
+| **Retention / deletion** | **Not decided.** |
+| **Customer support contact** | **Not decided.** |
+| **Pricing / plan terms** | **Not decided.** |
+
 ## 1. Refund and Payment Policy
 
-**Decision proposal:**
+**Owner-approved decision for the ₹49 purchase (2026-12-18):**
+
+- The ₹49 purchase is voluntary; no forced purchase or subscription.
+- When a customer asks for a refund of the ₹49 purchase, refund the full ₹49 manually outside the application.
+- Mark the refund as complete only after the actual bank/UPI transfer is confirmed.
+- `Reverse / Revoke Entitlement` only cancels entitlement and must never be represented as a completed money refund.
+- No automatic refund integration or unsupported processing-time promise is approved.
+
+**Additional payment controls remain in force:**
 
 - Payment is voluntary. No forced subscription or automatic purchase.
 - No subscription entitlement is activated merely because a customer submits a UTR.
