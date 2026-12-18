@@ -45,7 +45,7 @@ async function loadPayments(){
    });
   }else if(payment.status==="verified"){
    addAction(actions,"Reverse / revoke","reverse",async()=>{
-    const note=window.prompt("Enter the reversal/refund reference and reason. This will revoke the entitlement:");if(!note||!note.trim())return;
+    const note=window.prompt("Enter the reason for revoking this entitlement. This action only revokes access; it does not refund money. Process any approved refund separately outside the app and confirm the actual bank/UPI transfer before recording it as refunded:");if(!note||!note.trim())return;
     await transition(payment.payment_ref,"reverse",note.trim());
    });
   }

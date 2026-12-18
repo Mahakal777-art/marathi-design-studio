@@ -309,8 +309,22 @@ def main() -> int:
                 expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
                 verified_card = page.locator("#list article").filter(has_text=verify_ref)
                 expect(verified_card).to_have_count(1, timeout=10000)
-                page.once("dialog", lambda dialog: dialog.accept("Synthetic QA reversal reference LOCAL-ONLY-1"))
+                reversal_dialog_messages: list[str] = []
+
+                def accept_reversal_dialog(dialog) -> None:
+                    reversal_dialog_messages.append(dialog.message)
+                    dialog.accept("Synthetic QA reversal reference LOCAL-ONLY-1")
+
+                page.once("dialog", accept_reversal_dialog)
                 verified_card.get_by_role("button", name="Reverse / revoke").click()
+                require(
+                    len(reversal_dialog_messages) == 1
+                    and "does not refund money" in reversal_dialog_messages[0].lower()
+                    and "separately outside the app" in reversal_dialog_messages[0].lower()
+                    and "bank/upi transfer" in reversal_dialog_messages[0].lower(),
+                    "owner Reverse / revoke confirmation clearly separates entitlement revocation from manual money refund",
+                    checks,
+                )
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
                 expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
                 require(True, "owner Reverse / revoke action transitions the verified payment and refreshes the Verified filter", checks)
