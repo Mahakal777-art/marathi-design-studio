@@ -1,0 +1,49 @@
+# MDS Production GO Readiness
+
+**Decision: NO-GO.** This document defines the controlled path to a future Production GO. It does not authorize or perform a production deployment.
+
+## Verified baseline at preparation
+
+- Repository: \`Mahakal777-art/marathi-design-studio\`
+- Working branch: \`go/launch-readiness\`
+- Candidate at the start of this readiness change: \`577e21b7731b31a56f7daeeedfacf3c0adfea2de\`
+- Acceptance register: **125 PASS / 2 BLOCKED / 0 FAIL / 0 NOT RUN**. The remaining criteria are A068 (physical Android/iOS touch-operation evidence) and A115 (physical Android/iOS mobile accessibility-control evidence).
+- Owner decision sheet: **NOT APPROVED**. Four commercial/privacy/operations decisions remain undecided: refund/reversal, retention/deletion, support contact/SLA, and pricing/tax terms.
+- Production payments are configured as disabled. They must remain disabled until a separate explicit owner decision and matching implementation/terms are approved.
+
+## Production runtime mismatch — P0
+
+The read-only Cloudflare inspection on 2026-12-18 observed:
+
+- Production Worker active version: \`db55fbd8-1a7f-484d-b8ca-b6f3d2332880\`, serving 100% traffic. Its non-secret \`BUILD_SHA\` is \`f8ef9d9579f8a1ac9a898ca0305295ae04b584af\`; \`PAYMENTS_ENABLED=false\`.
+- Latest successful production Pages deployment: \`73218022-cc6a-492c-a767-f8a1ef26a6d2\`, commit \`2b0faba31f4f0fdb2603aacb4b02944d72d46cad\`.
+
+These are different SHAs. No production repair, deploy, migration, payment enablement or database write was performed. The new runtime preflight refuses to begin a release while this mismatch exists. It also refuses to proceed unless the Worker is healthy, serves one version at 100%, has the dedicated production ASSETS/D1/analytics bindings, and payments remain explicitly disabled.
+
+## Fail-closed release controls added
+
+The production release workflow is changed so:
+
+1. A push to \`main\` can run Required CI and Security Audit but cannot deploy production.
+2. Production deployment is possible only through \`workflow_dispatch\` on \`main\`, with \`authorize_production_deploy=true\` and the exact typed confirmation \`DEPLOY <full main SHA>\`.
+3. The deploy job uses the GitHub Environment named \`production\`. Repository administration must configure required reviewers and restrict deployment branches to \`main\`; declaring an environment in YAML alone does not create reviewer protection.
+4. \`tools/production-go-gate.py\` fails closed unless the traceability register contains exactly A001–A127, every row is PASS, and all four owner decisions are explicitly approved.
+5. \`tools/production-runtime-preflight.py\` reads the active Worker version, its BUILD_SHA/bindings, Worker health, the latest successful Pages deployment and live Pages build-info. It requires one common SHA and returns the verified paired rollback IDs. It performs no Cloudflare writes.
+6. Optional production D1 migration remains explicitly opt-in and defaults to false.
+
+## Remaining work before a Production GO
+
+1. Obtain genuine physical Android/iOS evidence for A068 and A115. Desktop viewport emulation is not sufficient. Update the existing acceptance register only after evidence is captured.
+2. The owner must decide and approve all four rows in \`docs/OWNER-DECISION-SHEET.md\`. Update customer-facing Privacy/Terms, checkout wording, backend behaviour and operating procedure to match those decisions. Do not invent support contacts or promise refund processing that the backend cannot perform.
+3. A repository administrator must protect \`main\`: require pull requests and review, require the release CI/Security checks, dismiss stale approvals, block force-push/deletion and restrict bypass. The connected GitHub integration used during preparation could read branch metadata but could not change branch protection.
+4. A repository administrator must configure the \`production\` Environment with required reviewers and deployment branch restriction \`main\`. Confirm those rules actually appear in GitHub Settings before calling the environment gate active.
+5. Reconcile the current production Worker/Pages mismatch through an explicitly approved paired recovery/release plan. Do not assume that independently rolling back each service gives a consistent baseline. The new preflight must pass with a single SHA before any release can start.
+6. Review the branch boundary before promotion. Do not force-push \`main\`, merge hundreds of commits blindly, or replace production from an unreviewed branch snapshot.
+7. After every gate is closed, dispatch the workflow from \`main\`, use the exact SHA confirmation, obtain the protected Environment approval, leave D1 migrations disabled unless a separately approved additive migration is required, and inspect all production post-deploy evidence.
+8. Keep payments disabled by default. Any future enablement requires a separate owner-approved decision and verified commercial/payment operations.
+
+## Release decision
+
+**Current state remains NO-GO.** A068, A115, owner policy approvals, GitHub branch/environment protection and the current production SHA mismatch are real blockers. The added automation is designed to stop rather than bypass any of them.
+
+No production resource, production domain, production D1 database, production Worker or production Pages deployment was changed while preparing this gate.

@@ -6,6 +6,15 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      authorize_production_deploy:
+        description: "Explicitly authorize the production deployment after all GO gates are closed"
+        required: true
+        type: boolean
+        default: false
+      production_confirmation:
+        description: "Type exactly: DEPLOY followed by the full 40-character main SHA"
+        required: true
+        type: string
       apply_production_migrations:
         description: "Apply only additive D1 migrations to mds-prod after a Time Travel bookmark"
         required: true
@@ -28,10 +37,33 @@ jobs:
     name: Required security audit
     uses: ./.github/workflows/security-audit.yml
 
+  production-authorization:
+    name: Explicit production deployment authorization
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [ci, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require explicit authorization for the exact main SHA
+        shell: bash
+        env:
+          AUTHORIZE: ${{ inputs.authorize_production_deploy }}
+          CONFIRMATION: ${{ inputs.production_confirmation }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$AUTHORIZE" = "true"
+          test "$CONFIRMATION" = "DEPLOY $BUILD_SHA"
+          [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "PASS: explicit production authorization matches the exact main SHA."
+
   deploy-production:
     name: Deploy and verify production Worker + Pages from one SHA
-    needs: [ci, security]
-    if: github.ref == 'refs/heads/main'
+    needs: [ci, security, production-authorization]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://marathi-design-studio-full.pages.dev
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -77,6 +109,9 @@ jobs:
       - name: Reject non-additive or unknown D1 migrations
         run: python tools/check-additive-migrations.py
 
+      - name: Require all acceptance criteria and owner decisions to be approved
+        run: python tools/production-go-gate.py
+
       - name: Verify Cloudflare credential presence without printing secrets
         shell: bash
         run: |
@@ -84,6 +119,10 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
           echo "Cloudflare credential presence verified."
+
+      - name: Verify a matching healthy production Worker and Pages rollback baseline
+        id: production_runtime_preflight
+        run: python tools/production-runtime-preflight.py --output artifacts/production-runtime-preflight.json
 
       - name: Verify production D1 already contains atomic analytics migration
         shell: bash
@@ -129,32 +168,6 @@ jobs:
           done
           test ! -e "$output/package.json"
           echo "PASS: full production bundle contains all public pages, Pages Functions and AdSense files."
-
-      - name: Capture the currently serving production Worker version for rollback
-        id: previous_worker
-        shell: bash
-        run: |
-          set -euo pipefail
-          response="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/deployments")"
-          previous="$(python -c 'import json,sys; d=json.load(sys.stdin); ds=d.get("result",{}).get("deployments",[]); vs=ds[0].get("versions",[]) if ds else []; assert len(vs)==1 and vs[0].get("percentage")==100; print(vs[0]["version_id"])' <<< "$response")"
-          [[ "$previous" =~ ^[0-9a-fA-F-]{36}$ ]]
-          echo "version_id=$previous" >> "$GITHUB_OUTPUT"
-          echo "Captured the active production Worker version."
-
-      - name: Capture the latest successful production Pages deployment for rollback
-        id: previous_pages
-        shell: bash
-        run: |
-          set -euo pipefail
-          response="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT/deployments?env=production&per_page=20")"
-          previous="$(python -c 'import json,sys; d=json.load(sys.stdin); rows=d.get("result") or []; good=[x for x in rows if x.get("environment")=="production" and not x.get("is_skipped") and x.get("latest_stage",{}).get("status")=="success"]; assert good, "No previous successful production Pages deployment is available for rollback"; print(good[0]["id"])' <<< "$response")"
-          [[ "$previous" =~ ^[0-9a-fA-F-]{36}$ ]]
-          echo "deployment_id=$previous" >> "$GITHUB_OUTPUT"
-          echo "Captured the latest successful production Pages deployment."
 
       - name: Record production D1 Time Travel bookmark before optional migration
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_production_migrations }}
@@ -268,7 +281,7 @@ jobs:
         if: failure() && steps.pages_deploy.outcome == 'success'
         shell: bash
         env:
-          PREVIOUS_PAGES_DEPLOYMENT_ID: ${{ steps.previous_pages.outputs.deployment_id }}
+          PREVIOUS_PAGES_DEPLOYMENT_ID: ${{ steps.production_runtime_preflight.outputs.pages_deployment_id }}
         run: |
           set -euo pipefail
           test -n "$PREVIOUS_PAGES_DEPLOYMENT_ID"
@@ -282,7 +295,7 @@ jobs:
         if: failure() && steps.worker_deploy.outcome == 'success'
         shell: bash
         env:
-          PREVIOUS_VERSION_ID: ${{ steps.previous_worker.outputs.version_id }}
+          PREVIOUS_VERSION_ID: ${{ steps.production_runtime_preflight.outputs.worker_version_id }}
         run: |
           set -euo pipefail
           test -n "$PREVIOUS_VERSION_ID"
