@@ -15,23 +15,60 @@ from urllib.request import Request, urlopen
 
 API_BASE = "https://api.cloudflare.com/client/v4"
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+USER_AGENT = "MDS-production-runtime-preflight/1.0"
+WORKER_HEALTH_USER_AGENT = USER_AGENT
+HEALTH_DIAGNOSTIC_EVENT = "production_worker_health_http_error"
+BUILD_INFO_DIAGNOSTIC_EVENT = "production_pages_build_info_http_error"
+CLOUDFLARE_API_DIAGNOSTIC_EVENT = "cloudflare_api_http_error"
+DEFAULT_DIAGNOSTIC_EVENT = "production_preflight_http_error"
 
 
 class PreflightError(RuntimeError):
     pass
 
 
+def _response_header(headers, name: str):
+    if headers is None:
+        return None
+    getter = getattr(headers, "get", None)
+    if callable(getter):
+        value = getter(name)
+        if value is not None:
+            return value
+    for key, value in headers.items():
+        if str(key).lower() == name.lower():
+            return value
+    return None
+
+
+def _redact_body_preview(body: bytes, secrets: tuple[str, ...] = ()) -> str:
+    preview = body.decode("utf-8", errors="replace")[:200]
+    for secret in secrets:
+        if secret:
+            preview = preview.replace(secret, "[redacted]")
+    preview = re.sub(r"(?i)(Bearer\s+)[^\s\"']+", r"\1[redacted]", preview)
+    preview = re.sub(
+        r'(?i)("(?:token|access_token|api_token)"\s*:\s*")[^"]*(")',
+        r"\1[redacted]\2",
+        preview,
+    )
+    return preview
+
+
 def log_http_error_diagnostic(
-    event: str, status: int, headers, body: bytes
+    event: str,
+    status: int,
+    headers,
+    body: bytes,
+    secrets: tuple[str, ...] = (),
 ) -> None:
-    """Emit a bounded, secret-free diagnostic for a failed public health request."""
-    response_headers = headers or {}
+    """Emit a bounded, secret-free diagnostic for any non-2xx response."""
     record = {
         "event": event,
         "status": status,
-        "body_preview": body.decode("utf-8", errors="replace")[:200],
-        "server": response_headers.get("Server"),
-        "cf-ray": response_headers.get("CF-Ray"),
+        "body_preview": _redact_body_preview(body, secrets),
+        "server": _response_header(headers, "Server"),
+        "cf-ray": _response_header(headers, "CF-Ray"),
     }
     print(json.dumps(record, ensure_ascii=False, separators=(",", ":")), file=sys.stderr)
 
@@ -40,22 +77,24 @@ def fetch_json(
     url: str,
     headers: dict[str, str] | None = None,
     diagnostic_event: str | None = None,
+    secrets: tuple[str, ...] = (),
 ) -> dict:
-    request = Request(url, headers=headers or {}, method="GET")
+    request_headers = dict(headers or {})
+    request_headers["User-Agent"] = USER_AGENT
+    request = Request(url, headers=request_headers, method="GET")
+    event = diagnostic_event or DEFAULT_DIAGNOSTIC_EVENT
     try:
         with urlopen(request, timeout=30) as response:
-            if response.status != 200:
-                if diagnostic_event and response.status == 403:
-                    log_http_error_diagnostic(
-                        diagnostic_event, response.status, response.headers, response.read(4096)
-                    )
+            if not 200 <= response.status < 300:
+                log_http_error_diagnostic(
+                    event, response.status, response.headers, response.read(4096), secrets
+                )
                 raise PreflightError(f"GET {url} returned HTTP {response.status}.")
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
-        if diagnostic_event and error.code == 403:
-            log_http_error_diagnostic(
-                diagnostic_event, error.code, error.headers, error.read(4096)
-            )
+        log_http_error_diagnostic(
+            event, error.code, error.headers, error.read(4096), secrets
+        )
         raise PreflightError(f"GET {url} returned HTTP {error.code}.") from error
     except (URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
         raise PreflightError(f"GET {url} could not be verified: {type(error).__name__}.") from error
@@ -64,21 +103,32 @@ def fetch_json(
     return payload
 
 
-WORKER_HEALTH_USER_AGENT = "MDS-production-runtime-preflight/1.0"
-
-
 def fetch_worker_health(url: str) -> dict:
     return fetch_json(
         url,
-        headers={"User-Agent": WORKER_HEALTH_USER_AGENT},
-        diagnostic_event="production_worker_health_http_error",
+        headers={"User-Agent": USER_AGENT},
+        diagnostic_event=HEALTH_DIAGNOSTIC_EVENT,
+    )
+
+
+def fetch_pages_build_info(url: str) -> dict:
+    return fetch_json(
+        url,
+        headers={"User-Agent": USER_AGENT},
+        diagnostic_event=BUILD_INFO_DIAGNOSTIC_EVENT,
     )
 
 
 def cloudflare_get(path: str, token: str) -> dict:
     payload = fetch_json(
         API_BASE + path,
-        {"Authorization": "Bearer " + token, "Accept": "application/json"},
+        {
+            "Authorization": "Bearer " + token,
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+        diagnostic_event=CLOUDFLARE_API_DIAGNOSTIC_EVENT,
+        secrets=(token,),
     )
     if payload.get("success") is not True:
         codes = [str(item.get("code", "unknown")) for item in payload.get("errors", [])]
@@ -262,7 +312,7 @@ def perform_preflight(args) -> dict:
     )
     pages_deployments = fetch_pages_deployments(account, pages_project, args.token)
     worker_health = fetch_worker_health(args.worker_url.rstrip("/") + "/api/health")
-    pages_build_info = fetch_json(args.pages_url.rstrip("/") + "/build-info.json")
+    pages_build_info = fetch_pages_build_info(args.pages_url.rstrip("/") + "/build-info.json")
 
     snapshot = {
         "worker_deployments": worker_deployments,
