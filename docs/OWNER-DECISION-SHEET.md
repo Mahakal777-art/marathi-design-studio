@@ -1,32 +1,168 @@
-# Owner decision sheet — Marathi Design Studio Model #3
+# MODEL #3 — OWNER DECISIONS & GO-LIVE READINESS
 
-**Status: NOT APPROVED — owner choices intentionally blank.**
-**Source reviewed:** feature branch HEAD a6e7947e284f3958baceab246eda83ab153bbfe8
-**Customer-facing Privacy/Terms copy was not changed.**
+**Project:** Marathi Design Studio  
+**Branch:** `feature/model-3-local-business-offers`  
+**Reviewed baseline:** `a6e7947e284f3958baceab246eda83ab153bbfe8`  
+**Objective:** Minimum-friction launch with transparent customer terms and sustainable solo-founder operations.
 
-This sheet separates current implementation from choices that require owner approval. It does not choose policy on the owner's behalf.
+## 1. Refund and Payment Policy
 
-| Decision | Current implementation | Decision required from owner | Owner decision |
-|---|---|---|---|
-| **Refund / reversal** | UPI intent/reference is generated; UTR submission remains pending until owner bank-credit verification. The reverse action changes payment status to reversed, revokes entitlement and records payment/audit events. No bank transfer, UPI payout or payment-provider refund API exists in the Worker. The owner UI asks for a reversal/refund reference, but the code only revokes entitlement. | Define eligibility, rejected/duplicate/mistaken UTR, cancellation, outage/non-delivery, approval authority, whether refunds are manual outside the app or require an actual refund integration, and processing timeline. Decide whether the UI should call this operation Reverse / revoke rather than refund. | **Not decided.** |
-| **Retention / deletion** | Offer expiry marks the row expired; it does not purge it. Explicit offer deletion cascades to assets, offer event logs and daily metrics. Payment order is retained with offer_id NULL; its payment events and entitlements remain; audit rows are separate. Admin sessions are checked for expiry but no scheduled cleanup was found. Idempotency rows have a 24-hour expiry timestamp but no scheduled cleanup handler was found. Rate-limit rows are opportunistically removed during requests. | Set separate periods for business/offer content, analytics, UTR/payment orders, payment events, entitlements, audit records, admin sessions, idempotency keys, rate-limit rows and Cloudflare operational logs. Decide deletion-request handling, backup retention and accounting/legal exceptions. | **Not decided.** |
-| **Customer support contact** | Contact modal says no direct contact facility is available. No support email, phone, ticket endpoint, address or response SLA is exposed in the customer UI. | Choose official support channel, displayed address, coverage hours, response SLA, escalation path and complaint handling. Do not expose a private founder identity or unapproved personal contact detail. | **Not decided.** |
-| **Pricing / plan terms** | UI displays ₹99/month and ₹499/year. Worker constants are ₹99 (9,900 paise / 30 days) and ₹499 (49,900 paise / 365 days). Active offer caps are 3 without Pro and 20 with active Pro. No GST/tax calculation or inclusion flag is present in the payment order schema. | Confirm whether prices are final/promotional, GST/tax inclusion, invoice/receipt expectations, cancellation/renewal, grace period, precise Pro benefits/limits and amounts shown at checkout. Confirm public copy matches the plan constants. | **Not decided.** |
+**Decision proposal:**
 
-## Evidence anchors
+- Payment is voluntary. No forced subscription or automatic purchase.
+- No subscription entitlement is activated merely because a customer submits a UTR.
+- Owner verifies actual bank credit before activating paid entitlement.
+- Incorrect, duplicate, rejected or unverified UTR submissions remain unapproved.
+- Reverse/revoke means entitlement cancellation. It must never be represented as a completed bank refund.
+- Any approved refund is processed manually outside the application until a genuine refund integration exists.
+- Display the actual refund status honestly.
+- Do not promise instant refunds or unsupported processing timelines.
+- Do not collect payment when the payment workflow cannot be safely completed.
 
-- js/core/storage.mjs: editor projects/drafts/photos are persisted through browser IndexedDB; no editor draft/photo upload endpoint was found in the current Worker.
-- js/app.mjs:750: Privacy wording describes local draft/photos, public online offers, payment/UTR data, possible analytics and an unspecified retention duration.
-- js/app.mjs:751: Terms say refund and retention details are not finalized.
-- js/app.mjs:752: Contact wording says there is no direct contact facility.
-- index.html:322,326,435-439: business-offer publishing is internet-backed; public visibility is disclosed; prices displayed as ₹99 and ₹499; basic editing is described as free.
-- worker/src/index.mjs:155-180: payment creation, UPI intent and UTR submission; UTR does not activate entitlement.
-- worker/src/index.mjs:216-251: manual owner verification/rejection/reversal state transitions; reversal revokes entitlement but does not issue a cash refund.
-- worker/src/index.mjs:443-448: analytics queue consumer persists page_view, WhatsApp click, share and QR scan events to D1 and updates daily metrics.
-- worker/migrations/0001_model3.sql:17-24: financial-record retention comment, payment-order offer reference set NULL on offer deletion, event/entitlement/audit table relationships.
-- No scheduled() handler was found in the current Worker source.
-- Current live D1 has 0 payment orders, 0 payment events, 0 entitlements, 0 admin sessions and 23 audit events. This is a live zero-row observation, not lifecycle evidence.
+**Required implementation:**
+1. Label the owner action `Reverse / Revoke Entitlement`.
+2. Clearly separate entitlement reversal from money refund.
+3. Keep payment verification and audit events intact.
+4. Never claim that money has been transferred without evidence.
 
-## Release constraint
+## 2. Data Retention and Deletion
 
-Do not enable commercial payment acceptance or publish final policy claims until the decisions above are approved and the customer-facing terms, backend behaviour and actual operations agree. No decision is preselected here.
+**Decision proposal:**
+
+- Expired offers become unavailable to the public.
+- Business owners can delete their offers through the supported application workflow.
+- Offer deletion must preserve required financial and audit records.
+- Payment records must not be silently deleted with offers.
+- Browser-local drafts and photographs remain under browser storage management.
+- No unnecessary customer data collection.
+- No fabricated retention-period claims.
+- Implement cleanup only where an approved retention period and safe deletion procedure exist.
+
+**Required implementation:**
+1. Document every stored data category.
+2. Identify records requiring financial or security retention.
+3. Implement safe cleanup for expired sessions and idempotency records.
+4. Preserve auditability.
+5. Never introduce destructive database cleanup.
+
+## 3. Customer Support
+
+**Decision proposal:**
+
+- Operate with a simple solo-founder support model.
+- Do not expose private founder identity, personal telephone number or private address.
+- Do not invent support availability or response SLAs.
+- Provide a customer-visible contact method only after an official channel is configured.
+- Keep the contact interface honest about currently available support facilities.
+
+**Required implementation:**
+1. No fake support email or phone number.
+2. No false 24/7 support promise.
+3. No unsupported ticketing system.
+4. Keep support wording consistent across the application.
+
+## 4. Pricing and Subscription
+
+**Decision proposal:**
+
+- Basic editing remains free.
+- Paid features must be optional.
+- No automatic subscription or forced renewal.
+- Display actual prices before payment.
+- Pricing constants and frontend display must always match.
+- Do not add unsupported taxes, GST calculations or tax-inclusion claims.
+- Do not represent a price as tax-inclusive or tax-exclusive without verified approval.
+- Do not issue fabricated invoices or receipts.
+
+**Existing implementation to verify:**
+
+| Plan | Current price | Duration |
+|---|---:|---:|
+| Pro Monthly | ₹99 | 30 days |
+| Pro Annual | ₹499 | 365 days |
+| Basic | Free | No paid subscription |
+
+The prices above are existing implementation values, not independently approved commercial terms.
+
+**Required implementation:**
+1. Verify checkout amount against Worker constants.
+2. Verify entitlement duration.
+3. Verify subscription cancellation and expiry behaviour.
+4. Keep paid checkout disabled until commercial terms are approved.
+5. Never activate paid access using an unverified payment reference.
+
+## 5. Technical GO Requirements
+
+The following work can proceed without waiting for commercial policy approval.
+
+- [ ] Existing editor functionality remains operational.
+- [ ] All existing templates remain available.
+- [ ] Business profile and offer editing work.
+- [ ] Offer publishing works.
+- [ ] Public offer links work.
+- [ ] QR generation and scanning work.
+- [ ] WhatsApp sharing works.
+- [ ] Mobile layout works at 360px.
+- [ ] Marathi text does not clip.
+- [ ] Owner authentication and authorization work.
+- [ ] Payment verification remains owner-controlled.
+- [ ] Reverse/revoke correctly removes entitlement.
+- [ ] Audit events remain consistent.
+- [ ] Analytics queue producer and consumer work.
+- [ ] D1 migrations are verified.
+- [ ] Static asset binding works in deployed Worker.
+- [ ] Privacy and Terms accurately describe actual behaviour.
+- [ ] Existing legacy file remains byte-for-byte unchanged.
+- [ ] CI, security and browser tests pass.
+
+## 6. Release Strategy
+
+### GO — Free Public Launch
+
+May proceed when:
+- Core editor and publishing functionality pass.
+- Public offers work correctly.
+- Security and authorization tests pass.
+- Privacy and Terms accurately describe the free service.
+- No unsupported payment claims are displayed.
+- No production security blocker remains.
+
+### HOLD — Commercial Payment Launch
+
+Must remain disabled until:
+- Pricing terms are approved.
+- Refund/reversal wording is accurate.
+- Tax treatment is verified.
+- Customer support channel is configured.
+- Payment and entitlement lifecycle tests pass.
+
+## 7. Execution Instructions
+
+1. Do not reopen already resolved issues without new evidence.
+2. Do not repeat completed audits.
+3. Do not create additional branches unnecessarily.
+4. Do not rewrite existing acceptance criteria A001–A127.
+5. Do not modify `legacy/index.legacy.html`.
+6. Do not introduce paid services, unnecessary dependencies or AI APIs.
+7. Do not modify production resources without authorization.
+8. Execute remaining technical blockers one by one.
+9. Run actual tests after each fix.
+10. Record commit SHA, test evidence and deployment verification.
+11. Do not report PASS without fresh evidence.
+12. Keep commercial payment acceptance disabled until its approval gates are satisfied.
+
+## FINAL RELEASE RULE
+
+**Priority: Make the complete Marathi Design Studio usable and launch-ready first.**
+
+Do not hold the entire product hostage to optional subscription functionality.
+
+Free product launch and commercial payment launch are separate release decisions.
+
+No fake compliance claims, no fake refunds, no forced purchases, no unnecessary operational complexity.
+
+**Owner approval:** Pending only for commercial terms and any policy claims that require explicit approval.
+
+**Technical execution:** Proceed independently on all authorized GO-ready work.
+
+**Release status:** Technical GO subject to verified acceptance evidence; commercial payment GO remains gated.
