@@ -60,6 +60,12 @@ At the time of inspection:
 
 Therefore, the new authorization gate only becomes the active production-release workflow after a reviewed promotion to `main`. Do not force-update `main`, merge the entire release branch blindly, or claim the production workflow is protected before the branch boundary is deliberately reviewed. The connected GitHub integration could not configure branch protection during this preparation.
 
+## Branch protection state — P0
+
+The GitHub read for this repository reported `main` as `protected: false` and returned an empty repository ruleset list. The current `main` SHA is `2f9425db45fa136d07fd5a4a194dc5541e1f97f8`; the reviewed candidate line was 542 commits ahead at the time of comparison. The production-release workflow is not present on that current `main` snapshot. The safeguards described above remain staged on `go/launch-readiness` until a reviewed promotion installs them on `main`.
+
+The workflow now declares a `pull_request` trigger for `main`, so Required CI and Security Audit can report checks for the eventual promotion PR. Configure branch protection to require those checks after GitHub exposes their exact check names for that PR. The repository integration could not write branch-protection settings; the BrowserPair browser session also had no remaining task credits during this preparation.
+
 ## Remaining work before a Production GO
 
 1. Obtain genuine physical Android/iOS evidence for A068 and A115. Desktop viewport emulation is not sufficient. Update the existing acceptance register only after evidence is captured.

@@ -132,6 +132,7 @@ class ProductionGoGateTests(unittest.TestCase):
     def test_production_workflow_has_manual_typed_sha_gate_and_environment(self):
         workflow = (ROOT / ".github" / "workflows" / "production-release.yml").read_text(encoding="utf-8")
         self.assertIn("authorize_production_deploy:", workflow)
+        self.assertIn("  pull_request:\n    branches:\n      - main", workflow)
         self.assertIn("production_confirmation:", workflow)
         self.assertIn('test "$CONFIRMATION" = "DEPLOY $BUILD_SHA"', workflow)
         self.assertIn("needs: [ci, security, production-authorization]", workflow)
