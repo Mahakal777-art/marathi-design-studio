@@ -5,7 +5,7 @@
 ## Current candidate
 
 - Candidate branch: `go/launch-readiness`.
-- Candidate SHA: `313ee72b6032ecf441d3d267ab362d0cf804ef30`.
+- Candidate code SHA: `2cca14301a54f431bcd7e13761266a68936b2190` (verified by CI run #236; acceptance evidence is updated in a docs-only follow-up commit).
 - Original A001–A127 requirement wording: 127/127 IDs compared with `release/127-acceptance-closure`; 0 wording differences.
 - `legacy/index.legacy.html`: Git blob SHA matches `full/v2` exactly (`ab154020a3b0cd083881b7446d3f5261fc617f29`).
 
@@ -15,15 +15,18 @@ The detailed register `docs/A001-A127-TRACEABILITY.md` currently records:
 
 | Status | Count |
 |---|---:|
-| PASS | 93 |
-| BLOCKED | 34 |
+| PASS | 96 |
+| BLOCKED | 31 |
 | FAIL | 0 |
 | NOT RUN | 0 |
 | **Total** | **127** |
 
-This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. The 34 BLOCKED rows remain blocked; no blanket certification is inferred from grouped smoke tests.
+This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. The 31 BLOCKED rows remain blocked; no blanket certification is inferred from grouped smoke tests.
 
 ## Fresh verification for the current candidate
+
+- Preview Release workflow #236 [50230847390](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50230847390): **SUCCESS** on exact SHA `2cca14301a54f431bcd7e13761266a68936b2190`. Required CI 60 browser scenarios PASS, 0 FAIL, 0 BLOCKED. Required security audit PASS. A111, A112 and A113 browser scenarios PASS with fresh-cache, import-graph, two-version/interrupted-install and unrelated-cache assertions.
+- Matching preview Worker and Pages deployed from `2cca14301a54f431bcd7e13761266a68936b2190`: Pages https://0ca28a8e.marathi-design-studio-preview.pages.dev; Worker https://marathi-design-studio-platform.patilhemantt.workers.dev. Pages runtime verification 43 paths / 0 failures; A116 deployed module/browser boot PASS; Worker/Pages route audit 77 assets, 12 method routes, 0 failures, 0 blockers, identical SHA.
 
 - PR #4 CI run [50032466207](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50032466207): success; 57 browser scenarios PASS, 0 FAIL, 0 BLOCKED. Includes all six poster-gallery templates, category filters, SVG escaping and HD PNG export.
 - PR #3 CI run [50033400588](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50033400588): success; 56 browser scenarios PASS, 0 FAIL, 0 BLOCKED. This is a separate `full/v2` AdSense/privacy candidate, not the `go/launch-readiness` candidate.
@@ -44,7 +47,7 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 
 ## Remaining release blockers
 
-- 34 A001–A127 rows remain BLOCKED; physical-device, actual print-to-PDF and two-version service-worker update checks remain open.
+- 31 A001–A127 rows remain BLOCKED; physical-device, actual print-to-PDF and other unexecuted acceptance checks remain open.
 - Model #3 live offer CRUD, valid public-offer lifecycle, UPI/UTR pending-to-manual-verification lifecycle, duplicate UTR and entitlement lifecycle have not been proven end-to-end against production.
 - GATE-6/7/8 require current, exact-SHA evidence beyond the local grouped CI and the read-only preview checks above.
 - Commercial/privacy owner decisions remain open: support contact/SLA, retention/deletion periods, refunds/reversals, final price and tax treatment.

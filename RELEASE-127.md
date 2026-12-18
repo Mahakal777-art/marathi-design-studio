@@ -8,9 +8,9 @@ Assessment date: 2026-12-11
 
 | Status | Count |
 |---|---:|
-| PASS | **39** |
+| PASS | **41** |
 | FAIL | **0** |
-| BLOCKED | **88** |
+| BLOCKED | **86** |
 | NOT RUN | **0** |
 | **Total accounted** | **127** |
 
@@ -197,9 +197,9 @@ Assessment date: 2026-12-11
 | A108 | Static manifest is valid. | `manifest.webmanifest` | UT-19 and original verifier: manifest JSON, start_url, scope and icon checked | **PASS** |
 | A109 | Service worker installs successfully. | `sw.js` | BT-01: browser service-worker install lifecycle blocked | **BLOCKED** |
 | A110 | Offline application shell opens. | `sw.js` | BT-01: browser offline navigation test blocked | **BLOCKED** |
-| A111 | Required imported modules are available offline. | `sw.js` | BT-01: browser cache population/offline module test blocked | **BLOCKED** |
-| A112 | Updating the application does not leave mixed-version modules. | `sw.js` | BT-01: multi-version browser update test blocked | **BLOCKED** |
-| A113 | Unrelated cache namespaces are preserved. | `sw.js` | UT-19: service-worker activation filters only marathi-design-studio-owned caches | **PASS** |
+| A111 | Required imported modules are available offline. | `sw.js` | CI Run #236 (50230847390) on `2cca14301a54f431bcd7e13761266a68936b2190`: fresh cache, 23-module import graph fetched offline with HTTP 200 | **PASS** |
+| A112 | Updating the application does not leave mixed-version modules. | `sw.js` | CI Run #236 (50230847390) on `2cca14301a54f431bcd7e13761266a68936b2190`: complete-cache upgrade, old-cache removal, two active tabs, interrupted-install rollback and recovery passed | **PASS** |
+| A113 | Unrelated cache namespaces are preserved. | `sw.js` | UT-19; CI Run #236 (50230847390) on `2cca14301a54f431bcd7e13761266a68936b2190`: three unrelated caches preserved while prefix-owned old caches were removed | **PASS** |
 | A114 | Keyboard controls work. | `js/app.mjs; js/core/editor-controller.mjs` | BT-01: browser key interaction test blocked | **BLOCKED** |
 | A115 | Mobile controls remain accessible. | `index.html; css/app.css; js/core/canvas-renderer.mjs` | BT-01: browser mobile/touch accessibility test blocked | **BLOCKED** |
 | A116 | Cloudflare Pages root deployment loads all required modules. | `cloudflare-upload/index.html; js imports; sw.js` | T03 confirms local root server HTTP 200; actual Cloudflare upload and hosted URL not deployed, so blocked | **BLOCKED** |

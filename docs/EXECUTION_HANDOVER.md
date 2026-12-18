@@ -1790,3 +1790,21 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - The synthetic preview CRUD/analytics/UPI-pending lifecycle is now **PASS** on this exact SHA. It does not validate live bank-credit verification, R2 object persistence, physical QR scanning on real devices, production settlement or recurring mandates.
 - A001–A127 remains its separate release certification gate. Production promotion remains **NO-GO** until those independent gates are completed and explicitly authorized.
 - No `main`/production branch, production Worker/Pages/D1, unrelated Cloudflare resource, secret or custom domain/DNS was changed.
+
+
+## Checkpoint 23 — 2026-12-18 — A111–A113 PWA offline, upgrade and cache isolation PASS
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested/deployed SHA:** `2cca14301a54f431bcd7e13761266a68936b2190`  
+**Workflow:** [Run #236](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50230847390) — **SUCCESS**.
+
+- Required CI: **SUCCESS**; existing browser smoke suite **60 PASS, 0 FAIL, 0 BLOCKED**. A111, A112 and A113 browser scenarios passed. Required security audit: **SUCCESS**.
+- Preview deployment: **SUCCESS**; Worker and Pages deployed from exact SHA `2cca14301a54f431bcd7e13761266a68936b2190`. Pages preview: https://0ca28a8e.marathi-design-studio-preview.pages.dev  
+  Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Worker `/api/health` and Pages `/build-info.json` both exposed the exact tested SHA. Pages runtime verification: 43 paths / 0 failures. A116 deployed module/browser boot: PASS (24 modules, 0 missing, 0 errors). Route audit: 77 assets, 12 method routes, 0 failures, 0 blockers. M314 deployed owner console check: PASS.
+- A111 test evidence: fresh browser context had zero caches and registrations; service worker installed its owned cache with all 33 CORE_ASSETS; all 23 imported ES modules traced from `js/app.mjs` and `js/poster-gallery.mjs` returned HTTP 200 offline.
+- A112 test evidence: two existing active tabs upgraded to a complete test-version cache; old owned cache was removed; both tabs reloaded offline under the new worker with required modules available; a simulated interrupted install (missing asset 404) kept the previous worker and complete cache active and offline-capable; a subsequent valid worker recovered and removed superseded owned caches.
+- A113 test evidence: service-worker registration scope covered the origin root; three unrelated caches retained sentinel content across activation and recovery while only `marathi-design-studio-` prefix-owned old caches were removed.
+- Test-only corrections: added the missing `perf_counter_ns` import, made fresh browser cache preconditions explicit, derived required modules from the real import graph, corrected async wait handling so cache cleanup is awaited, and allowed legitimately runtime-cached fonts in the cache population check. No production app source, migration, test assertion was weakened or skipped, and no branch outside `go/launch-readiness` was changed.
+- Register updates: A111, A112 and A113 are now **PASS** with fresh run #236 evidence. Register totals: **96 PASS, 31 BLOCKED, 0 FAIL**. Production remains **NO-GO**.
