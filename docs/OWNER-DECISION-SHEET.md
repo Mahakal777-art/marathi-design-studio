@@ -13,7 +13,7 @@
 |---|---|
 | **Refund / reversal** | **APPROVED — ₹49 payment is voluntary; no forced purchase or subscription. If a customer requests a refund for the ₹49 purchase, the full ₹49 is to be refunded manually outside the app. Record the refund as complete only after the actual bank/UPI transfer is confirmed. The in-app Reverse / Revoke operation only removes entitlement; it is not a money refund. No automatic refund integration or unsupported processing-time promise is approved.** |
 | **Retention / deletion** | **APPROVED — retain business and offer data until the owner deletes it. No automatic time-based deletion is authorized.** |
-| **Customer support contact** | **NOT CONFIGURED — ChatGPT has no WhatsApp number or support email to provide. No assistant contact or fabricated contact will be published. The official owner support channel remains unconfigured; commercial payments remain on HOLD until it is supplied.** |
+| **Customer support contact** | **CONFIGURED — Owner-provided customer support contact: mobile 9284769061; email hemant@shivgangaconsulting.in. Publish these exact channels as the official support contact. Do not invent support hours, response SLAs or WhatsApp availability. Commercial payments remain on HOLD until paid pricing/tax terms are separately approved.** |
 | **Pricing / plan terms** | **APPROVED — the initial launch period is free. Do not offer paid plans, checkout or subscriptions during this launch period. Any later commercial pricing requires a new owner decision.** |
 
 ## 1. Refund and Payment Policy
@@ -64,13 +64,14 @@
 
 ## 3. Customer Support
 
-**Status: NOT CONFIGURED (2026-12-18).**
+**Status: CONFIGURED (2026-12-18), using owner-supplied channels.**
 
-- ChatGPT has no WhatsApp number or support email to provide.
-- No assistant contact, invented address, private founder identity, personal telephone number or private address may be published.
-- The official owner support channel has not been supplied; keep customer-facing contact details absent/unconfigured until the owner provides one.
-- Do not invent support availability or response SLAs.
-- Commercial payment launch remains on HOLD until an official support channel is configured.
+- Official customer support mobile: **9284769061**.
+- Official customer support email: **hemant@shivgangaconsulting.in**.
+- These are owner-provided contact details and may be displayed in customer-facing support surfaces.
+- Do not imply WhatsApp support unless that number is explicitly configured for WhatsApp.
+- Do not invent support hours or response SLAs.
+- Commercial payment launch remains on HOLD until paid pricing and tax terms receive a separate owner approval.
 
 **Required implementation:**
 1. No fake support email or phone number.
@@ -179,7 +180,7 @@ No fake compliance claims, no fake refunds, no forced purchases, no unnecessary 
 
 **Owner decision (2026-12-18):** The owner reports testing the Preview on a physical Android device and capturing screenshots. iOS was not physically tested. The owner explicitly accepts the residual iOS risk for A068 and A115. This is recorded as `OWNER-ACCEPTED RISK`, not as an iOS test or a technical PASS. The Android screenshots remain owner-held and have not been attached to this repository.
 
-**Owner approval:** Free public launch decisions (retention and initial free pricing) are approved. Support contact remains unconfigured because no official owner channel was supplied. Commercial payment launch remains on HOLD.
+**Owner approval:** Free public launch decisions (retention and initial free pricing) are approved. Support contact is configured with the owner-provided mobile 9284769061 and email hemant@shivgangaconsulting.in. Commercial payment launch remains on HOLD pending separate paid pricing/tax approval.
 
 **Technical execution:** Proceed independently on all authorized GO-ready work.
 
