@@ -261,6 +261,15 @@ def main() -> int:
 
                 response = page.goto(base_url + "/owner", wait_until="networkidle", timeout=20000)
                 require(response is not None and response.status == 200, "local GET /owner returns HTTP 200", checks)
+                owner_module = page.request.get(base_url + "/js/owner.mjs")
+                owner_module_source = owner_module.text()
+                require(
+                    owner_module.status == 200
+                    and "it does not refund money" in owner_module_source.lower()
+                    and "bank/upi transfer" in owner_module_source.lower(),
+                    "local Worker serves the owner module with the manual-refund distinction",
+                    checks,
+                )
                 require(page.locator("#loginForm").count() == 1, "owner login form rendered", checks)
                 require(page.locator("#dashboard").is_hidden(), "payment dashboard is hidden before login", checks)
 
@@ -322,7 +331,7 @@ def main() -> int:
                     and "does not refund money" in reversal_dialog_messages[0].lower()
                     and "separately outside the app" in reversal_dialog_messages[0].lower()
                     and "bank/upi transfer" in reversal_dialog_messages[0].lower(),
-                    "owner Reverse / revoke confirmation clearly separates entitlement revocation from manual money refund",
+                    "owner Reverse / revoke confirmation clearly separates entitlement revocation from manual money refund; observed prompt: " + repr(reversal_dialog_messages),
                     checks,
                 )
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
