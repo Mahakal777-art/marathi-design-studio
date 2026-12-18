@@ -1848,8 +1848,8 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 
 **Repository:** `Mahakal777-art/marathi-design-studio`  
 **Branch:** `go/launch-readiness`  
-**Tested and deployed SHA:** `SHA_PLACEHOLDER`  
-**Workflow:** Preview Release RUN_PLACEHOLDER — **SUCCESS**.
+**Tested and deployed SHA:** `258cc031b8f3ecc11675e0d7dfc619d5bed8b55d`  
+**Workflow:** Preview Release #243 (50261883664) — **SUCCESS**.
 
 - Added real browser acceptance coverage in `tools/browser-tests.py` for A026, A044–A048, A050, A059, A061–A063, A067, A074, A075, A077, A085, A102–A107, A119, A120 and A124. Local full suite: **89 PASS / 0 FAIL / 0 BLOCKED**.
 - A026: real Chromium print-to-PDF with stub only for native dialog; print PNG pixel-identical to exported artwork; print-only CSS showed only `#printArea`; generated PDF had A4 MediaBox, one page and one embedded 1240×1754 image XObject.
@@ -1859,5 +1859,5 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - Text/fonts: three rendered line bands matched real `layoutText` lineHeight; biodata/invitation/business overflow produced visible warning status and help text; all four studios refused overflow exports and exported valid PNG after shortening; instrumented font loading preceded canvas measurements at startup and after Kalam switching.
 - Legacy workflows: full three-step workflow reached real PNG download; controlled Asia/Kolkata clock tested festival exact date, 10-day boundary, 11-day hidden state and year rollover; synthetic `beforeinstallprompt` acceptance, cancellation, later dismissal and reload persistence passed.
 - Product fix from Batch 5: `js/app.mjs` now keeps the overflow warning status across autosave completion and resets `#layerHelp` when overflow clears. No other product source was changed.
-- Node suite: **44 PASS / 0 FAIL**; Model 3 suite: **51 PASS / 0 FAIL**; Security Audit: **SUCCESS**; Worker + Pages preview deployed from identical SHA `SHA_PLACEHOLDER`. Pages runtime, A116 deployed module/browser check, live Worker smoke and route audit passed.
+- Node suite: **44 PASS / 0 FAIL**; Model 3 suite: **51 PASS / 0 FAIL**; Security Audit: **SUCCESS**; Worker + Pages preview deployed from identical SHA `258cc031b8f3ecc11675e0d7dfc619d5bed8b55d`. Pages preview: https://67817fe2.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev. Pages runtime 43 paths / 0 failures; deployed A116 24 modules / 0 missing / 0 errors; live Worker smoke PASS; deployed owner-console M314 PASS; route audit 77 assets, 12 method routes, 0 failures, `worker_pages_sha_match: true`.
 - Register totals: **125 PASS / 2 BLOCKED / 0 FAIL / 0 NOT RUN**. Remaining BLOCKED: **A068** (physical Android/iOS touch operations) and **A115** (physical Android/iOS mobile accessibility controls), both requiring genuine authorized physical-device evidence; desktop viewport emulation is not accepted. Production remains **NO-GO**.

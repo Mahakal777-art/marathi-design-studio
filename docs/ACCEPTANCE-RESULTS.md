@@ -15,9 +15,10 @@ Register validation: 127 unique acceptance IDs, A001 through A127. Current detai
 ## Latest verification — 2026-12-18
 
 - Current detailed register: **125 PASS / 2 BLOCKED / 0 FAIL / 0 NOT RUN** across 127 requirements. The 25 newly promoted rows are A026, A044–A048, A050, A059, A061–A063, A067, A074, A075, A077, A085, A102–A107, A119, A120 and A124.
-- Exact tested code SHA: `SHA_PLACEHOLDER`; branch: `go/launch-readiness`.
+- Exact tested code SHA: `258cc031b8f3ecc11675e0d7dfc619d5bed8b55d`; branch: `go/launch-readiness`.
 - Local full browser suite on the final test tree: **89 PASS / 0 FAIL / 0 BLOCKED** (`tmp-scratch/pw-4/report.json`). Node suite: **44 PASS / 0 FAIL**; Model 3 suite: **51 PASS / 0 FAIL**.
-- Final Preview Release workflow RUN_PLACEHOLDER on final SHA `SHA_PLACEHOLDER`: **SUCCESS**; required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Security Audit: **SUCCESS**; Worker and Pages preview deployment: **SUCCESS**, with identical Worker/Pages SHA.
+- Final Preview Release workflow #243 (50261883664) on final SHA `258cc031b8f3ecc11675e0d7dfc619d5bed8b55d`: **SUCCESS**; required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Security Audit: **SUCCESS**; Worker and Pages preview deployment: **SUCCESS**, with identical Worker/Pages SHA.
+- Preview deployment #243: Pages https://67817fe2.marathi-design-studio-preview.pages.dev; Worker https://marathi-design-studio-platform.patilhemantt.workers.dev; pages runtime 43 paths / 0 failures; deployed A116 24 modules / 0 missing / 0 errors; M314 deployed owner-console PASS; route audit 77 assets, 12 method routes, 0 failures, `worker_pages_sha_match: true`.
 - A026 real Chromium print-to-PDF evidence: print image 1240×1754 pixel-matched exported artwork; print media exposed only `#printArea`; generated PDF had A4 MediaBox 595.92×842.88 pt, 1 page and one embedded 1240×1754 image XObject.
 - Theme renderers A044–A048 matched the preserved legacy canvas pixels for square and story sizes; A050 Mumbai rendered distinct non-blank square/story output and changed live canvas pixels.
 - Layer, undo/redo and history evidence A059, A061–A063, A067, A074, A075, A077: real pointer/keyboard events, all eight resize handles, hidden-layer pixel/selection checks, one-gesture/one-history action, exact project/pixel restoration.
@@ -25,7 +26,7 @@ Register validation: 127 unique acceptance IDs, A001 through A127. Current detai
 - Text/visual evidence A102–A107: three rendered line bands matched real layoutText pitch; biodata, invitation and business overflow showed visible warning state/text; all four studios refused overflow export and exported valid PNG after shortening; real font load events preceded canvas measurements at startup and after Kalam switch.
 - Legacy workflow evidence A119, A120, A124: full three-step workflow reached real PNG download; controlled-clock festival tests covered exact date, 10-day boundary, 11-day hidden state and year rollover; synthetic beforeinstallprompt acceptance, cancellation, dismissal and reload persistence passed.
 - A defect found during Batch 5 was fixed in `js/app.mjs`: autosave completion no longer overwrites an active overflow warning, and `#layerHelp` returns to its default text when overflow clears.
-- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E job was **skipped** in RUN_PLACEHOLDER. This run does not establish that E2E result.
+- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E job was **skipped** in #243 (50261883664). This run does not establish that E2E result.
 - Remaining BLOCKED rows: **A068** (physical Android/iOS touch operations) and **A115** (physical Android/iOS mobile accessibility controls). Both need genuine authorized physical-device evidence; desktop viewport emulation is not accepted as a substitute. Production remains **NO-GO**.
 
 ## Evidence for the 14 newly promoted rows
