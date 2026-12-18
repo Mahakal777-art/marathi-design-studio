@@ -58,7 +58,7 @@
 **Required implementation:**
 1. Document every stored data category.
 2. Identify records requiring financial or security retention.
-3. Implement safe cleanup for expired sessions and idempotency records.
+3. Do not run automatic cleanup against owner business/offer data; separately document any security-only expiry before implementing it.
 4. Preserve auditability.
 5. Never introduce destructive database cleanup.
 
