@@ -1,0 +1,427 @@
+name: Marathi Design Studio Preview Release
+
+on:
+  push:
+    branches:
+      - go/launch-readiness
+  workflow_dispatch:
+    inputs:
+      apply_preview_migrations:
+        description: "Apply additive D1 migrations to the dedicated preview database"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mds-preview-release-feature-model-3
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Required CI
+    uses: ./.github/workflows/ci.yml
+
+  security:
+    name: Required security audit
+    uses: ./.github/workflows/security-audit.yml
+
+  deploy-preview:
+    name: Deploy matching Worker and Pages preview
+    needs: [ci, security]
+    concurrency:
+      group: mds-preview-worker-pages
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BUILD_SHA: ${{ github.sha }}
+      WORKER_NAME: marathi-design-studio-platform
+      PAGES_PROJECT: marathi-design-studio-preview
+      WORKER_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+    steps:
+      - name: Checkout the exact tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Require the authorized feature branch and exact SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/go/launch-readiness"
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Reject superseded feature-branch commits before any Cloudflare changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME" in
+            push|workflow_dispatch) ;;
+            *) echo "Unsupported release event: $GITHUB_EVENT_NAME"; exit 1 ;;
+          esac
+          test "$GITHUB_REF" = "refs/heads/go/launch-readiness"
+          git fetch --no-tags origin "refs/heads/go/launch-readiness"
+          remote_head="$(git rev-parse FETCH_HEAD)"
+          if [ "$remote_head" != "$BUILD_SHA" ]; then
+            echo "Refusing stale preview deployment: branch HEAD is $remote_head but this run is $BUILD_SHA."
+            exit 1
+          fi
+          echo "PASS: latest launch-readiness branch HEAD equals the tested SHA ($BUILD_SHA)."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Reject every non-additive or unknown D1 migration
+        run: python tools/check-additive-migrations.py
+
+      - name: Replay migrations against an isolated local D1
+        run: python tools/test-local-d1-migrations.py
+
+      - name: Verify atomic offer event metrics in disposable local D1
+        run: python tools/test-offer-events-atomic.py
+
+      - name: Validate GATE-6 probe and cleanup script syntax
+        run: python -m py_compile tools/gate6-payload-probe.py tools/cleanup-gate6-payload-probe.py tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py tools/route-audit.py tools/owner-console-browser-check.py tools/owner-console-local-e2e.py
+
+      - name: Verify preview Worker configuration
+        run: python tools/verify-worker-config.py
+
+      - name: Verify Cloudflare deployment credentials without exposing them
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          echo "Cloudflare credential presence verified."
+
+      - name: Record preview D1 Time Travel bookmark before migration
+        if: ${{ github.event_name == 'push' || inputs.apply_preview_migrations }}
+        id: d1_bookmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          grep -F 'database_id = "ad838324-4b62-46b8-af81-d500471cd72a"' worker/wrangler.toml
+          curl --fail --silent --show-error --retry 2 --retry-all-errors \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/ad838324-4b62-46b8-af81-d500471cd72a/time_travel/bookmark" \
+            --output "$RUNNER_TEMP/d1-time-travel-bookmark-response.json"
+          python - <<'PY'
+          import datetime
+          import json
+          import os
+          from pathlib import Path
+
+          response_path = Path(os.environ["RUNNER_TEMP"]) / "d1-time-travel-bookmark-response.json"
+          envelope = json.loads(response_path.read_text(encoding="utf-8"))
+          if envelope.get("success") is not True:
+              raise SystemExit("Cloudflare did not return a successful D1 Time Travel bookmark response.")
+          bookmark = (envelope.get("result") or {}).get("bookmark")
+          if not isinstance(bookmark, str) or not bookmark:
+              raise SystemExit("Cloudflare returned no current D1 Time Travel bookmark.")
+          record = {
+              "database_name": "mds-model3-preview",
+              "database_id": "ad838324-4b62-46b8-af81-d500471cd72a",
+              "bookmark": bookmark,
+              "captured_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "commit_sha": os.environ["BUILD_SHA"],
+          }
+          Path("artifacts/d1-time-travel-bookmark.json").write_text(
+              json.dumps(record, indent=2) + "\n", encoding="utf-8"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Preview D1 Time Travel bookmark\n")
+              summary.write(f"- Database: {record['database_name']}\n")
+              summary.write(f"- Commit: {record['commit_sha']}\n")
+              summary.write("- Bookmark recorded before migration.\n")
+          print("PASS: preview D1 Time Travel bookmark recorded before migration; value stored in workflow artifact.")
+          PY
+
+      - name: Capture the currently serving Worker version for rollback
+        id: previous_worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/deployments")"
+          previous="$(python -c 'import json,sys; d=json.load(sys.stdin); ds=d.get("result",{}).get("deployments",[]); vs=ds[0].get("versions",[]) if ds else []; assert len(vs)==1 and vs[0].get("percentage")==100; print(vs[0]["version_id"])' <<< "$response")"
+          [[ "$previous" =~ ^[0-9a-fA-F-]{36}$ ]]
+          echo "version_id=$previous" >> "$GITHUB_OUTPUT"
+          echo "Captured the active Worker version for failure rollback."
+
+      - name: Apply preview D1 migrations after additive-only gate
+        if: ${{ github.event_name == 'push' || inputs.apply_preview_migrations }}
+        working-directory: worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.135.0 d1 migrations apply mds-model3-preview --remote
+          mkdir -p ../artifacts
+          npx --yes wrangler@4.135.0 d1 migrations list mds-model3-preview --remote | tee ../artifacts/d1-migrations-after.txt
+
+      - name: Deploy Worker from the tested SHA
+        id: worker_deploy
+        working-directory: worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.135.0 deploy \
+            --var "BUILD_SHA:$BUILD_SHA" \
+            --message "Git SHA $BUILD_SHA"
+
+      - name: Build and verify the complete Pages preview artifact
+        shell: bash
+        env:
+          MDS_BUILD_MODE: preview
+        run: |
+          set -euo pipefail
+          npm run build:full
+          output="$GITHUB_WORKSPACE/dist-full"
+          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html guides.html about.html privacy.html terms.html ads.txt robots.txt sitemap.xml build-info.json; do
+            test -s "$output/$file"
+          done
+          for directory in css js assets functions; do
+            test -d "$output/$directory"
+          done
+          grep -Fq '"mode": "preview"' "$output/build-info.json"
+          for file in index.html posters.html guides.html about.html privacy.html terms.html; do
+            grep -Fq 'name="robots" content="noindex, nofollow"' "$output/$file"
+            ! grep -Fq 'adsbygoogle.js' "$output/$file"
+          done
+          grep -Fx 'google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0' "$output/ads.txt"
+          for forbidden in docs tools worker evidence release legacy; do
+            test ! -e "$output/$forbidden"
+          done
+          test ! -e "$output/package.json"
+
+      - name: Deploy Pages preview from the same tested SHA
+        id: pages_deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.135.0 pages deploy "dist-full" \
+            --project-name "$PAGES_PROJECT" \
+            --branch feature-model-3-local-business-offers \
+            --commit-hash "$BUILD_SHA" \
+            --commit-message "Git SHA $BUILD_SHA" 2>&1 | tee "$RUNNER_TEMP/pages-deploy.log"
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          log = Path(os.environ["RUNNER_TEMP"], "pages-deploy.log").read_text(encoding="utf-8")
+          matches = re.findall(r"Deployment complete! Take a peek over at\s+(https://\S+)", log)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one Pages deployment URL; found {len(matches)}.")
+          deployment_url = matches[0].rstrip("\x1b[0m")
+          if not re.fullmatch(r"https://[0-9a-f]{8}\.marathi-design-studio-preview\.pages\.dev", deployment_url):
+              raise SystemExit(f"Unexpected Pages per-deployment preview hostname: {deployment_url!r}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"PAGES_BASE_URL={deployment_url}\n")
+          print(f"PASS: captured the exact Pages per-deployment URL for smoke tests: {deployment_url}")
+          PY
+
+      - name: Smoke test both deployed SHA identities and application health
+        id: smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, time, urllib.request
+          expected = os.environ["BUILD_SHA"]
+          worker = os.environ["WORKER_BASE_URL"].rstrip("/") + "/api/health"
+          pages = os.environ["PAGES_BASE_URL"].rstrip("/") + "/build-info.json"
+
+          def read_json(url):
+              request = urllib.request.Request(url, headers={"User-Agent": "MDS-preview-release-smoke/1.0"})
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  if response.status != 200:
+                      raise RuntimeError(f"{url}: HTTP {response.status}")
+                  return json.loads(response.read())
+
+          # A fresh Worker version needs a few seconds to reach every edge location.
+          # Retry the exact-SHA check before failing; the assertion is unchanged.
+          worker_error = None
+          for attempt in range(12):
+              try:
+                  health = read_json(worker)
+                  if health.get("commit_sha") == expected:
+                      assert health.get("status") == "ok", ("Worker unhealthy", health)
+                      assert health.get("assets") is True and health.get("db") is True and health.get("analytics") is True, "Worker binding health check failed"
+                      print("PASS: Worker exposes the exact commit SHA:", expected)
+                      break
+                  worker_error = f"Worker SHA mismatch: {health.get('commit_sha')!r} != {expected!r}"
+              except Exception as error:
+                  worker_error = str(error)
+              print(f"Worker SHA smoke attempt {attempt + 1}/12: {worker_error}")
+              if attempt < 11:
+                  time.sleep(5)
+          else:
+              raise RuntimeError(worker_error or "Worker SHA verification failed")
+
+          last_error = None
+          for attempt in range(12):
+              try:
+                  info = read_json(pages)
+                  actual = info.get("commit_sha")
+                  if actual == expected:
+                      print("PASS: Worker and Pages both expose the exact commit SHA:", expected)
+                      break
+                  last_error = f"Pages SHA mismatch: {actual!r} != {expected}"
+              except Exception as error:
+                  last_error = str(error)
+              print(f"Pages SHA smoke attempt {attempt + 1}/12: {last_error}")
+              if attempt < 11:
+                  time.sleep(5)
+          else:
+              raise RuntimeError(last_error or "Pages SHA verification failed")
+
+          forbidden_paths = (
+              "/docs/EXECUTION_HANDOVER.md",
+              "/docs/BUILD_RULES.md",
+              "/tools/verify.mjs",
+              "/worker/src/index.mjs",
+              "/package.json",
+              "/legacy/index.legacy.html",
+          )
+          for base in (os.environ["PAGES_BASE_URL"], os.environ["WORKER_BASE_URL"]):
+              for path in forbidden_paths:
+                  request = urllib.request.Request(base.rstrip("/") + path, headers={"User-Agent": "MDS-preview-release-smoke/1.0"})
+                  try:
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          status = response.status
+                  except urllib.error.HTTPError as error:
+                      status = error.code
+                  assert status in (404, 410), f"Internal source/document path must not be public: {base}{path} returned HTTP {status}"
+          print("PASS: repository docs, tools, Worker source, package metadata and legacy page are not publicly served.")
+          PY
+
+      - name: Verify complete Pages runtime and security headers
+        run: python tools/deployment-verification.py --base-url "$PAGES_BASE_URL" --commit "$BUILD_SHA" --output artifacts/pages-deployment-verification.json
+
+      - name: Install pinned Playwright for deployed A116 verification
+        run: |
+          python -m pip install --requirement requirements-ci.txt
+          python -m playwright install chromium
+
+      - name: Verify deployed Pages module loading and browser boot (A116)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="$PAGES_BASE_URL" EXPECTED_COMMIT="$BUILD_SHA" python tools/module-load-check.py
+
+      - name: Run live Worker API and asset smoke
+        run: python tools/live-worker-smoke.py
+
+      - name: Verify deployed owner payment console in Chromium (M314)
+        run: python tools/owner-console-browser-check.py
+
+      - name: Verify Worker and Pages route matrix against exact SHA
+        run: python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$BUILD_SHA" --source-sha "$BUILD_SHA" --output artifacts/route-audit.json
+
+      # GATE-6 was closed on 2026-12-13; do not re-run its live probes during editor releases.
+      - name: Roll back Worker after any post-deploy acceptance failure
+        if: failure() && steps.worker_deploy.outcome == 'success'
+        shell: bash
+        env:
+          PREVIOUS_VERSION_ID: ${{ steps.previous_worker.outputs.version_id }}
+        run: |
+          set -euo pipefail
+          test -n "$PREVIOUS_VERSION_ID"
+          body="$(python -c 'import json,os; print(json.dumps({"strategy":"percentage","versions":[{"version_id":os.environ["PREVIOUS_VERSION_ID"],"percentage":100}],"annotations":{"workers/message":"Automatic rollback after preview deployment verification failure"}}))')"
+          response="$(curl --fail --silent --show-error \
+            -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$body" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/deployments")"
+          python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("success") is True, d.get("errors"); print("PASS: previous Worker version restored to 100% traffic")' <<< "$response"
+
+      - name: Upload deployment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mds-preview-release-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  model3-preview-e2e:
+    name: One-time isolated Model 3 preview CRUD, analytics and UPI-pending E2E
+    needs: [ci, security, deploy-preview]
+    if: contains(github.event.head_commit.message, 'one-time-model3-preview-e2e')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      MDS_D1_DATABASE_ID: ad838324-4b62-46b8-af81-d500471cd72a
+      LIVE_BASE_URL: https://marathi-design-studio-platform.patilhemantt.workers.dev
+      BUILD_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout the exact tested feature commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Require an authorized preview branch and exact SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/heads/feature/model-3-local-business-offers|refs/heads/go/launch-readiness) ;;
+            *) echo "Refusing Model 3 E2E outside an authorized preview branch." >&2; exit 1 ;;
+          esac
+          test "$(git rev-parse HEAD)" = "$BUILD_SHA"
+          [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+
+      - name: Validate synthetic E2E and exact cleanup scripts
+        run: |
+          python -m py_compile tools/live-model3-preview-e2e.py tools/cleanup-model3-preview-e2e.py
+          mkdir -p artifacts
+
+      - name: Run synthetic offer, analytics, UPI and pending-UTR E2E
+        id: model3_e2e
+        run: |
+          set -euo pipefail
+          python tools/live-model3-preview-e2e.py --state artifacts/model3-preview-e2e-state.json
+
+      - name: Remove only exact synthetic Model 3 rows and preserve audit history
+        id: model3_cleanup
+        if: always()
+        run: |
+          set -euo pipefail
+          python tools/cleanup-model3-preview-e2e.py \
+            --state artifacts/model3-preview-e2e-state.json \
+            --output artifacts/model3-preview-e2e-cleanup.json
+
+      - name: Upload synthetic E2E and cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mds-model3-preview-e2e-${{ github.sha }}
+          path: artifacts/model3-preview-e2e-*.json
+          if-no-files-found: warn
+          retention-days: 30

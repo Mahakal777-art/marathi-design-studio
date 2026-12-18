@@ -1,0 +1,229 @@
+name: GATE6 Preview Idempotency and Session Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mds-gate6-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: GATE6 read-only D1 preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GATE6_EXPECTED_SHA: e2fe256630616e0e00c079f38db9859afd42fbaf
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Verify preview D1 access and collision-free synthetic keys
+        run: python tools/gate6-preview.py preflight
+
+  release_round_1:
+    name: GATE6 schedule round 1
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release_at: ${{ steps.release.outputs.release_at }}
+    steps:
+      - name: Publish shared release timestamp
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          release_at="$((now + 600))"
+          echo "release_at=$release_at" >> "$GITHUB_OUTPUT"
+          echo "Round 1 common release epoch: $release_at"
+
+  request_round_1:
+    name: GATE6 offer request round 1 participant ${{ matrix.participant }}
+    needs: [preflight, release_round_1]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      GATE6_RELEASE_AT: ${{ needs.release_round_1.outputs.release_at }}
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        participant: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Wait for the shared scheduled release and send the idempotent offer request
+        run: python tools/gate6-preview.py request --round 1 --participant ${{ matrix.participant }}
+      - name: Upload participant response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-round-1-participant-${{ matrix.participant }}
+          path: artifacts/gate6-round-1-participant-${{ matrix.participant }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  release_round_2:
+    name: GATE6 schedule round 2
+    needs: request_round_1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release_at: ${{ steps.release.outputs.release_at }}
+    steps:
+      - name: Publish shared release timestamp
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          release_at="$((now + 600))"
+          echo "release_at=$release_at" >> "$GITHUB_OUTPUT"
+          echo "Round 2 common release epoch: $release_at"
+
+  request_round_2:
+    name: GATE6 offer request round 2 participant ${{ matrix.participant }}
+    needs: [request_round_1, release_round_2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      GATE6_RELEASE_AT: ${{ needs.release_round_2.outputs.release_at }}
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        participant: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Wait for the shared scheduled release and send the idempotent offer request
+        run: python tools/gate6-preview.py request --round 2 --participant ${{ matrix.participant }}
+      - name: Upload participant response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-round-2-participant-${{ matrix.participant }}
+          path: artifacts/gate6-round-2-participant-${{ matrix.participant }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  release_round_3:
+    name: GATE6 schedule round 3
+    needs: request_round_2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release_at: ${{ steps.release.outputs.release_at }}
+    steps:
+      - name: Publish shared release timestamp
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          release_at="$((now + 600))"
+          echo "release_at=$release_at" >> "$GITHUB_OUTPUT"
+          echo "Round 3 common release epoch: $release_at"
+
+  request_round_3:
+    name: GATE6 offer request round 3 participant ${{ matrix.participant }}
+    needs: [request_round_2, release_round_3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      GATE6_RELEASE_AT: ${{ needs.release_round_3.outputs.release_at }}
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        participant: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Wait for the shared scheduled release and send the idempotent offer request
+        run: python tools/gate6-preview.py request --round 3 --participant ${{ matrix.participant }}
+      - name: Upload participant response evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-round-3-participant-${{ matrix.participant }}
+          path: artifacts/gate6-round-3-participant-${{ matrix.participant }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  local_session_tests:
+    name: GATE6 owner sessions — local Worker and isolated local D1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Run unauthorized, invalid, tampered, expired and logged-out session cases
+        run: python tools/gate6-local-sessions.py
+
+  finalize_and_cleanup:
+    name: GATE6 verify live D1 results and exact-ID cleanup
+    if: always()
+    needs:
+      - preflight
+      - request_round_1
+      - request_round_2
+      - request_round_3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        if: always()
+        uses: actions/checkout@v4
+      - name: Set up Python
+        if: always()
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+      - name: Download all round response evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gate6-round-*
+          path: artifacts/gate6
+          merge-multiple: true
+      - name: Verify all rounds and HTTP idempotency edge cases
+        if: always()
+        run: python tools/gate6-preview.py finalize --artifact-dir artifacts/gate6
+      - name: Upload final GATE6 HTTP evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-http-finalization
+          path: artifacts/gate6/gate6-http-finalization.json
+          if-no-files-found: warn
+          retention-days: 7

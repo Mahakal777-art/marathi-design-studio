@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marathi Design Studio</title>
+  <meta name="description" content="मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस बॅनर तयार करण्यासाठी सोपा डिझाईन स्टुडिओ.">
+  <meta name="theme-color" content="#9f1239">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="eyebrow">ShivGangaIT</p>
+      <h1>Marathi Design Studio</h1>
+      <p class="header-copy">टेम्पलेट निवडा, माहिती भरा आणि WhatsApp वर शेअर करण्यासारखे प्रोफेशनल डिझाईन तयार करा.</p>
+    </div>
+    <div class="status-pill" id="appStatus">Phase 1 · Canvas Renderer</div>
+  </header>
+
+  <main class="app-shell">
+    <aside class="studio-panel" aria-label="Design studio selection">
+      <h2>Design Studios</h2>
+      <div class="studio-buttons" id="studioButtons">
+        <button class="studio-button is-active" type="button" data-studio="quote">
+          <span>सुविचार कार्ड</span>
+          <small>Quote Studio</small>
+        </button>
+        <button class="studio-button" type="button" data-studio="biodata">
+          <span>लग्न बायोडाटा</span>
+          <small>Biodata Studio</small>
+        </button>
+        <button class="studio-button" type="button" data-studio="invitation">
+          <span>आमंत्रण पत्रिका</span>
+          <small>Invitation Studio</small>
+        </button>
+        <button class="studio-button" type="button" data-studio="business">
+          <span>बिझनेस बॅनर</span>
+          <small>Business Studio</small>
+        </button>
+      </div>
+
+      <section class="info-card">
+        <h3>या step मध्ये तयार</h3>
+        <ul>
+          <li>Canvas project size initialization</li>
+          <li>Layer rendering with z-index</li>
+          <li>Pointer selection</li>
+          <li>Hit-testing</li>
+          <li>Selection boundary drawing</li>
+          <li>Basic text, rectangle, ellipse rendering</li>
+        </ul>
+      </section>
+    </aside>
+
+    <section class="workspace" aria-label="Canvas workspace">
+      <div class="workspace-toolbar">
+        <div>
+          <p class="eyebrow">Active Studio</p>
+          <h2 id="activeStudioName">सुविचार कार्ड</h2>
+        </div>
+        <div class="toolbar-meta">
+          <span id="canvasSizeLabel">1080 × 1080</span>
+          <span id="selectedLayerLabel">No layer selected</span>
+        </div>
+      </div>
+
+      <div class="canvas-stage-wrap">
+        <div class="canvas-stage">
+          <canvas id="designCanvas" width="1080" height="1080" aria-label="Design canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <aside class="layers-panel" aria-label="Layer list">
+      <h2>Layers</h2>
+      <p class="panel-note">Canvas वर कोणत्याही element वर click करा. निवडलेला layer इथे highlight होईल.</p>
+      <ol class="layer-list" id="layerList"></ol>
+    </aside>
+  </main>
+
+  <noscript>
+    <div class="noscript-alert">ही app चालवण्यासाठी JavaScript आवश्यक आहे.</div>
+  </noscript>
+
+  <script type="module" src="/js/app.mjs"></script>
+</body>
+</html>

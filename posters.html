@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="मराठी सण, किराणा, हॉटेल, सलून, सुविचार आणि लग्न निमंत्रणासाठी ६ तयार पोस्टर डिझाईन्स निवडा. मजकूर बदला आणि HD PNG डाउनलोड करा.">
+  <link rel="canonical" href="https://marathi-design-studio-full.pages.dev/posters">
+  <meta property="og:title" content="मराठी पोस्टर गॅलरी — मराठी डिझाईन स्टुडिओ">
+  <meta property="og:description" content="सहा तयार मराठी पोस्टर डिझाईन्स निवडा, मजकूर बदला आणि HD PNG डाउनलोड करा.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://marathi-design-studio-full.pages.dev/posters">
+  <meta name="theme-color" content="#f7f0e2">
+  <title>मराठी पोस्टर गॅलरी — मराठी डिझाईन स्टुडिओ</title>
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/css/poster-gallery.css">
+</head>
+<body>
+<header class="v1-header">
+  <button id="btnBack" class="v1-back-btn" type="button" aria-label="मागे जा" hidden>← मागे</button>
+  <a class="v1-back-link" href="/" aria-label="मुख्य वेबसाइटवर परत जा">← MDS मुख्यपृष्ठ</a>
+  <h1 class="v1-title">तयार मराठी पोस्टर</h1>
+</header>
+<main id="app">
+  <section id="homeView" class="v1-view">
+    <p class="v1-intro">सहा डिझाईन्समधून निवडा. मजकूर तुमच्या दुकानानुसार बदला आणि 1080 × 1350 HD पोस्टर डाउनलोड करा.</p>
+    <nav id="categoryChips" class="v1-chips" aria-label="पोस्टर प्रकार"></nav>
+    <div id="v1Gallery" class="v1-gallery"></div>
+    <section id="savedProjectsSection" class="v1-saved" hidden>
+      <h2>जतन केलेली डिझाईन्स</h2>
+      <div id="savedProjectsList" class="v1-saved-list"></div>
+    </section>
+  </section>
+  <section id="editorView" class="v1-view" hidden>
+    <div id="posterPreview" class="v1-preview" aria-live="polite"></div>
+    <form id="posterForm" class="v1-form" autocomplete="off"></form>
+    <div class="v1-bottom-bar">
+      <button id="btnCreatePoster" class="v1-btn v1-btn-primary" type="button">पोस्टर तयार करा</button>
+    </div>
+  </section>
+  <section id="resultView" class="v1-view" hidden>
+    <div id="resultPoster" class="v1-preview"></div>
+    <div class="v1-result-actions">
+      <button id="btnWhatsApp" class="v1-btn v1-btn-wa" type="button">WhatsApp वर पाठवा</button>
+      <button id="btnDownloadV1" class="v1-btn v1-btn-primary" type="button">HD PNG डाउनलोड करा</button>
+    </div>
+  </section>
+</main>
+<footer class="v1-footer"><a href="/">मुख्य MDS वेबसाइटवर परत जा</a> · <a href="/guides">मराठी मार्गदर्शिका</a> · तुमची स्थानिक editor designs मुख्य MDS मधूनही उघडता येतात.</footer>
+<div id="toast" class="v1-toast" role="status" aria-live="polite"></div>
+<script type="module" src="/js/poster-gallery.mjs?v=1"></script>
+</body>
+</html>

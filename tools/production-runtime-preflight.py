@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Read-only production parity/rollback preflight; performs no Cloudflare writes."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+
+API_BASE = "https://api.cloudflare.com/client/v4"
+SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+
+
+class PreflightError(RuntimeError):
+    pass
+
+
+def fetch_json(url: str, headers: dict[str, str] | None = None) -> dict:
+    request = Request(url, headers=headers or {}, method="GET")
+    try:
+        with urlopen(request, timeout=30) as response:
+            if response.status != 200:
+                raise PreflightError(f"GET {url} returned HTTP {response.status}.")
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        raise PreflightError(f"GET {url} returned HTTP {error.code}.") from error
+    except (URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+        raise PreflightError(f"GET {url} could not be verified: {type(error).__name__}.") from error
+    if not isinstance(payload, dict):
+        raise PreflightError(f"GET {url} returned a non-object response.")
+    return payload
+
+
+def cloudflare_get(path: str, token: str) -> dict:
+    payload = fetch_json(
+        API_BASE + path,
+        {"Authorization": "Bearer " + token, "Accept": "application/json"},
+    )
+    if payload.get("success") is not True:
+        codes = [str(item.get("code", "unknown")) for item in payload.get("errors", [])]
+        raise PreflightError("Cloudflare API read failed; error codes: " + ", ".join(codes))
+    return payload
+
+
+def _result(payload: dict, label: str):
+    if payload.get("success") is not True or "result" not in payload:
+        raise PreflightError(label + " API response is incomplete.")
+    return payload["result"]
+
+
+def verify_runtime_snapshot(snapshot: dict) -> dict:
+    worker_deployments = _result(snapshot["worker_deployments"], "Worker deployments")
+    deployments = worker_deployments.get("deployments") or []
+    if not deployments:
+        raise PreflightError("No active production Worker deployment was returned.")
+    active_deployment = deployments[0]
+    versions = active_deployment.get("versions") or []
+    if len(versions) != 1 or versions[0].get("percentage") != 100:
+        raise PreflightError("Production Worker is not serving exactly one version at 100% traffic.")
+    version_id = versions[0].get("version_id", "")
+    if not version_id:
+        raise PreflightError("Active production Worker version ID is missing.")
+
+    version_result = _result(snapshot["worker_version"], "Worker version")
+    bindings = version_result.get("resources", {}).get("bindings") or []
+    by_name = {binding.get("name"): binding for binding in bindings}
+    build_binding = by_name.get("BUILD_SHA")
+    if not build_binding or build_binding.get("type") != "plain_text":
+        raise PreflightError("Active production Worker has no readable BUILD_SHA variable.")
+    worker_sha = str(build_binding.get("text", ""))
+    if not SHA_PATTERN.fullmatch(worker_sha):
+        raise PreflightError("Active production Worker BUILD_SHA is not a full Git SHA.")
+
+    required_bindings = {
+        "ASSETS": "assets",
+        "DB": "d1",
+        "ANALYTICS_QUEUE": "queue",
+    }
+    for name, kind in required_bindings.items():
+        if by_name.get(name, {}).get("type") != kind:
+            raise PreflightError("Active production Worker binding is missing or has the wrong type: " + name)
+    if by_name["DB"].get("database_id") != "f5c0b6a8-bfa3-446e-8784-1800bb5dd55a":
+        raise PreflightError("Production DB binding is not the dedicated mds-prod database.")
+    if by_name["ANALYTICS_QUEUE"].get("queue_name") != "mds-prod-analytics":
+        raise PreflightError("Active production Worker analytics queue is not the dedicated production queue.")
+
+    payment_binding = by_name.get("PAYMENTS_ENABLED")
+    if not payment_binding or payment_binding.get("type") != "plain_text" or str(payment_binding.get("text", "")).lower() != "false":
+        raise PreflightError("Production PAYMENTS_ENABLED must remain explicitly false until separately approved.")
+
+    health = snapshot["worker_health"]
+    if health.get("status") != "ok":
+        raise PreflightError("Production Worker health is not ok.")
+    if any(health.get(key) is not True for key in ("assets", "db", "analytics")):
+        raise PreflightError("Production Worker ASSETS, D1 or analytics health is not true.")
+    if health.get("payments_enabled") is True:
+        raise PreflightError("Production payment acceptance is unexpectedly enabled.")
+    if health.get("commit_sha") != worker_sha:
+        raise PreflightError("Production Worker health SHA does not match its active version BUILD_SHA.")
+
+    pages_result = _result(snapshot["pages_deployments"], "Pages deployments")
+    if not isinstance(pages_result, list):
+        raise PreflightError("Production Pages deployment list is not an array.")
+    successful = [
+        deployment for deployment in pages_result
+        if deployment.get("environment") == "production"
+        and deployment.get("is_skipped") is not True
+        and deployment.get("latest_stage", {}).get("status") == "success"
+        and deployment.get("deployment_trigger", {}).get("metadata", {}).get("branch") == "main"
+    ]
+    if not successful:
+        raise PreflightError("No successful main-branch production Pages deployment is available.")
+
+    current_pages_deployment = max(successful, key=lambda item: item.get("created_on", ""))
+    current_pages_deployment_id = current_pages_deployment.get("id", "")
+    current_pages_sha = current_pages_deployment.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash", "")
+    if not current_pages_deployment_id or not SHA_PATTERN.fullmatch(str(current_pages_sha)):
+        raise PreflightError("Latest successful production Pages deployment identity is incomplete.")
+
+    pages_info = snapshot["pages_build_info"]
+    pages_sha = pages_info.get("commit_sha")
+    if pages_info.get("mode") != "production":
+        raise PreflightError("Production Pages build-info mode is not production.")
+    if not SHA_PATTERN.fullmatch(str(pages_sha or "")):
+        raise PreflightError("Production Pages build-info SHA is invalid.")
+    if pages_sha != current_pages_sha:
+        raise PreflightError("Live Pages build-info SHA does not match the latest successful Pages deployment record.")
+
+    # A live Page/Worker mismatch is recoverable only when the active Worker has
+    # a known successful Pages deployment with the same SHA to use for rollback.
+    matching_rollback_pages = [
+        deployment for deployment in successful
+        if deployment.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash") == worker_sha
+    ]
+    if not matching_rollback_pages:
+        raise PreflightError(
+            "No successful main-branch Pages deployment matches the active production Worker SHA; "
+            "there is no verified paired rollback baseline."
+        )
+    rollback_pages = max(matching_rollback_pages, key=lambda item: item.get("created_on", ""))
+    rollback_pages_id = rollback_pages.get("id", "")
+    if not rollback_pages_id:
+        raise PreflightError("Paired Pages rollback deployment ID is missing.")
+
+    return {
+        "baseline_sha": worker_sha,
+        "worker_version_id": version_id,
+        "pages_deployment_id": rollback_pages_id,
+        "current_pages_deployment_id": current_pages_deployment_id,
+        "current_pages_sha": current_pages_sha,
+        "current_pair_status": "MATCH" if current_pages_sha == worker_sha else "MISMATCH_WITH_VERIFIED_PAIRED_ROLLBACK",
+        "payments_enabled": False,
+        "worker_health": "ok",
+        "pages_deployment_status": "success",
+    }
+
+
+def perform_preflight(args) -> dict:
+    if not args.account_id or not args.token:
+        raise PreflightError("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required.")
+    account = quote(args.account_id, safe="")
+    worker = quote(args.worker_name, safe="")
+    pages_project = quote(args.pages_project, safe="")
+
+    worker_deployments = cloudflare_get(
+        f"/accounts/{account}/workers/scripts/{worker}/deployments?page=1&per_page=10",
+        args.token,
+    )
+    deployment_rows = _result(worker_deployments, "Worker deployments").get("deployments") or []
+    if not deployment_rows or not deployment_rows[0].get("versions"):
+        raise PreflightError("No active Worker deployment version was returned.")
+    active_versions = deployment_rows[0]["versions"]
+    if len(active_versions) != 1 or active_versions[0].get("percentage") != 100:
+        raise PreflightError("Production Worker is not serving a single 100% version.")
+    version_id = quote(active_versions[0].get("version_id", ""), safe="")
+    worker_version = cloudflare_get(
+        f"/accounts/{account}/workers/scripts/{worker}/versions/{version_id}",
+        args.token,
+    )
+    pages_deployments = cloudflare_get(
+        f"/accounts/{account}/pages/projects/{pages_project}/deployments?env=production&page=1&per_page=100",
+        args.token,
+    )
+    worker_health = fetch_json(args.worker_url.rstrip("/") + "/api/health")
+    pages_build_info = fetch_json(args.pages_url.rstrip("/") + "/build-info.json")
+
+    snapshot = {
+        "worker_deployments": worker_deployments,
+        "worker_version": worker_version,
+        "pages_deployments": pages_deployments,
+        "worker_health": worker_health,
+        "pages_build_info": pages_build_info,
+    }
+    result = verify_runtime_snapshot(snapshot)
+    result["status"] = "PASS"
+    result["worker_url"] = args.worker_url
+    result["pages_url"] = args.pages_url
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", default="artifacts/production-runtime-preflight.json")
+    parser.add_argument("--account-id", default=os.environ.get("CLOUDFLARE_ACCOUNT_ID", ""))
+    parser.add_argument("--token", default=os.environ.get("CLOUDFLARE_API_TOKEN", ""))
+    parser.add_argument("--worker-name", default=os.environ.get("WORKER_NAME", "marathi-design-studio-platform-prod"))
+    parser.add_argument("--pages-project", default=os.environ.get("PAGES_PROJECT", "marathi-design-studio-full"))
+    parser.add_argument("--worker-url", default=os.environ.get("WORKER_BASE_URL", "https://marathi-design-studio-platform-prod.patilhemantt.workers.dev"))
+    parser.add_argument("--pages-url", default=os.environ.get("PAGES_BASE_URL", "https://marathi-design-studio-full.pages.dev"))
+    args = parser.parse_args()
+
+    report = {"status": "FAIL"}
+    try:
+        report = perform_preflight(args)
+    except Exception as error:
+        report["error"] = str(error)
+
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if report.get("status") != "PASS":
+        return 1
+
+    github_output = os.environ.get("GITHUB_OUTPUT")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as stream:
+            stream.write("worker_version_id=" + report["worker_version_id"] + "\n")
+            stream.write("pages_deployment_id=" + report["pages_deployment_id"] + "\n")
+            stream.write("baseline_sha=" + report["baseline_sha"] + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

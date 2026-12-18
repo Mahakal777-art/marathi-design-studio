@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Marathi Design Studio",
+  "short_name": "Marathi Studio",
+  "description": "मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस बॅनर तयार करण्यासाठी सोपा डिझाईन स्टुडिओ.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff7ed",
+  "theme_color": "#2b1e6b",
+  "icons": [
+    {
+      "src": "/assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

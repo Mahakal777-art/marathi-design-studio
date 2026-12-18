@@ -1,0 +1,80 @@
+[
+  {
+    "id": "A007",
+    "title": "All 12 quote categories appear",
+    "status": "PASS",
+    "detail": "12 category chips: आजचा सुविचार, शुभ सकाळ, शुभ रात्री, वाढदिवस…"
+  },
+  {
+    "id": "A010",
+    "title": "Character count updates correctly",
+    "status": "PASS",
+    "detail": "textarea=320 counter=320"
+  },
+  {
+    "id": "A003",
+    "title": "Layer selection and z-index rendering work",
+    "status": "PASS",
+    "detail": "selected='दुकान / व्यवसायाचे नाव' backward changed render=True forward restored it=True"
+  },
+  {
+    "id": "A065",
+    "title": "Text styling properties work",
+    "status": "PASS",
+    "detail": "fields enabled=True; fill/align/size changed the canvas: 4/4 distinct renders"
+  },
+  {
+    "id": "A069",
+    "title": "Editor changes automatically save",
+    "status": "PASS",
+    "detail": "status='तुमचे सर्व बदल जतन झाले.' value after reload='स्वयंचलित जतन चाचणी'"
+  },
+  {
+    "id": "A079",
+    "title": "Projects save automatically",
+    "status": "PASS",
+    "detail": "unsaved edit returned after reload=True"
+  },
+  {
+    "id": "A080",
+    "title": "Multiple projects can be created",
+    "status": "PASS",
+    "detail": "options 2 -> 4, unique ids 4"
+  },
+  {
+    "id": "A087",
+    "title": "Deleting one project does not damage another",
+    "status": "PASS",
+    "detail": "deleted project-267c…; kept project name='टिकून राहिलेले दुकान'"
+  },
+  {
+    "id": "A091",
+    "title": "Export contains the actual canvas artwork",
+    "status": "PASS",
+    "detail": "downloaded 07e17215-60b7-4a1b-94e1-d6487563044e (1080, 1080), canvas (1080, 1080)"
+  },
+  {
+    "id": "A092",
+    "title": "Export includes the correct photograph and crop",
+    "status": "PASS",
+    "detail": "photo region uniform colours=3, zoom applied, download 47684 bytes"
+  },
+  {
+    "id": "A118",
+    "title": "No user design data is sent to an application backend",
+    "status": "PASS",
+    "detail": "non-GET requests while editing: 0"
+  },
+  {
+    "id": "A098",
+    "title": "Site-sharing control works",
+    "status": "PASS",
+    "detail": "navigator.share payload={'title': 'मराठी शुभेच्छा व कार्ड स्टुडिओ', 'text': 'मोफत मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस बॅनर बनवा!', 'url': 'http://127.0.0.1:8765/'}"
+  },
+  {
+    "id": "A127",
+    "title": "Site-sharing fallback works",
+    "status": "PASS",
+    "detail": "opened https://wa.me/?text=%E0%A4%AE%E0%A5%8B%E0%A4%AB%E0%A4%A4%20%"
+  }
+]

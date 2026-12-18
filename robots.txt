@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /owner
+Disallow: /api/
+
+Sitemap: https://marathi-design-studio-full.pages.dev/sitemap.xml

@@ -1,0 +1,47 @@
+# Design system — सहज (Design A)
+
+Selected Design A defines the customer-facing visual language: warm paper, botanical ink, terracotta actions and Marathi-first typography.
+
+## Foundations
+| Token | Value | Use |
+|---|---|---|
+| Background | `#F7F0E4` | App canvas |
+| Ink | `#26372E` | Primary text and navigation |
+| Accent | `#B94D35` | Primary actions, links, focus |
+| Gold | `#E7B85B` | Secondary emphasis |
+| Surface | `#FFFAF1` | Cards, panels and fields |
+| Muted | `#6C746B` | Supporting text |
+| Line | `#DCE3D8` | Borders and separators |
+| Success | `#287B57` | Confirmed/saved state |
+| Danger | `#A63E35` | Errors and destructive actions |
+
+## Typography
+- UI/body: Noto Sans Devanagari, weights 400–900.
+- Display accent: Rozha One, reserved for the brand mark.
+- Marathi-first copy; short, readable controls.
+- Body 13–16px; labels 11–13px; section headings 18–28px; hero 28–48px responsive.
+
+## Spacing and shape
+- 4px base scale: 4, 8, 12, 16, 20, 24, 32, 40px.
+- Radii: 10px small, 16px medium, 24px large.
+- Content max width 1240px; mobile gutters at least 16px.
+- Prefer whitespace and grouping over heavy borders and shadows.
+
+## Components
+- Primary button: terracotta fill, white bold label, 12–14px radius, visible focus ring.
+- Secondary button: warm surface, ink label, neutral border; hover shifts toward terracotta.
+- Success/WhatsApp action: accessible green with white text.
+- Inputs/selects/textareas: warm white, 1px neutral border, 11px radius, terracotta focus ring and explicit invalid border.
+- Cards/panels: warm surface, subtle line, 16–24px radius and low-elevation shadow.
+- Disabled controls: reduced opacity; no hover/press movement.
+
+## States
+- Loading: preserve layout, expose `aria-busy="true"`, show an inline spinner.
+- Empty: concise Marathi explanation and a clear next action; dashed neutral surface.
+- Error: concise Marathi message, danger border/text and a safe retry path.
+- Saved/success: green status; warning uses muted amber. Never announce success before persistence completes.
+
+## Responsive behavior
+- At 360px, stack hero copy and poster preview; retain a readable two-column sample grid.
+- Desktop uses a two-column hero with the large poster preview beside the copy.
+- Respect reduced-motion preferences and visible keyboard focus.

@@ -1,0 +1,19 @@
+MINIMAL CLOUDFLARE PAGES PATH FIX
+
+This package preserves the original Suvichar Card ZIP application files.
+Changes are limited to:
+1. Renamed js/studio/ to js/studios/ to match existing imports and SW paths.
+2. Added manifest.webmanifest and assets/icons/icon.svg because index.html and sw.js already reference them.
+3. Added _headers because the existing verification script requires it.
+4. Added legacy/index.legacy.html as a copy of the original index1.txt backup.
+5. Kept index1.txt and all original source files.
+
+No existing UI, studio template, canvas rendering logic, CSS, or app logic was redesigned.
+
+Current interaction scope in the source: switch among four studios and select a layer.
+Dragging, resizing, text editing, image editing, undo/redo, and exporting are not implemented in this ZIP yet.
+
+The previous full single-file application uploaded separately as indexhtml (1).html
+is preserved at legacy/index.legacy.html as a recovery/reference copy. It is not
+loaded by the current index.html automatically; this prevents mixing the two app
+architectures without an explicit migration decision.

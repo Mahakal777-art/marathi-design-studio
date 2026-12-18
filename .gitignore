@@ -1,0 +1,10 @@
+artifacts/
+test-results/
+playwright-report/
+__pycache__/
+*.py[cod]
+
+.dev.vars
+.wrangler/
+worker/.wrangler/
+dist-full/
