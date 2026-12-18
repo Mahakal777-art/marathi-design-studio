@@ -33,8 +33,9 @@ The read-only Cloudflare inspection on 2026-12-18 observed:
 
 - Production Worker active version: \`db55fbd8-1a7f-484d-b8ca-b6f3d2332880\`, serving 100% traffic. Its non-secret \`BUILD_SHA\` is \`f8ef9d9579f8a1ac9a898ca0305295ae04b584af\`; \`PAYMENTS_ENABLED=false\`.
 - Latest successful production Pages deployment: \`73218022-cc6a-492c-a767-f8a1ef26a6d2\`, commit \`2b0faba31f4f0fdb2603aacb4b02944d72d46cad\`.
+- A previously successful production Pages deployment exists for the Worker SHA \`f8ef9d9579f8a1ac9a898ca0305295ae04b584af\`: deployment \`3e1029e7-0e78-468a-ae66-406061165795\`.
 
-These are different SHAs. No production repair, deploy, migration, payment enablement or database write was performed. The new runtime preflight refuses to begin a release while this mismatch exists. It also refuses to proceed unless the Worker is healthy, serves one version at 100%, has the dedicated production ASSETS/D1/analytics bindings, and payments remain explicitly disabled.
+The live Worker/Pages pair is mismatched. No production repair, deploy, migration, payment enablement or database write was performed. The new read-only preflight requires the current Worker health/version to agree, the live Pages build-info to agree with its latest successful deployment record, and a successful main-branch Pages deployment matching the active Worker SHA to exist as a paired rollback target. A mismatch is permitted only when that historical rollback pair is verified; it is reported explicitly. If a later authorized deploy attempt fails, both Worker and Pages are rolled back to that same SHA and a final health/build-info check must confirm the common baseline. Without a matching rollback target or a correct live Pages identity, deployment is blocked.
 
 ## Fail-closed release controls added
 

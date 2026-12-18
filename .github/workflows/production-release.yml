@@ -280,8 +280,8 @@ jobs:
       - name: Verify production Worker and Pages route matrix against exact SHA
         run: python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$BUILD_SHA" --source-sha "$BUILD_SHA" --output artifacts/production-route-audit.json
 
-      - name: Roll back production Pages after any post-deploy verification failure
-        if: failure() && steps.pages_deploy.outcome == 'success'
+      - name: Roll back production Pages to the verified paired baseline after any deployment attempt failure
+        if: failure() && steps.worker_deploy.outcome != 'skipped'
         shell: bash
         env:
           PREVIOUS_PAGES_DEPLOYMENT_ID: ${{ steps.production_runtime_preflight.outputs.pages_deployment_id }}
@@ -294,8 +294,8 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT/deployments/$PREVIOUS_PAGES_DEPLOYMENT_ID/rollback")"
           python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("success") is True, d.get("errors"); print("PASS: previous production Pages deployment restored.")' <<< "$response"
 
-      - name: Roll back production Worker after any post-deploy verification failure
-        if: failure() && steps.worker_deploy.outcome == 'success'
+      - name: Roll back production Worker to the verified paired baseline after any deployment attempt failure
+        if: failure() && steps.worker_deploy.outcome != 'skipped'
         shell: bash
         env:
           PREVIOUS_VERSION_ID: ${{ steps.production_runtime_preflight.outputs.worker_version_id }}
@@ -310,6 +310,42 @@ jobs:
             --data "$body" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/deployments")"
           python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("success") is True, d.get("errors"); print("PASS: previous production Worker version restored to 100% traffic.")' <<< "$response"
+
+      - name: Verify the paired production rollback restored the common SHA
+        if: failure() && steps.worker_deploy.outcome != 'skipped'
+        shell: bash
+        env:
+          EXPECTED_ROLLBACK_SHA: ${{ steps.production_runtime_preflight.outputs.baseline_sha }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from urllib.request import Request, urlopen
+
+          expected = os.environ["EXPECTED_ROLLBACK_SHA"]
+          worker_url = os.environ["WORKER_BASE_URL"].rstrip("/") + "/api/health"
+          pages_url = os.environ["PAGES_BASE_URL"].rstrip("/") + "/build-info.json"
+
+          def get_json(url):
+              request = Request(url, headers={"User-Agent": "MDS-production-rollback-check/1.0"})
+              with urlopen(request, timeout=25) as response:
+                  if response.status != 200:
+                      raise RuntimeError(f"{url} returned HTTP {response.status}")
+                  return json.loads(response.read())
+
+          health = get_json(worker_url)
+          pages = get_json(pages_url)
+          if health.get("status") != "ok" or health.get("commit_sha") != expected:
+              raise SystemExit("Production Worker rollback did not restore the expected healthy SHA.")
+          if any(health.get(key) is not True for key in ("assets", "db", "analytics")):
+              raise SystemExit("Production Worker bindings are unhealthy after rollback.")
+          if health.get("payments_enabled") is True:
+              raise SystemExit("Production payments must remain disabled after rollback.")
+          if pages.get("mode") != "production" or pages.get("commit_sha") != expected:
+              raise SystemExit("Production Pages rollback did not restore the expected SHA.")
+          print("PASS: Worker and Pages both restored the same rollback SHA:", expected)
+          PY
 
       - name: Upload production deployment evidence
         if: always()

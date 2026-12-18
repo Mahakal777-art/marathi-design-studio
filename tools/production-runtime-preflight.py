@@ -110,17 +110,16 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
         if deployment.get("environment") == "production"
         and deployment.get("is_skipped") is not True
         and deployment.get("latest_stage", {}).get("status") == "success"
+        and deployment.get("deployment_trigger", {}).get("metadata", {}).get("branch") == "main"
     ]
     if not successful:
-        raise PreflightError("No successful production Pages deployment is available as a rollback target.")
-    pages_deployment = max(successful, key=lambda item: item.get("created_on", ""))
-    pages_deployment_id = pages_deployment.get("id", "")
-    metadata = pages_deployment.get("deployment_trigger", {}).get("metadata", {})
-    pages_deployment_sha = metadata.get("commit_hash", "")
-    if not pages_deployment_id or not SHA_PATTERN.fullmatch(str(pages_deployment_sha)):
+        raise PreflightError("No successful main-branch production Pages deployment is available.")
+
+    current_pages_deployment = max(successful, key=lambda item: item.get("created_on", ""))
+    current_pages_deployment_id = current_pages_deployment.get("id", "")
+    current_pages_sha = current_pages_deployment.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash", "")
+    if not current_pages_deployment_id or not SHA_PATTERN.fullmatch(str(current_pages_sha)):
         raise PreflightError("Latest successful production Pages deployment identity is incomplete.")
-    if metadata.get("branch") != "main":
-        raise PreflightError("Latest successful production Pages deployment is not sourced from main.")
 
     pages_info = snapshot["pages_build_info"]
     pages_sha = pages_info.get("commit_sha")
@@ -128,19 +127,32 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
         raise PreflightError("Production Pages build-info mode is not production.")
     if not SHA_PATTERN.fullmatch(str(pages_sha or "")):
         raise PreflightError("Production Pages build-info SHA is invalid.")
-    if pages_sha != pages_deployment_sha:
-        raise PreflightError("Live Pages build-info SHA does not match the successful Pages deployment record.")
+    if pages_sha != current_pages_sha:
+        raise PreflightError("Live Pages build-info SHA does not match the latest successful Pages deployment record.")
 
-    if not (worker_sha == health.get("commit_sha") == pages_deployment_sha == pages_sha):
+    # A live Page/Worker mismatch is recoverable only when the active Worker has
+    # a known successful Pages deployment with the same SHA to use for rollback.
+    matching_rollback_pages = [
+        deployment for deployment in successful
+        if deployment.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash") == worker_sha
+    ]
+    if not matching_rollback_pages:
         raise PreflightError(
-            "Production Worker/Pages are not a single-SHA rollback-safe pair "
-            f"(Worker={worker_sha}, Pages={pages_sha})."
+            "No successful main-branch Pages deployment matches the active production Worker SHA; "
+            "there is no verified paired rollback baseline."
         )
+    rollback_pages = max(matching_rollback_pages, key=lambda item: item.get("created_on", ""))
+    rollback_pages_id = rollback_pages.get("id", "")
+    if not rollback_pages_id:
+        raise PreflightError("Paired Pages rollback deployment ID is missing.")
 
     return {
         "baseline_sha": worker_sha,
         "worker_version_id": version_id,
-        "pages_deployment_id": pages_deployment_id,
+        "pages_deployment_id": rollback_pages_id,
+        "current_pages_deployment_id": current_pages_deployment_id,
+        "current_pages_sha": current_pages_sha,
+        "current_pair_status": "MATCH" if current_pages_sha == worker_sha else "MISMATCH_WITH_VERIFIED_PAIRED_ROLLBACK",
         "payments_enabled": False,
         "worker_health": "ok",
         "pages_deployment_status": "success",

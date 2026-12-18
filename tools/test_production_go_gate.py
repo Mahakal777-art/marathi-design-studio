@@ -47,21 +47,23 @@ def owner_text(approved: bool = True, undecided: tuple[str, ...] = ()) -> str:
 
 
 def valid_runtime_snapshot():
-    sha = "a" * 40
+    worker_sha = "a" * 40
+    current_pages_sha = "b" * 40
     worker_version_id = "11111111-1111-4111-8111-111111111111"
-    pages_deployment_id = "22222222-2222-4222-8222-222222222222"
+    rollback_pages_id = "22222222-2222-4222-8222-222222222222"
+    current_pages_id = "33333333-3333-4333-8333-333333333333"
     return {
         "worker_deployments": {
             "success": True,
             "result": {"deployments": [{
-                "id": "33333333-3333-4333-8333-333333333333",
+                "id": "44444444-4444-4444-8444-444444444444",
                 "versions": [{"version_id": worker_version_id, "percentage": 100}],
             }]},
         },
         "worker_version": {
             "success": True,
             "result": {"resources": {"bindings": [
-                {"name": "BUILD_SHA", "type": "plain_text", "text": sha},
+                {"name": "BUILD_SHA", "type": "plain_text", "text": worker_sha},
                 {"name": "ASSETS", "type": "assets"},
                 {"name": "DB", "type": "d1"},
                 {"name": "ANALYTICS_QUEUE", "type": "queue", "queue_name": "mds-prod-analytics"},
@@ -70,17 +72,27 @@ def valid_runtime_snapshot():
         },
         "pages_deployments": {
             "success": True,
-            "result": [{
-                "id": pages_deployment_id,
-                "created_on": "2026-12-18T00:00:00Z",
-                "environment": "production",
-                "is_skipped": False,
-                "latest_stage": {"status": "success"},
-                "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": sha}},
-            }],
+            "result": [
+                {
+                    "id": current_pages_id,
+                    "created_on": "2026-12-18T00:00:00Z",
+                    "environment": "production",
+                    "is_skipped": False,
+                    "latest_stage": {"status": "success"},
+                    "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": current_pages_sha}},
+                },
+                {
+                    "id": rollback_pages_id,
+                    "created_on": "2026-12-16T00:00:00Z",
+                    "environment": "production",
+                    "is_skipped": False,
+                    "latest_stage": {"status": "success"},
+                    "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": worker_sha}},
+                },
+            ],
         },
-        "worker_health": {"status": "ok", "commit_sha": sha, "assets": True, "db": True, "analytics": True, "payments_enabled": False},
-        "pages_build_info": {"mode": "production", "commit_sha": sha},
+        "worker_health": {"status": "ok", "commit_sha": worker_sha, "assets": True, "db": True, "analytics": True, "payments_enabled": False},
+        "pages_build_info": {"mode": "production", "commit_sha": current_pages_sha},
     }
 
 
@@ -144,23 +156,33 @@ class ProductionGoGateTests(unittest.TestCase):
 
 
 class ProductionRuntimePreflightTests(unittest.TestCase):
-    def test_matching_healthy_worker_pages_pair_returns_pinned_rollback_targets(self):
+    def test_mismatched_live_pair_uses_only_a_successful_matching_rollback_pair(self):
         result = RUNTIME.verify_runtime_snapshot(valid_runtime_snapshot())
-        self.assertEqual(result["status"] if "status" in result else "PASS", "PASS")
         self.assertEqual(result["baseline_sha"], "a" * 40)
         self.assertEqual(result["worker_version_id"], "11111111-1111-4111-8111-111111111111")
         self.assertEqual(result["pages_deployment_id"], "22222222-2222-4222-8222-222222222222")
+        self.assertEqual(result["current_pages_deployment_id"], "33333333-3333-4333-8333-333333333333")
+        self.assertEqual(result["current_pages_sha"], "b" * 40)
+        self.assertEqual(result["current_pair_status"], "MISMATCH_WITH_VERIFIED_PAIRED_ROLLBACK")
         self.assertFalse(result["payments_enabled"])
 
-    def test_worker_pages_sha_mismatch_fails_closed(self):
+    def test_current_pair_is_marked_match_when_live_sha_agrees(self):
         snapshot = valid_runtime_snapshot()
-        snapshot["pages_build_info"]["commit_sha"] = "b" * 40
+        snapshot["pages_deployments"]["result"][0]["deployment_trigger"]["metadata"]["commit_hash"] = "a" * 40
+        snapshot["pages_build_info"]["commit_sha"] = "a" * 40
+        result = RUNTIME.verify_runtime_snapshot(snapshot)
+        self.assertEqual(result["current_pair_status"], "MATCH")
+        self.assertEqual(result["pages_deployment_id"], "33333333-3333-4333-8333-333333333333")
+
+    def test_worker_pages_mismatch_without_matching_rollback_target_fails_closed(self):
+        snapshot = valid_runtime_snapshot()
+        snapshot["pages_deployments"]["result"] = snapshot["pages_deployments"]["result"][:1]
         with self.assertRaises(RUNTIME.PreflightError):
             RUNTIME.verify_runtime_snapshot(snapshot)
 
-    def test_worker_and_pages_deployment_record_sha_mismatch_fails_closed(self):
+    def test_live_pages_sha_must_match_latest_successful_deployment_record(self):
         snapshot = valid_runtime_snapshot()
-        snapshot["pages_deployments"]["result"][0]["deployment_trigger"]["metadata"]["commit_hash"] = "c" * 40
+        snapshot["pages_build_info"]["commit_sha"] = "c" * 40
         with self.assertRaises(RUNTIME.PreflightError):
             RUNTIME.verify_runtime_snapshot(snapshot)
 
@@ -173,7 +195,7 @@ class ProductionRuntimePreflightTests(unittest.TestCase):
     def test_worker_traffic_split_fails_closed(self):
         snapshot = valid_runtime_snapshot()
         snapshot["worker_deployments"]["result"]["deployments"][0]["versions"].append({
-            "version_id": "44444444-4444-4444-8444-444444444444",
+            "version_id": "55555555-5555-4555-8555-555555555555",
             "percentage": 0.01,
         })
         with self.assertRaises(RUNTIME.PreflightError):
