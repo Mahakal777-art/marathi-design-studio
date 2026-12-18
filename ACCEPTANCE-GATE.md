@@ -5,7 +5,7 @@
 ## Current candidate
 
 - Candidate branch: `go/launch-readiness`.
-- Candidate code SHA: `258cc031b8f3ecc11675e0d7dfc619d5bed8b55d` (verified by Preview Release workflow #243 (50261883664)).
+- Candidate code SHA: `f6c6182e1526ceb9ed5560c83bd8b3f9e1e9ac03` (verified by Preview Release workflow [#244](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50264944094)).
 - Original A001–A127 requirement wording: 127/127 IDs compared with `release/127-acceptance-closure`; 0 wording differences.
 - `legacy/index.legacy.html`: Git blob SHA matches `full/v2` exactly (`ab154020a3b0cd083881b7446d3f5261fc617f29`).
 
@@ -25,7 +25,8 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 
 ## Fresh verification for the current candidate
 
-- Preview Release workflow #243 (50261883664): **SUCCESS** on exact SHA `258cc031b8f3ecc11675e0d7dfc619d5bed8b55d`. Required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Node suite 44 PASS; Model 3 suite 51 PASS; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS** with identical Worker/Pages SHA. All 25 newly promoted acceptance rows passed in this run; Pages runtime 43 paths / 0 failures; deployed A116 24 modules / 0 missing / 0 errors; live Worker smoke PASS; deployed owner-console M314 PASS; route audit 77 assets, 12 method routes, 0 failures, `worker_pages_sha_match: true`. Pages preview: https://67817fe2.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
+- Preview Release workflow [#244](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50264944094) on exact SHA `f6c6182e1526ceb9ed5560c83bd8b3f9e1e9ac03`: **SUCCESS**. Required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Node suite **44 PASS**; Model 3 suite **51 PASS**; authenticated owner-console E2E on disposable local D1 **PASS**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS** with identical SHA `f6c6182e1526ceb9ed5560c83bd8b3f9e1e9ac03`. Pages runtime: **43 paths / 0 failures**; deployed A116: **24 modules / 0 missing / 0 browser/console errors**; deployed owner-console M314 **PASS**; route audit: **77 assets, 12 method routes, 0 failures**, `worker_pages_sha_match: true`. Pages preview: https://c4e51137.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
+- The one-time isolated live Model 3 preview CRUD/analytics/UPI-pending E2E subjob was **SKIPPED** in #244. No live CRUD/analytics/UPI-pending E2E result is claimed from this run.
 - Local verification before final CI: browser suite **89 PASS / 0 FAIL / 0 BLOCKED** (`tmp-scratch/pw-4/report.json`), with one demonstrated app defect fixed in `js/app.mjs` (overflow warning preserved across autosave).
 - Remaining BLOCKED: **A068** and **A115** require genuine authorized Android/iOS physical-device touch/accessibility evidence; desktop viewport emulation is explicitly not accepted. Production remains **NO-GO**.
 - Preview Release workflow [#240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977): **SUCCESS** on exact SHA `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`. Required CI browser suite **64 PASS / 0 FAIL / 0 BLOCKED**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS**. A094, A095, A096 and A097 all passed in this run. Pages runtime verification checked 43 paths with 0 failures; deployed A116 module/browser boot passed (24 modules, 0 missing, 0 errors); live Worker API/assets smoke and deployed owner-console check M314 passed.
@@ -55,7 +56,7 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 
 ## Remaining release blockers
 
-- 27 A001–A127 rows remain BLOCKED; physical-device, actual print-to-PDF and other unexecuted acceptance checks remain open.
+- Exactly **2** A001–A127 rows remain BLOCKED: **A068** (physical Android/iOS touch-operation evidence) and **A115** (physical Android/iOS mobile accessibility-control evidence). The other 125 rows are recorded PASS in the current traceability register.
 - Model #3 live offer CRUD, valid public-offer lifecycle, UPI/UTR pending-to-manual-verification lifecycle, duplicate UTR and entitlement lifecycle have not been proven end-to-end against production.
 - GATE-6/7/8 require current, exact-SHA evidence beyond the local grouped CI and the read-only preview checks above.
 - Commercial/privacy owner decisions remain open: support contact/SLA, retention/deletion periods, refunds/reversals, final price and tax treatment.
