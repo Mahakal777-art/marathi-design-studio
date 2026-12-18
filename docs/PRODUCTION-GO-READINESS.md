@@ -11,6 +11,22 @@
 - Owner decision sheet: **NOT APPROVED**. Four commercial/privacy/operations decisions remain undecided: refund/reversal, retention/deletion, support contact/SLA, and pricing/tax terms.
 - Production payments are configured as disabled. They must remain disabled until a separate explicit owner decision and matching implementation/terms are approved.
 
+## Latest preview candidate verified — workflow #246
+
+Preview Release [#246](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50279800109) completed **SUCCESS** on exact SHA `577e21b7731b31a56f7daeeedfacf3c0adfea2de`.
+
+- Pages preview: https://295b7210.marathi-design-studio-preview.pages.dev
+- Preview Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Worker and Pages both exposed the same exact SHA.
+- A116 deployed browser check: **PASS**; 24 modules, 0 missing; app booted; all 6 business poster choices rendered; 0 failed requests, page errors or console errors. Navigation returned HTTP 200 on its first recorded attempt; the bounded retry remains a safety net, not a reason to accept a persistent 404.
+- Pages runtime/security check: **43 paths / 0 failures**.
+- M314 owner-console browser check: **PASS**.
+- Route audit: **77 static assets, 12 method routes, 0 failures, 0 blockers**, `pages_worker_sha_matches_worker: true`.
+- Required CI and Security Audit: **SUCCESS**.
+- The one-time isolated live Model 3 preview CRUD/analytics/UPI-pending E2E job was **SKIPPED**; no result is claimed for that flow.
+
+This preview verification does not close A068/A115 and is not production certification.
+
 ## Production runtime mismatch — P0
 
 The read-only Cloudflare inspection on 2026-12-18 observed:
