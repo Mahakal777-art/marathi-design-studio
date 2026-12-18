@@ -59,7 +59,7 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 - Exactly **2** A001–A127 rows are **OWNER-ACCEPTED RISK**: **A068** and **A115**. The other 125 rows remain PASS. This does not claim iOS testing or technical PASS for those two criteria.
 - Model #3 live offer CRUD, valid public-offer lifecycle, UPI/UTR pending-to-manual-verification lifecycle, duplicate UTR and entitlement lifecycle have not been proven end-to-end against production.
 - GATE-6/7/8 require current, exact-SHA evidence beyond the local grouped CI and the read-only preview checks above.
-- Owner decisions recorded for free launch: retain data until owner deletion; initial launch is free. No assistant WhatsApp/email exists and the official support contact remains unconfigured. Commercial payments remain HOLD until official support contact and paid pricing/tax terms are approved.
+- Owner decisions recorded for free launch: retain data until owner deletion; initial launch is free. Official owner support contact is configured: mobile 9284769061 and email hemant@shivgangaconsulting.in. Commercial payments remain HOLD pending separate paid pricing/tax approval.
 - Production is still on the older SHA; preview success is not production release approval.
 
 **Free-public-launch GO is evaluated separately from A001–A127 technical certification and commercial payment approval. A068/A115 remain owner-accepted risks, not technical PASS; commercial payments remain HOLD.**
