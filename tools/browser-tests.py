@@ -45,6 +45,20 @@ def solid_png(width=64, height=64, rgba=(220, 30, 70, 255)):
     return signature + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
+def pattern_png(width=160, height=160):
+    signature = bytes.fromhex("89504e470d0a1a0a")
+    rows = []
+    for y in range(height):
+        row = bytearray([0])
+        for x in range(width):
+            row.extend(((x * 255) // max(1, width - 1), (y * 255) // max(1, height - 1), ((x // 20 + y // 20) % 2) * 180 + 40, 255))
+        rows.append(bytes(row))
+    def chunk(kind, payload):
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff)
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return signature + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+
+
 def png_idat(data):
     if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
         raise AssertionError("download is not a PNG file")
@@ -130,6 +144,116 @@ def download_png(page):
     data = Path(path).read_bytes()
     png_idat(data)
     return data
+
+
+def fresh_page(browser, viewport=None, timezone_id=None, init_scripts=()):
+    context = browser.new_context(accept_downloads=True, viewport=viewport or {"width": 1440, "height": 1100}, timezone_id=timezone_id)
+    for script in init_scripts:
+        context.add_init_script(script)
+    page = context.new_page()
+    return context, page
+
+
+def wait_app(page):
+    page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
+    page.locator("#preview").wait_for(state="visible", timeout=20000)
+    page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=30000)
+    page.evaluate("() => document.fonts.ready.then(() => true)")
+    page.wait_for_timeout(350)
+
+
+def canvas_to_client(page, x, y):
+    page.locator("#preview").scroll_into_view_if_needed()
+    box = page.locator("#preview").bounding_box()
+    size = page.locator("#preview").evaluate("(canvas) => [canvas.width, canvas.height]")
+    assert box and size[0] and size[1], f"canvas is not measurable: {box} {size}"
+    return box["x"] + x * box["width"] / size[0], box["y"] + y * box["height"] / size[1]
+
+
+def drag_canvas(page, start, end, steps=6):
+    page.locator("#preview").scroll_into_view_if_needed()
+    sx, sy = canvas_to_client(page, start[0], start[1])
+    ex, ey = canvas_to_client(page, end[0], end[1])
+    page.mouse.move(sx, sy)
+    page.mouse.down()
+    page.mouse.move(ex, ey, steps=steps)
+    page.mouse.up()
+    page.wait_for_timeout(120)
+
+
+def read_idb_project(page, project_id):
+    return page.evaluate("""(id) => new Promise((resolve, reject) => {
+      const request = indexedDB.open("marathi-design-studio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("projects", "readonly");
+        const get = tx.objectStore("projects").get(id);
+        get.onerror = () => reject(get.error);
+        get.onsuccess = () => { db.close(); resolve(get.result || null); };
+      };
+    })""", project_id)
+
+
+def current_idb_project(page):
+    project_id = page.locator("#projectSelect").input_value()
+    return read_idb_project(page, project_id)
+
+
+def idb_snapshot(page):
+    return page.evaluate("""() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("marathi-design-studio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(["projects", "assets", "meta"], "readonly");
+        const projectsReq = tx.objectStore("projects").getAll();
+        const assetsReq = tx.objectStore("assets").getAll();
+        const metaReq = tx.objectStore("meta").getAll();
+        tx.oncomplete = () => {
+          db.close();
+          resolve({
+            projects: projectsReq.result || [],
+            assets: (assetsReq.result || []).map((asset) => ({
+              id: asset.id, mime: asset.mime, size: asset.blob?.size || 0, width: asset.width, height: asset.height,
+              originalName: asset.originalName, blobIsBlob: typeof Blob !== "undefined" && asset.blob instanceof Blob
+            })),
+            meta: (metaReq.result || []).map((item) => ({ key: item.key, value: item.value }))
+          });
+        };
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error("snapshot transaction aborted"));
+      };
+    })""")
+
+
+def canvas_png(page):
+    data_url = page.locator("#preview").evaluate("(canvas) => canvas.toDataURL('image/png')")
+    return base64.b64decode(data_url.split(",", 1)[1])
+
+
+def wait_frames(page):
+    page.evaluate("() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+
+
+def project_without_updated(project):
+    if not project:
+        return project
+    return {key: value for key, value in project.items() if key != "updatedAt"}
+
+
+def pixel_diff_bbox(first, second):
+    width, height, a = png_rgba_pixels(first)
+    bw, bh, b = png_rgba_pixels(second)
+    assert (width, height) == (bw, bh), "canvas dimensions changed"
+    xs, ys, count = [], [], 0
+    for offset in range(0, len(a), 4):
+        if a[offset:offset + 4] != b[offset:offset + 4]:
+            position = offset // 4
+            xs.append(position % width)
+            ys.append(position // width)
+            count += 1
+    return count, ([min(xs), min(ys), max(xs), max(ys)] if xs else None)
 
 
 def save_report(started_at):
@@ -882,6 +1006,488 @@ def main():
             expect(page.locator("#layerX")).to_have_value(str(before + 1))
         check("A114 keyboard arrow keys move the selected unlocked layer", keyboard_layer_nudge, page)
 
+        def layer_list_pointer_and_keyboard_selection():
+            selection_context, selection_page = fresh_page(browser)
+            try:
+                wait_app(selection_page)
+                initial_png = canvas_png(selection_page)
+                selection_page.locator('#layerList li[data-layer-id="quote-text"] .layer-select').click()
+                expect(selection_page.locator('#layerList li[data-layer-id="quote-text"]')).to_have_class(re.compile(r"\bis-selected\b"))
+                expect(selection_page.locator("#selectedLayerLabel")).to_contain_text("मुख्य सुविचार")
+                wait_frames(selection_page)
+                pointer_png = canvas_png(selection_page)
+                assert pixel_diff_bbox(initial_png, pointer_png)[0] > 100, "pointer selection did not draw selection handles on the canvas"
+                panel_button = selection_page.locator('#layerList li[data-layer-id="quote-panel"] .layer-select')
+                panel_button.focus()
+                selection_page.keyboard.press("Enter")
+                expect(selection_page.locator('#layerList li[data-layer-id="quote-panel"]')).to_have_class(re.compile(r"\bis-selected\b"))
+                expect(selection_page.locator("#selectedLayerLabel")).to_contain_text("सुविचाराची चौकट")
+                wait_frames(selection_page)
+                enter_png = canvas_png(selection_page)
+                assert pixel_diff_bbox(pointer_png, enter_png)[0] > 100, "keyboard Enter selection did not update the canvas selection"
+                sender_button = selection_page.locator('#layerList li[data-layer-id="quote-sender"] .layer-select')
+                sender_button.focus()
+                selection_page.keyboard.press("Space")
+                expect(selection_page.locator('#layerList li[data-layer-id="quote-sender"]')).to_have_class(re.compile(r"\bis-selected\b"))
+                expect(selection_page.locator("#selectedLayerLabel")).to_contain_text("पाठवणाऱ्याचे नाव")
+            finally:
+                selection_context.close()
+        check("A059 layer-list selection works with pointer and keyboard events", layer_list_pointer_and_keyboard_selection, page)
+
+        def shape_drag_isolation():
+            shape_context, shape_page = fresh_page(browser)
+            try:
+                wait_app(shape_page)
+                before = current_idb_project(shape_page)
+                before_panel = next(layer for layer in before["document"]["layers"] if layer["id"] == "quote-panel")
+                before_text = next(layer for layer in before["document"]["layers"] if layer["id"] == "quote-text")
+                shape_page.locator('#layerList li[data-layer-id="quote-panel"] .layer-select').click()
+                wait_frames(shape_page)
+                drag_canvas(shape_page, (115, 450), (165, 500))
+                wait_frames(shape_page)
+                shape_page.wait_for_timeout(700)
+                after = current_idb_project(shape_page)
+                after_panel = next(layer for layer in after["document"]["layers"] if layer["id"] == "quote-panel")
+                after_text = next(layer for layer in after["document"]["layers"] if layer["id"] == "quote-text")
+                assert abs(after_panel["x"] - (before_panel["x"] + 50)) <= 2.5 and abs(after_panel["y"] - (before_panel["y"] + 50)) <= 2.5, f"shape drag did not move by the pointer delta: {before_panel} -> {after_panel}"
+                assert abs(after_panel["width"] - before_panel["width"]) <= 0.01 and abs(after_panel["height"] - before_panel["height"]) <= 0.01, "shape drag unexpectedly resized the layer"
+                for key in ("x", "y", "width", "height"):
+                    assert abs(after_text[key] - before_text[key]) <= 0.01, f"dragging a shape also moved another layer ({key})"
+            finally:
+                shape_context.close()
+        check("A061 individual rectangle shapes can be dragged without moving other layers", shape_drag_isolation, page)
+
+        def image_drag_independent_of_crop():
+            image_context, image_page = fresh_page(browser)
+            try:
+                wait_app(image_page)
+                image_page.locator("#pPhoto").set_input_files({"name": "drag-photo.png", "mimeType": "image/png", "buffer": solid_png(120, 120, (205, 60, 90, 255))})
+                expect(image_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+                expect(image_page.locator('#layerList li[data-layer-id="photo-p"]')).to_be_visible(timeout=10000)
+                image_page.wait_for_timeout(600)
+                before = current_idb_project(image_page)
+                before_layer = next(layer for layer in before["document"]["layers"] if layer["id"] == "photo-p")
+                before_zoom = before["content"]["state"]["q"]
+                assert image_page.locator("#cropModeToggle").get_attribute("aria-pressed") == "false"
+                start = (before_layer["x"] + before_layer["width"] / 2, before_layer["y"] + before_layer["height"] / 2)
+                drag_canvas(image_page, start, (start[0] + 120, start[1] + 80))
+                wait_frames(image_page)
+                image_page.wait_for_timeout(700)
+                moved = current_idb_project(image_page)
+                moved_layer = next(layer for layer in moved["document"]["layers"] if layer["id"] == "photo-p")
+                moved_state = moved["content"]["state"]["q"]
+                assert abs(moved_layer["x"] - (before_layer["x"] + 120)) <= 2.5 and abs(moved_layer["y"] - (before_layer["y"] + 80)) <= 2.5, f"photo move with crop mode off failed: {before_layer} -> {moved_layer}"
+                for key in ("zoom", "px", "py"):
+                    assert abs((moved_layer.get(key) or 0) - (before_layer.get(key) or 0)) <= 0.0001, f"photo move with crop mode off changed crop field {key}"
+                    assert abs((moved_state.get(key) or 0) - (before_zoom.get(key) or 0)) <= 0.0001, f"photo move changed photo state crop field {key}"
+                image_page.locator("#cropModeToggle").click()
+                expect(image_page.locator("#cropModeToggle")).to_have_attribute("aria-pressed", "true")
+                crop_start = (moved_layer["x"] + moved_layer["width"] / 2, moved_layer["y"] + moved_layer["height"] / 2)
+                drag_canvas(image_page, crop_start, (crop_start[0] + 60, crop_start[1] + 50))
+                wait_frames(image_page)
+                image_page.wait_for_timeout(700)
+                cropped = current_idb_project(image_page)
+                cropped_layer = next(layer for layer in cropped["document"]["layers"] if layer["id"] == "photo-p")
+                cropped_state = cropped["content"]["state"]["q"]
+                assert abs(cropped_layer["x"] - moved_layer["x"]) <= 0.01 and abs(cropped_layer["y"] - moved_layer["y"]) <= 0.01, "crop drag moved the image layer position"
+                assert abs(cropped_layer["px"] - (moved_layer["px"] + 60 / moved_layer["width"])) <= 0.03, f"crop drag did not update horizontal crop offset: {cropped_layer}"
+                assert abs(cropped_layer["py"] - (moved_layer["py"] + 50 / moved_layer["height"])) <= 0.03, f"crop drag did not update vertical crop offset: {cropped_layer}"
+                assert abs(cropped_state["px"] - cropped_layer["px"]) <= 0.0001 and abs(cropped_state["py"] - cropped_layer["py"]) <= 0.0001, "crop drag did not synchronize photo state"
+            finally:
+                image_context.close()
+        check("A062 images drag independently of photo crop mode and crop mode only changes crop offsets", image_drag_independent_of_crop, page)
+
+        def all_resize_handles():
+            resize_context, resize_page = fresh_page(browser)
+            try:
+                wait_app(resize_page)
+                resize_page.locator("#addTextLayer").click()
+                expect(resize_page.locator("#layerText")).to_be_enabled()
+                layer_id = resize_page.locator("#layerList li.is-selected").get_attribute("data-layer-id")
+                resize_page.wait_for_timeout(150)
+                wait_frames(resize_page)
+                baseline_png = canvas_png(resize_page)
+                baseline = {"x": 180.0, "y": 180.0, "width": 520.0, "height": 120.0}
+                for handle in ("nw", "n", "ne", "e", "se", "s", "sw", "w"):
+                    original = baseline
+                    cx = original["x"] + (0 if "w" in handle else original["width"] if "e" in handle else original["width"] / 2)
+                    cy = original["y"] + (0 if "n" in handle else original["height"] if "s" in handle else original["height"] / 2)
+                    dx = -40 if "w" in handle else 40 if "e" in handle else 0
+                    dy = -30 if "n" in handle else 30 if "s" in handle else 0
+                    drag_canvas(resize_page, (cx, cy), (cx + dx, cy + dy))
+                    wait_frames(resize_page)
+                    resize_page.wait_for_timeout(650)
+                    resized = current_idb_project(resize_page)
+                    layer = next(item for item in resized["document"]["layers"] if item["id"] == layer_id)
+                    expected = {
+                        "x": original["x"] + (dx if "w" in handle else 0),
+                        "y": original["y"] + (dy if "n" in handle else 0),
+                        "width": original["width"] + (abs(dx) if "w" in handle or "e" in handle else 0),
+                        "height": original["height"] + (abs(dy) if "n" in handle or "s" in handle else 0),
+                    }
+                    for key in ("x", "y", "width", "height"):
+                        assert abs(layer[key] - expected[key]) <= 2.5, f"handle {handle} produced wrong {key}: got {layer[key]}, expected {expected[key]}"
+                    resize_page.locator("#btnUndo").click()
+                    resize_page.wait_for_timeout(650)
+                    restore = current_idb_project(resize_page)
+                    restored_layer = next(item for item in restore["document"]["layers"] if item["id"] == layer_id)
+                    for key in ("x", "y", "width", "height"):
+                        assert abs(restored_layer[key] - original[key]) <= 0.01, f"undo after handle {handle} did not restore {key}: {restored_layer[key]}"
+                    resize_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                    wait_frames(resize_page)
+                    restored_png = canvas_png(resize_page)
+                    assert restored_png == baseline_png, f"undo after handle {handle} did not restore exact canvas pixels"
+            finally:
+                resize_context.close()
+        check("A063 all eight resize handles resize correctly and undo restores exact geometry and pixels", all_resize_handles, page)
+
+        def hidden_layer_behavior():
+            hidden_context, hidden_page = fresh_page(browser)
+            try:
+                wait_app(hidden_page)
+                hidden_page.locator("#addTextLayer").click()
+                expect(hidden_page.locator("#layerText")).to_be_enabled()
+                layer_id = hidden_page.locator("#layerList li.is-selected").get_attribute("data-layer-id")
+                hidden_page.locator("#layerText").fill("A067 लपलेला स्तर")
+                hidden_page.wait_for_timeout(550)
+                bounds = hidden_page.evaluate("""() => ({
+                  x: Number(document.querySelector('#layerX').value), y: Number(document.querySelector('#layerY').value),
+                  width: Number(document.querySelector('#layerW').value), height: Number(document.querySelector('#layerH').value)
+                })""")
+                click_x, click_y = bounds["x"] + 70, bounds["y"] + 40
+                hidden_page.locator("#preview").scroll_into_view_if_needed()
+                client_x, client_y = canvas_to_client(hidden_page, 20, 20)
+                hidden_page.mouse.click(client_x, client_y)
+                expect(hidden_page.locator("#layerList li.is-selected")).to_have_count(0)
+                wait_frames(hidden_page)
+                visible_png = canvas_png(hidden_page)
+                row = hidden_page.locator(f'#layerList li[data-layer-id="{layer_id}"]')
+                row.locator('.layer-mini[aria-label="लपवा"]').click()
+                wait_frames(hidden_page)
+                hidden_png = canvas_png(hidden_page)
+                changed, bbox = pixel_diff_bbox(visible_png, hidden_png)
+                assert changed > 50 and bbox, f"hiding layer did not change the rendered canvas: {changed} pixels"
+                assert bbox[0] >= bounds["x"] - 20 and bbox[1] >= bounds["y"] - 20 and bbox[2] <= bounds["x"] + bounds["width"] + 20 and bbox[3] <= bounds["y"] + bounds["height"] + 20, f"hiding changed pixels outside the layer bounds: {bbox} vs {bounds}"
+                hidden_page.locator("#preview").scroll_into_view_if_needed()
+                client_x, client_y = canvas_to_client(hidden_page, click_x, click_y)
+                hidden_page.mouse.click(client_x, client_y)
+                expect(hidden_page.locator("#layerList li.is-selected")).to_have_count(0)
+                expect(hidden_page.locator("#selectedLayerLabel")).to_contain_text("बदल करण्यासाठी")
+                hidden_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-mini[aria-label="दाखवा"]').click()
+                wait_frames(hidden_page)
+                unhidden_png = canvas_png(hidden_page)
+                assert unhidden_png == visible_png, "unhiding layer did not restore exact rendered canvas pixels"
+                hidden_page.locator("#preview").scroll_into_view_if_needed()
+                client_x, client_y = canvas_to_client(hidden_page, click_x, click_y)
+                hidden_page.mouse.click(client_x, client_y)
+                expect(hidden_page.locator(f'#layerList li[data-layer-id="{layer_id}"]')).to_have_class(re.compile(r"\bis-selected\b"))
+                expect(hidden_page.locator("#selectedLayerLabel")).to_contain_text("नवीन मजकूर")
+            finally:
+                hidden_context.close()
+        check("A067 hidden layers do not render or receive canvas selection and reappear after unhide", hidden_layer_behavior, page)
+
+        def photo_zoom_and_crop_reversible():
+            photo_context, photo_page = fresh_page(browser)
+            try:
+                wait_app(photo_page)
+                photo_page.locator("#pPhoto").set_input_files({"name": "undo-photo.png", "mimeType": "image/png", "buffer": pattern_png(180, 180)})
+                expect(photo_page.locator("#pPhotoLbl")).to_contain_text("सेव्ह", timeout=10000)
+                expect(photo_page.locator("#pZoom")).to_be_visible(timeout=10000)
+                photo_page.wait_for_timeout(650)
+                original = current_idb_project(photo_page)
+                wait_frames(photo_page)
+                original_png = canvas_png(photo_page)
+                photo_page.locator("#pZoom").evaluate("(el) => { el.value = '2'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+                photo_page.wait_for_timeout(650)
+                zoomed = current_idb_project(photo_page)
+                zoom_layer = next(layer for layer in zoomed["document"]["layers"] if layer["id"] == "photo-p")
+                assert abs(zoom_layer["zoom"] - 2) <= 0.001 and abs(zoomed["content"]["state"]["q"]["zoom"] - 2) <= 0.001, f"photo zoom did not apply: {zoom_layer}"
+                wait_frames(photo_page)
+                zoomed_png = canvas_png(photo_page)
+                assert zoomed_png != original_png, "photo zoom did not change the rendered canvas"
+                photo_page.locator("#btnUndo").click()
+                photo_page.wait_for_timeout(650)
+                undone = current_idb_project(photo_page)
+                undone_layer = next(layer for layer in undone["document"]["layers"] if layer["id"] == "photo-p")
+                assert abs((undone_layer.get("zoom") or 1) - 1) <= 0.001 and abs((undone["content"]["state"]["q"].get("zoom") or 1) - 1) <= 0.001, "undo did not restore photo zoom"
+                wait_frames(photo_page)
+                assert canvas_png(photo_page) == original_png, "undo did not restore exact canvas pixels after photo zoom"
+                photo_page.locator("#btnRedo").click()
+                photo_page.wait_for_timeout(650)
+                redone = current_idb_project(photo_page)
+                redone_layer = next(layer for layer in redone["document"]["layers"] if layer["id"] == "photo-p")
+                assert abs(redone_layer["zoom"] - 2) <= 0.001, "redo did not restore photo zoom"
+                photo_page.locator('#layerList li[data-layer-id="photo-p"] .layer-select').click()
+                wait_frames(photo_page)
+                selected_zoomed_png = canvas_png(photo_page)
+                photo_page.locator("#cropModeToggle").click()
+                expect(photo_page.locator("#cropModeToggle")).to_have_attribute("aria-pressed", "true")
+                start = (redone_layer["x"] + redone_layer["width"] / 2, redone_layer["y"] + redone_layer["height"] / 2)
+                drag_canvas(photo_page, start, (start[0] + 55, start[1] + 45))
+                wait_frames(photo_page)
+                photo_page.wait_for_timeout(650)
+                cropped = current_idb_project(photo_page)
+                crop_layer = next(layer for layer in cropped["document"]["layers"] if layer["id"] == "photo-p")
+                assert abs(crop_layer["px"] - 55 / crop_layer["width"]) <= 0.03 and abs(crop_layer["py"] - 45 / crop_layer["height"]) <= 0.03, f"crop drag did not change position: {crop_layer}"
+                assert abs(cropped["content"]["state"]["q"]["px"] - crop_layer["px"]) <= 0.0001 and abs(cropped["content"]["state"]["q"]["py"] - crop_layer["py"]) <= 0.0001
+                wait_frames(photo_page)
+                cropped_png = canvas_png(photo_page)
+                assert cropped_png != selected_zoomed_png, "crop position drag did not change rendered pixels"
+                photo_page.locator("#btnUndo").click()
+                photo_page.wait_for_timeout(650)
+                uncropped = current_idb_project(photo_page)
+                uncrop_layer = next(layer for layer in uncropped["document"]["layers"] if layer["id"] == "photo-p")
+                assert abs(uncrop_layer.get("px") or 0) <= 0.0001 and abs(uncrop_layer.get("py") or 0) <= 0.0001, "undo did not restore photo crop position"
+                assert abs(uncropped["content"]["state"]["q"].get("px") or 0) <= 0.0001 and abs(uncropped["content"]["state"]["q"].get("py") or 0) <= 0.0001
+                photo_page.locator('#layerList li[data-layer-id="photo-p"] .layer-select').click()
+                wait_frames(photo_page)
+                assert canvas_png(photo_page) == selected_zoomed_png, "undo did not restore exact canvas pixels after crop position change"
+                photo_page.locator("#btnRedo").click()
+                photo_page.wait_for_timeout(650)
+                recropped = current_idb_project(photo_page)
+                recrop_layer = next(layer for layer in recropped["document"]["layers"] if layer["id"] == "photo-p")
+                assert abs(recrop_layer["px"] - crop_layer["px"]) <= 0.0001 and abs(recrop_layer["py"] - crop_layer["py"]) <= 0.0001, "redo did not restore photo crop position"
+                photo_page.locator('#layerList li[data-layer-id="photo-p"] .layer-select').click()
+                wait_frames(photo_page)
+                assert canvas_png(photo_page) == cropped_png, "redo did not restore exact canvas pixels after crop position change"
+            finally:
+                photo_context.close()
+        check("A074 photo zoom and crop-position changes are reversible through undo and redo", photo_zoom_and_crop_reversible, page)
+
+        def layer_move_and_resize_reversible():
+            movement_context, movement_page = fresh_page(browser)
+            try:
+                wait_app(movement_page)
+                movement_page.locator("#addTextLayer").click()
+                expect(movement_page.locator("#layerText")).to_be_enabled()
+                layer_id = movement_page.locator("#layerList li.is-selected").get_attribute("data-layer-id")
+                movement_page.wait_for_timeout(200)
+                wait_frames(movement_page)
+                original_png = canvas_png(movement_page)
+                original_geometry = {"x": 180.0, "y": 180.0, "width": 520.0, "height": 120.0}
+                drag_canvas(movement_page, (450, 250), (520, 300))
+                wait_frames(movement_page)
+                movement_page.wait_for_timeout(650)
+                moved = current_idb_project(movement_page)
+                moved_layer = next(layer for layer in moved["document"]["layers"] if layer["id"] == layer_id)
+                assert abs(moved_layer["x"] - 250) <= 2.5 and abs(moved_layer["y"] - 230) <= 2.5, f"layer move gesture failed: {moved_layer}"
+                assert abs(moved_layer["width"] - 520) <= 0.01 and abs(moved_layer["height"] - 120) <= 0.01
+                wait_frames(movement_page)
+                moved_png = canvas_png(movement_page)
+                assert moved_png != original_png, "layer move did not change rendered pixels"
+                movement_page.locator("#btnUndo").click()
+                movement_page.wait_for_timeout(650)
+                undone = current_idb_project(movement_page)
+                undone_layer = next(layer for layer in undone["document"]["layers"] if layer["id"] == layer_id)
+                for key in original_geometry:
+                    assert abs(undone_layer[key] - original_geometry[key]) <= 0.01, f"undo after move did not restore {key}: {undone_layer}"
+                movement_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                wait_frames(movement_page)
+                assert canvas_png(movement_page) == original_png, "undo after move did not restore exact pixel output"
+                movement_page.locator("#btnRedo").click()
+                movement_page.wait_for_timeout(650)
+                redone = current_idb_project(movement_page)
+                redone_layer = next(layer for layer in redone["document"]["layers"] if layer["id"] == layer_id)
+                assert abs(redone_layer["x"] - moved_layer["x"]) <= 0.01 and abs(redone_layer["y"] - moved_layer["y"]) <= 0.01, "redo after move did not restore moved geometry"
+                movement_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                wait_frames(movement_page)
+                assert canvas_png(movement_page) == moved_png, "redo after move did not restore exact pixel output"
+                handle_x = redone_layer["x"] + redone_layer["width"]
+                handle_y = redone_layer["y"] + redone_layer["height"]
+                drag_canvas(movement_page, (handle_x, handle_y), (handle_x + 60, handle_y + 40))
+                wait_frames(movement_page)
+                movement_page.wait_for_timeout(650)
+                resized = current_idb_project(movement_page)
+                resized_layer = next(layer for layer in resized["document"]["layers"] if layer["id"] == layer_id)
+                assert abs(resized_layer["width"] - (moved_layer["width"] + 60)) <= 2.5 and abs(resized_layer["height"] - (moved_layer["height"] + 40)) <= 2.5, f"resize gesture failed: {resized_layer}"
+                assert abs(resized_layer["x"] - moved_layer["x"]) <= 0.01 and abs(resized_layer["y"] - moved_layer["y"]) <= 0.01
+                wait_frames(movement_page)
+                resized_png = canvas_png(movement_page)
+                assert resized_png != moved_png, "resize did not change rendered pixels"
+                movement_page.locator("#btnUndo").click()
+                movement_page.wait_for_timeout(650)
+                unresized = current_idb_project(movement_page)
+                unresized_layer = next(layer for layer in unresized["document"]["layers"] if layer["id"] == layer_id)
+                for key in ("x", "y", "width", "height"):
+                    assert abs(unresized_layer[key] - redone_layer[key]) <= 0.01, f"undo after resize did not restore {key}: {unresized_layer}"
+                movement_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                wait_frames(movement_page)
+                assert canvas_png(movement_page) == moved_png, "undo after resize did not restore exact pixel output"
+                movement_page.locator("#btnRedo").click()
+                movement_page.wait_for_timeout(650)
+                redone_resize = current_idb_project(movement_page)
+                redone_resize_layer = next(layer for layer in redone_resize["document"]["layers"] if layer["id"] == layer_id)
+                assert abs(redone_resize_layer["width"] - resized_layer["width"]) <= 0.01 and abs(redone_resize_layer["height"] - resized_layer["height"]) <= 0.01, "redo after resize did not restore resized geometry"
+                movement_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                wait_frames(movement_page)
+                assert canvas_png(movement_page) == resized_png, "redo after resize did not restore exact pixel output"
+            finally:
+                movement_context.close()
+        check("A075 layer movement and resizing are reversible through undo and redo with exact pixel restoration", layer_move_and_resize_reversible, page)
+
+        def single_drag_single_history_action():
+            history_context, history_page = fresh_page(browser)
+            try:
+                wait_app(history_page)
+                layers_before_add = history_page.locator("#layerList li").count()
+                history_page.locator("#addTextLayer").click()
+                expect(history_page.locator("#layerList li")).to_have_count(layers_before_add + 1)
+                layer_id = history_page.locator("#layerList li.is-selected").get_attribute("data-layer-id")
+                history_page.wait_for_timeout(650)
+                original = project_without_updated(current_idb_project(history_page))
+                wait_frames(history_page)
+                original_png = canvas_png(history_page)
+                drag_canvas(history_page, (450, 250), (540, 320), steps=10)
+                wait_frames(history_page)
+                history_page.wait_for_timeout(650)
+                dragged = project_without_updated(current_idb_project(history_page))
+                dragged_layer = next(layer for layer in dragged["document"]["layers"] if layer["id"] == layer_id)
+                assert abs(dragged_layer["x"] - 270) <= 2.5 and abs(dragged_layer["y"] - 250) <= 2.5, f"multi-step drag did not move to expected point: {dragged_layer}"
+                wait_frames(history_page)
+                dragged_png = canvas_png(history_page)
+                history_page.locator("#btnUndo").click()
+                history_page.wait_for_timeout(650)
+                undone = project_without_updated(current_idb_project(history_page))
+                undone_layer = next(layer for layer in undone["document"]["layers"] if layer["id"] == layer_id)
+                assert abs(undone_layer["x"] - 180) <= 0.01 and abs(undone_layer["y"] - 180) <= 0.01, f"a single undo did not undo the whole drag gesture: {undone_layer}"
+                assert undone == original, "a single undo after one drag did not restore exact original project state"
+                history_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                wait_frames(history_page)
+                assert canvas_png(history_page) == original_png, "single undo after drag did not restore exact original canvas pixels"
+                history_page.locator("#btnUndo").click()
+                history_page.wait_for_timeout(650)
+                assert history_page.locator("#layerList li").count() == layers_before_add, "second undo did not undo the earlier add-layer action (drag produced more than one history action)"
+                history_page.locator("#btnRedo").click()
+                history_page.locator("#btnRedo").click()
+                history_page.wait_for_timeout(650)
+                redone = project_without_updated(current_idb_project(history_page))
+                assert redone == dragged, "redo after a single drag did not restore exact dragged project state"
+                history_page.locator(f'#layerList li[data-layer-id="{layer_id}"] .layer-select').click()
+                wait_frames(history_page)
+                assert canvas_png(history_page) == dragged_png, "redo after a single drag did not restore exact dragged canvas pixels"
+            finally:
+                history_context.close()
+        check("A077 one complete drag gesture creates exactly one history action and undo/redo restore exact project state", single_drag_single_history_action, page)
+
+        def failed_legacy_migration_retry_and_idempotence():
+            migration_context, migration_page = fresh_page(browser)
+            try:
+                wait_app(migration_page)
+                migration_page.wait_for_timeout(650)
+                existing_snapshot = idb_snapshot(migration_page)
+                assert existing_snapshot["projects"], "fresh app did not create the existing project used for migration safety checks"
+                existing_project = project_without_updated(existing_snapshot["projects"][0])
+                existing_project_id = existing_snapshot["projects"][0]["id"]
+                existing_meta = {item["key"]: item["value"] for item in existing_snapshot["meta"]}
+                existing_last_active = existing_meta.get("last-active-project")
+                assert existing_last_active, "existing last-active meta value was not present"
+                seed_raw = migration_page.evaluate("""async () => {
+                  const { StudioStorage } = await import('/js/core/storage.mjs');
+                  const storage = await new StudioStorage().init();
+                  const existingAsset = { id: 'existing-asset-keep', blob: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }), mime: 'image/png', width: 10, height: 10, originalName: 'existing-keep.png', createdAt: new Date().toISOString() };
+                  await storage.putAsset(existingAsset);
+                  const canvas = document.createElement('canvas'); canvas.width = 12; canvas.height = 12;
+                  const ctx = canvas.getContext('2d'); ctx.fillStyle = '#c0392b'; ctx.fillRect(0, 0, 12, 12);
+                  const legacy = {
+                    ms_state: JSON.stringify({ q: { text: 'लेगसी स्थलांतर चाचणी मजकूर', cat: 'आजचा सुविचार' }, profile: { name: 'लेगसी चाचणी' } }),
+                    ms_form: JSON.stringify({ bdName: 'लेगसी नाव', invName1: 'लेगसी वर' }),
+                    ms_images: JSON.stringify({ p: canvas.toDataURL('image/png') })
+                  };
+                  for (const [key, value] of Object.entries(legacy)) localStorage.setItem(key, value);
+                  return legacy;
+                }""")
+                seed_info = {"state": seed_raw["ms_state"], "form": seed_raw["ms_form"], "images": seed_raw["ms_images"]}
+                before_failure_counts = idb_snapshot(migration_page)
+                assert len(before_failure_counts["projects"]) == len(existing_snapshot["projects"])
+                assert sorted(asset["id"] for asset in before_failure_counts["assets"]) == ["existing-asset-keep"]
+                failure = migration_page.evaluate("""async () => {
+                  const { migrateLegacyLocalStorage } = await import('/js/core/legacy-migration.mjs');
+                  const { StudioStorage } = await import('/js/core/storage.mjs');
+                  const storage = await new StudioStorage().init();
+                  const originalPut = IDBObjectStore.prototype.put;
+                  let writes = 0, aborted = false;
+                  IDBObjectStore.prototype.put = function (...args) {
+                    const request = originalPut.apply(this, args);
+                    writes += 1;
+                    if (writes === 2) {
+                      aborted = true;
+                      try { this.transaction.abort(); } catch (error) {}
+                    }
+                    return request;
+                  };
+                  let error = null;
+                  try {
+                    await migrateLegacyLocalStorage({ storage });
+                  } catch (caught) {
+                    error = caught && caught.message ? caught.message : String(caught);
+                  } finally {
+                    IDBObjectStore.prototype.put = originalPut;
+                  }
+                  return { error, writes, aborted };
+                }""")
+                assert failure["aborted"] and failure["writes"] >= 2 and failure["error"], f"IndexedDB transaction failure was not actually injected: {failure}"
+                after_failure = idb_snapshot(migration_page)
+                assert len(after_failure["projects"]) == len(existing_snapshot["projects"]), f"failed migration left partial projects: {[p['id'] for p in after_failure['projects']]}"
+                assert [p["id"] for p in after_failure["projects"]] == [p["id"] for p in existing_snapshot["projects"]], "failed migration replaced the existing project"
+                assert project_without_updated(after_failure["projects"][0]) == existing_project, "failed migration corrupted the existing project data"
+                assert sorted(asset["id"] for asset in after_failure["assets"]) == ["existing-asset-keep"], f"failed migration left partial assets: {after_failure['assets']}"
+                failure_meta = {item["key"]: item["value"] for item in after_failure["meta"]}
+                assert "legacy-migration-v2" not in failure_meta, "failed migration wrote its completion marker"
+                assert failure_meta.get("last-active-project") == existing_last_active, "failed migration changed existing metadata"
+                legacy_after_failure = migration_page.evaluate("() => ({ state: localStorage.getItem('ms_state'), form: localStorage.getItem('ms_form'), images: localStorage.getItem('ms_images') })")
+                assert legacy_after_failure == seed_info, "failed migration altered original legacy localStorage keys"
+
+                retry = migration_page.evaluate("""async () => {
+                  const { migrateLegacyLocalStorage } = await import('/js/core/legacy-migration.mjs');
+                  const { StudioStorage } = await import('/js/core/storage.mjs');
+                  const storage = await new StudioStorage().init();
+                  const migrated = await migrateLegacyLocalStorage({ storage });
+                  return migrated.map((project) => ({
+                    id: project.id, studioId: project.studioId, title: project.title,
+                    template: project.content.template, migratedFromLegacy: project.content.migratedFromLegacy,
+                    assetIds: project.content.assetIds, legacyText: project.content.state.q.text,
+                    layers: project.document.layers.length
+                  }));
+                }""")
+                assert len(retry) == 4, f"retry did not migrate four studio projects: {len(retry)}"
+                assert {project["studioId"] for project in retry} == {"quote", "biodata", "invitation", "business"}, f"migrated studio set is wrong: {retry}"
+                assert all(project["migratedFromLegacy"] and project["template"] == "legacy" and project["legacyText"] == "लेगसी स्थलांतर चाचणी मजकूर" and project["layers"] > 0 for project in retry), f"migrated projects are incomplete: {retry}"
+                migrated_asset_ids = {project["assetIds"]["p"] for project in retry}
+                assert len(migrated_asset_ids) == 1 and next(iter(migrated_asset_ids)).startswith("legacy-p-"), f"migrated projects do not share one consistent photo asset: {migrated_asset_ids}"
+                retry_asset_id = next(iter(migrated_asset_ids))
+                after_retry = idb_snapshot(migration_page)
+                assert len(after_retry["projects"]) == len(existing_snapshot["projects"]) + 4, f"retry did not keep existing and migrated projects: {len(after_retry['projects'])}"
+                assert existing_project_id in [project["id"] for project in after_retry["projects"]]
+                assert project_without_updated(next(project for project in after_retry["projects"] if project["id"] == existing_project_id)) == existing_project, "retry corrupted existing project"
+                retry_assets = {asset["id"]: asset for asset in after_retry["assets"]}
+                assert set(retry_assets) == {"existing-asset-keep", retry_asset_id}, f"retry assets inconsistent: {set(retry_assets)}"
+                assert retry_assets[retry_asset_id]["blobIsBlob"] and retry_assets[retry_asset_id]["size"] > 0 and retry_assets[retry_asset_id]["mime"] == "image/png", f"migrated asset is invalid: {retry_assets[retry_asset_id]}"
+                retry_meta = {item["key"]: item["value"] for item in after_retry["meta"]}
+                marker = retry_meta.get("legacy-migration-v2")
+                assert marker and sorted(marker["projects"]) == sorted(project["id"] for project in retry) and marker["migratedAssetSlots"] == ["p"], f"migration marker invalid: {marker}"
+                assert retry_meta.get("last-active-project") == existing_last_active
+                legacy_after_retry = migration_page.evaluate("() => ({ state: localStorage.getItem('ms_state'), form: localStorage.getItem('ms_form'), images: localStorage.getItem('ms_images') })")
+                assert legacy_after_retry == seed_info, "successful migration altered original legacy localStorage keys"
+
+                repeat = migration_page.evaluate("""async () => {
+                  const { migrateLegacyLocalStorage } = await import('/js/core/legacy-migration.mjs');
+                  const { StudioStorage } = await import('/js/core/storage.mjs');
+                  const storage = await new StudioStorage().init();
+                  return (await migrateLegacyLocalStorage({ storage })).length;
+                }""")
+                assert repeat == 0, f"repeated migration returned {repeat} projects instead of being idempotent"
+                after_repeat = idb_snapshot(migration_page)
+                assert len(after_repeat["projects"]) == len(after_retry["projects"]), "repeated migration duplicated projects"
+                assert sorted(project["id"] for project in after_repeat["projects"]) == sorted(project["id"] for project in after_retry["projects"]), "repeated migration changed project ids"
+                assert sorted(asset["id"] for asset in after_repeat["assets"]) == sorted(asset["id"] for asset in after_retry["assets"]), "repeated migration changed assets"
+                repeat_meta = {item["key"]: item["value"] for item in after_repeat["meta"]}
+                assert repeat_meta.get("legacy-migration-v2") == marker, "repeated migration rewrote the completion marker"
+                legacy_after_repeat = migration_page.evaluate("() => ({ state: localStorage.getItem('ms_state'), form: localStorage.getItem('ms_form'), images: localStorage.getItem('ms_images') })")
+                assert legacy_after_repeat == seed_info, "repeated migration altered original legacy localStorage keys"
+            finally:
+                migration_context.close()
+        check("A085 failed legacy IndexedDB migration is atomic, retryable, idempotent and keeps legacy keys intact", failed_legacy_migration_retry_and_idempotence, page)
+
         def projects_storage():
             before_count = page.locator("#projectSelect option").count()
             page.locator("#btnNewProject").click()
@@ -1103,6 +1709,591 @@ def main():
             assert abs((dimensions[0] / dimensions[1]) - (210 / 297)) <= 0.001, f"A4 aspect ratio is incorrect: {dimensions}"
             assert page.locator("#printImg").get_attribute("src").startswith("blob:")
         check("A090 A4 print output has valid PNG bytes, exact A4 dimensions, aspect ratio and rendered content", print_image_integrity, page)
+
+        def print_to_pdf_workflow():
+            print_context, print_page = fresh_page(browser)
+            try:
+                wait_app(print_page)
+                print_page.locator('.tabs [data-tab="biodata"]').click()
+                expect(print_page.locator('.tabs [data-tab="biodata"]')).to_have_class(re.compile(r"\bactive\b"))
+                print_page.locator("#bdSample").click()
+                print_page.wait_for_timeout(350)
+                expect(print_page.locator("#canvasSizeLabel")).to_contain_text("1240 × 1754")
+                with print_page.expect_download(timeout=10000) as download_info:
+                    print_page.locator("#btnDownload").click()
+                reference_png = Path(download_info.value.path()).read_bytes()
+                png_idat(reference_png)
+                ref_w, ref_h, ref_pixels = png_rgba_pixels(reference_png)
+                assert (ref_w, ref_h) == (1240, 1754), f"unexpected biodata A4 canvas size: {(ref_w, ref_h)}"
+                # Stub only the native dialog; the app still builds the real print image through its production export path.
+                print_page.evaluate("() => { window.__printCalls = 0; window.print = () => { window.__printCalls += 1; }; }")
+                print_page.locator("#btnPrint").click()
+                print_page.wait_for_function("() => window.__printCalls === 1", timeout=10000)
+                print_page.wait_for_function("() => { const img = document.querySelector('#printImg'); return img && img.src.startsWith('blob:') && img.complete && img.naturalWidth > 0; }", timeout=15000)
+                print_info = print_page.locator("#printImg").evaluate("""async (img) => {
+                  const blob = await (await fetch(img.src)).blob();
+                  const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsDataURL(blob);
+                  });
+                  const bytes = new Uint8Array(await blob.arrayBuffer());
+                  const canvas = document.createElement('canvas');
+                  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+                  const context = canvas.getContext('2d', { willReadFrequently: true });
+                  context.drawImage(img, 0, 0);
+                  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+                  let nonWhite = 0;
+                  for (let i = 0; i < pixels.length; i += 4) {
+                    if (pixels[i] < 248 || pixels[i + 1] < 248 || pixels[i + 2] < 248) nonWhite++;
+                  }
+                  return { dataUrl, width: img.naturalWidth, height: img.naturalHeight, mime: blob.type, size: blob.size, signature: Array.from(bytes.slice(0, 8)), nonWhite };
+                }""")
+                assert print_info["mime"] == "image/png" and print_info["size"] > 10000, f"print image blob invalid: {print_info}"
+                assert print_info["signature"] == [137, 80, 78, 71, 13, 10, 26, 10], "print image is not a PNG"
+                assert (print_info["width"], print_info["height"]) == (1240, 1754), f"print image dimensions are wrong: {print_info}"
+                assert print_info["nonWhite"] > 10000, f"print image appears blank: {print_info}"
+                print_png = base64.b64decode(print_info["dataUrl"].split(",", 1)[1])
+                png_idat(print_png)
+                png_w, png_h, png_pixels = png_rgba_pixels(print_png)
+                assert (png_w, png_h) == (1240, 1754)
+                assert png_pixels == ref_pixels, "print image pixels differ from the actual exported artwork"
+
+                print_page.emulate_media(media="print")
+                print_page.wait_for_timeout(120)
+                layout = print_page.evaluate("""() => {
+                  const area = document.querySelector('#printArea');
+                  const img = document.querySelector('#printImg');
+                  const visibleBodyChildren = [...document.body.children]
+                    .filter((el) => getComputedStyle(el).display !== 'none' && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE')
+                    .map((el) => el.id || el.tagName);
+                  const areaStyle = getComputedStyle(area);
+                  const imgStyle = getComputedStyle(img);
+                  const rect = img.getBoundingClientRect();
+                  return {
+                    visibleBodyChildren, areaDisplay: areaStyle.display, areaVisibility: areaStyle.visibility,
+                    imgVisibility: imgStyle.visibility, imgObjectFit: imgStyle.objectFit,
+                    imgRect: [rect.left, rect.top, rect.width, rect.height],
+                    viewport: [window.innerWidth, window.innerHeight],
+                    natural: [img.naturalWidth, img.naturalHeight]
+                  };
+                }""")
+                assert layout["visibleBodyChildren"] == ["printArea"], f"print CSS left other content visible: {layout}"
+                assert layout["areaDisplay"] == "grid" and layout["areaVisibility"] == "visible" and layout["imgVisibility"] == "visible", f"print area or image hidden: {layout}"
+                assert layout["natural"] == [1240, 1754]
+                left, top, width, height = layout["imgRect"]
+                viewport_w, viewport_h = layout["viewport"]
+                assert width > 100 and height > 100, f"print image has no layout box: {layout}"
+                assert left >= -1 and top >= -1 and left + width <= viewport_w + 1 and top + height <= viewport_h + 1, f"print image overflows print viewport: {layout}"
+                assert abs((width / height) - (1240 / 1754)) <= 0.005, f"print image aspect ratio changed: {layout}"
+
+                pdf = print_page.pdf(format="A4", print_background=True)
+                assert len(pdf) > 20000, f"generated PDF is too small: {len(pdf)}"
+                assert pdf.startswith(b"%PDF-"), "generated document is not a PDF"
+                assert b"%%EOF" in pdf[-1024:], "generated PDF is truncated"
+                media_box = re.search(rb"/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]", pdf)
+                assert media_box, "generated PDF has no MediaBox"
+                page_w, page_h = float(media_box.group(3)), float(media_box.group(4))
+                assert abs(page_w - 595.28) <= 1.5 and abs(page_h - 841.89) <= 1.5, f"PDF page is not A4: {(page_w, page_h)}"
+                page_count = len(re.findall(rb"/Type\s*/Page\b(?!s)", pdf))
+                assert page_count == 1, f"single-card print unexpectedly produced {page_count} pages"
+                assert re.search(rb"/Subtype\s*/Image", pdf), "generated PDF has no embedded image XObject"
+                pdf_width = re.search(rb"/Width\s+(\d+)", pdf)
+                pdf_height = re.search(rb"/Height\s+(\d+)", pdf)
+                assert pdf_width and pdf_height, "embedded PDF image has no dimensions"
+                pdf_w, pdf_h = int(pdf_width.group(1)), int(pdf_height.group(1))
+                assert pdf_w >= 1000 and pdf_h >= 1400 and abs((pdf_w / pdf_h) - (1240 / 1754)) <= 0.01, f"embedded PDF image dimensions invalid: {(pdf_w, pdf_h)}"
+                if layout["imgObjectFit"] not in ("contain", "fill"):
+                    raise AssertionError(f"unexpected print object-fit: {layout['imgObjectFit']}")
+                print_page.emulate_media(media="screen")
+            finally:
+                print_context.close()
+        check("A026 real print-to-PDF workflow produces A4 PDF bytes with embedded rendered image and print-only CSS", print_to_pdf_workflow, page)
+
+        def multiline_line_spacing():
+            spacing_context, spacing_page = fresh_page(browser)
+            try:
+                wait_app(spacing_page)
+                spacing_page.locator("#qText").fill("")
+                spacing_page.wait_for_timeout(650)
+                wait_frames(spacing_page)
+                empty_png = canvas_png(spacing_page)
+                text = "क ख ग\nच छ ज\nट ठ ड"
+                spacing_page.locator("#qText").fill(text)
+                spacing_page.wait_for_timeout(700)
+                wait_frames(spacing_page)
+                lines_png = canvas_png(spacing_page)
+                changed, bbox = pixel_diff_bbox(empty_png, lines_png)
+                assert changed > 100 and bbox, f"multiline quote did not render pixels: {changed}"
+                width, height, first_pixels = png_rgba_pixels(empty_png)
+                _, _, second_pixels = png_rgba_pixels(lines_png)
+                rows = []
+                for y in range(height):
+                    count = 0
+                    row_start = y * width * 4
+                    for x in range(width):
+                        offset = row_start + x * 4
+                        if first_pixels[offset:offset + 4] != second_pixels[offset:offset + 4]:
+                            count += 1
+                    if count > 2:
+                        rows.append(y)
+                bands = []
+                for y in rows:
+                    if not bands or y > bands[-1][1] + 1:
+                        bands.append([y, y])
+                    else:
+                        bands[-1][1] = y
+                assert len(bands) == 3, f"expected three rendered line bands, found {bands}"
+                assert bands[0][1] < bands[1][0] and bands[1][1] < bands[2][0], f"rendered lines are not separated: {bands}"
+                layout = spacing_page.evaluate("""async () => {
+                  const { layoutText } = await import('/js/core/text-layout.mjs');
+                  const id = document.querySelector('#projectSelect').value;
+                  const project = await new Promise((resolve, reject) => {
+                    const request = indexedDB.open('marathi-design-studio');
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => {
+                      const db = request.result;
+                      const get = db.transaction('projects', 'readonly').objectStore('projects').get(id);
+                      get.onerror = () => reject(get.error);
+                      get.onsuccess = () => { db.close(); resolve(get.result); };
+                    };
+                  });
+                  const layer = project.document.layers.find((item) => item.id === 'quote-text');
+                  const ctx = document.createElement('canvas').getContext('2d');
+                  await document.fonts.ready;
+                  const scaled = { ...layer, fontSize: Number(layer.fontSize) * (Number(project.design.fontScale) || 1) };
+                  const result = layoutText(ctx, scaled, { minFontSize: layer.minFontSize || 12 });
+                  return { lines: result.lines, lineHeight: result.lineHeight, requiredHeight: result.requiredHeight, overflow: result.overflow, layer: { x: layer.x, y: layer.y, width: layer.width, height: layer.height } };
+                }""")
+                assert layout["lines"] == text.split("\n") and len(layout["lines"]) == 3, f"real layoutText did not preserve three lines: {layout}"
+                centers = [(top + bottom) / 2 for top, bottom in bands]
+                pitch_one = centers[1] - centers[0]
+                pitch_two = centers[2] - centers[1]
+                assert abs(pitch_one - layout["lineHeight"]) <= 3.0 and abs(pitch_two - layout["lineHeight"]) <= 3.0, f"rendered line pitch differs from layoutText lineHeight {layout['lineHeight']}: bands={bands}, centers={centers}"
+                for index in range(len(bands) - 1):
+                    gap = bands[index + 1][0] - bands[index][1] - 1
+                    assert gap >= 1, f"rendered lines have no gap between bands: {bands}"
+                for top, bottom in bands:
+                    assert (bottom - top + 1) <= layout["lineHeight"], f"rendered line band is taller than the line pitch: band={top}-{bottom}, pitch={layout['lineHeight']}"
+                bounds = layout["layer"]
+                assert bbox[0] >= bounds["x"] - 20 and bbox[1] >= bounds["y"] - 20 and bbox[2] <= bounds["x"] + bounds["width"] + 20 and bbox[3] <= bounds["y"] + bounds["height"] + 20, f"multiline text rendered outside its layer: {bbox} vs {bounds}"
+            finally:
+                spacing_context.close()
+        check("A102 multiline content renders three separated line bands at real layoutText line pitch", multiline_line_spacing, page)
+
+        OVERSIZED = "श्री गणेश किराणा स्टोअर्स आणि सुपरमार्केट औरंगाबाद "
+
+        def overflow_warning_for(studio):
+            overflow_context, overflow_page = fresh_page(browser)
+            try:
+                wait_app(overflow_page)
+                wait_frames(overflow_page)
+                before_png = canvas_png(overflow_page)
+                if studio == "biodata":
+                    overflow_page.locator('.tabs [data-tab="biodata"]').click()
+                    expect(overflow_page.locator('.tabs [data-tab="biodata"]')).to_have_class(re.compile(r"\bactive\b"))
+                    overflow_page.wait_for_timeout(200)
+                    wait_frames(overflow_page)
+                    before_png = canvas_png(overflow_page)
+                    overflow_page.locator("#bdName").fill(OVERSIZED * 80)
+                elif studio == "invitation":
+                    overflow_page.locator('.tabs [data-tab="invite"]').click()
+                    expect(overflow_page.locator('.tabs [data-tab="invite"]')).to_have_class(re.compile(r"\bactive\b"))
+                    overflow_page.wait_for_timeout(200)
+                    wait_frames(overflow_page)
+                    before_png = canvas_png(overflow_page)
+                    overflow_page.locator("#invName1").fill(OVERSIZED * 80)
+                elif studio == "business":
+                    overflow_page.locator('.tabs [data-tab="business"]').click()
+                    expect(overflow_page.locator('.tabs [data-tab="business"]')).to_have_class(re.compile(r"\bactive\b"))
+                    overflow_page.wait_for_timeout(200)
+                    wait_frames(overflow_page)
+                    before_png = canvas_png(overflow_page)
+                    overflow_page.locator("#bizDesc").fill(OVERSIZED * 260)
+                else:
+                    raise AssertionError(f"unsupported overflow studio: {studio}")
+                overflow_page.wait_for_timeout(800)
+                wait_frames(overflow_page)
+                after_png = canvas_png(overflow_page)
+                changed, _ = pixel_diff_bbox(before_png, after_png)
+                assert changed > 100, f"{studio} overflow text did not change rendered canvas pixels"
+                expect(overflow_page.locator("#saveStatus")).to_be_visible()
+                expect(overflow_page.locator("#saveStatus")).to_contain_text("काही मजकूर चौकटीत पूर्ण बसत नाही.")
+                assert overflow_page.locator("#saveStatus").get_attribute("data-state") == "warning", "overflow warning did not set warning state"
+                expect(overflow_page.locator("#layerHelp")).to_be_visible()
+                expect(overflow_page.locator("#layerHelp")).to_have_text("अक्षरांचा आकार कमी करा किंवा मजकूर थोडक्यात लिहा.")
+            finally:
+                overflow_context.close()
+
+        def biodata_overflow_warning():
+            overflow_warning_for("biodata")
+        check("A103 biodata overflow is surfaced with visible warning text and warning state", biodata_overflow_warning, page)
+
+        def invitation_overflow_warning():
+            overflow_warning_for("invitation")
+        check("A104 invitation overflow is surfaced with visible warning text and warning state", invitation_overflow_warning, page)
+
+        def business_overflow_warning():
+            overflow_warning_for("business")
+        check("A105 business description overflow is surfaced with visible warning text and warning state", business_overflow_warning, page)
+
+        def export_refuses_overflow_in_all_studios():
+            expected_sizes = {"quote": (1080, 1080), "biodata": (1240, 1754), "invitation": (1080, 1920), "business": (1080, 1080)}
+            for studio in ("quote", "biodata", "invitation", "business"):
+                export_context, export_page = fresh_page(browser)
+                try:
+                    wait_app(export_page)
+                    if studio == "quote":
+                        export_page.locator("#addTextLayer").click()
+                        expect(export_page.locator("#layerText")).to_be_enabled()
+                        export_page.locator("#layerText").fill(OVERSIZED * 120)
+                    elif studio == "biodata":
+                        export_page.locator('.tabs [data-tab="biodata"]').click()
+                        expect(export_page.locator('.tabs [data-tab="biodata"]')).to_have_class(re.compile(r"\bactive\b"))
+                        export_page.locator("#bdName").fill(OVERSIZED * 80)
+                    elif studio == "invitation":
+                        export_page.locator('.tabs [data-tab="invite"]').click()
+                        expect(export_page.locator('.tabs [data-tab="invite"]')).to_have_class(re.compile(r"\bactive\b"))
+                        export_page.locator("#invName1").fill(OVERSIZED * 80)
+                    else:
+                        export_page.locator('.tabs [data-tab="business"]').click()
+                        expect(export_page.locator('.tabs [data-tab="business"]')).to_have_class(re.compile(r"\bactive\b"))
+                        export_page.locator("#bizDesc").fill(OVERSIZED * 260)
+                    export_page.wait_for_timeout(800)
+                    wait_frames(export_page)
+                    expect(export_page.locator("#saveStatus")).to_contain_text("काही मजकूर चौकटीत पूर्ण बसत नाही.")
+                    downloads = []
+                    export_page.on("download", lambda download: downloads.append(download))
+                    export_page.locator("#btnDownload").click()
+                    expect(export_page.locator("#toast")).to_have_class(re.compile(r"\bshow\b"), timeout=5000)
+                    expect(export_page.locator("#toast")).to_contain_text("HD इमेज तयार करता आली नाही.")
+                    export_page.wait_for_timeout(300)
+                    assert not downloads, f"{studio} exported a PNG despite text overflow"
+                    if studio == "quote":
+                        export_page.locator("#layerText").fill("छोटा मजकूर")
+                    elif studio == "biodata":
+                        export_page.locator("#bdName").fill("सचिन पाटील")
+                    elif studio == "invitation":
+                        export_page.locator("#invName1").fill("सचिन पाटील")
+                    else:
+                        export_page.locator("#bizDesc").fill("ताजा माल, घरपोच सेवा.")
+                    export_page.wait_for_timeout(800)
+                    with export_page.expect_download(timeout=15000) as download_info:
+                        export_page.locator("#btnDownload").click()
+                    data = Path(download_info.value.path()).read_bytes()
+                    png_idat(data)
+                    width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+                    assert (width, height) == expected_sizes[studio], f"{studio} valid export size is wrong: {(width, height)}"
+                    assert len(data) > 10000, f"{studio} valid export is unexpectedly small: {len(data)}"
+                finally:
+                    export_context.close()
+        check("A106 overlong content never exports silently and valid shortened text exports in all four studios", export_refuses_overflow_in_all_studios, page)
+
+        def fonts_loaded_before_layout_measurements():
+            font_context, font_page = fresh_page(browser, init_scripts=["""
+              (() => {
+                const declared = ["Tiro Devanagari Marathi", "Rozha One", "Yatra One", "Kalam", "Noto Sans Devanagari"];
+                window.__fontEvidence = { loads: [], measurements: [], seen: {} };
+                const originalLoad = document.fonts && document.fonts.load ? document.fonts.load.bind(document.fonts) : null;
+                if (originalLoad) {
+                  document.fonts.load = function (font, text) {
+                    const entry = { font: String(font || ''), text: String(text || '') };
+                    window.__fontEvidence.loads.push(entry);
+                    const result = originalLoad(font, text);
+                    result.then((faces) => { entry.loaded = (faces || []).some((face) => face.status === 'loaded'); });
+                    return result;
+                  };
+                }
+                const originalMeasure = CanvasRenderingContext2D.prototype.measureText;
+                CanvasRenderingContext2D.prototype.measureText = function (text) {
+                  const font = this.font || '';
+                  const match = /\\d+px\\s+(?:"([^"]+)"|'([^']+)'|([^,\\s]+))/.exec(font);
+                  const family = match ? (match[1] || match[2] || match[3]) : null;
+                  if (family && declared.includes(family)) {
+                    const loaded = [...document.fonts].some((face) => face.family.replace(/^["']|["']$/g, '') === family && face.status === 'loaded');
+                    const key = family + '|' + loaded;
+                    if (!window.__fontEvidence.seen[key]) {
+                      window.__fontEvidence.seen[key] = true;
+                      window.__fontEvidence.measurements.push({ family, font, loaded });
+                    }
+                  }
+                  return originalMeasure.apply(this, arguments);
+                };
+              })();
+            """])
+            try:
+                wait_app(font_page)
+                font_page.wait_for_timeout(300)
+                initial_evidence = font_page.evaluate("window.__fontEvidence")
+                assert initial_evidence["measurements"], "no real canvas text measurements were recorded"
+                assert all(entry["loaded"] for entry in initial_evidence["measurements"]), f"layout measured a declared font before it was loaded: {initial_evidence['measurements']}"
+                assert any(entry["family"] == "Tiro Devanagari Marathi" and entry["loaded"] for entry in initial_evidence["measurements"]), f"startup font was never measured after loading: {initial_evidence['measurements']}"
+                assert any("Tiro Devanagari Marathi" in entry["font"] and entry.get("loaded") for entry in initial_evidence["loads"]), f"startup font was not explicitly loaded before use: {initial_evidence['loads']}"
+                before_png = canvas_png(font_page)
+                font_page.locator('#fonts [data-f="Kalam"]').click()
+                expect(font_page.locator('#fonts [data-f="Kalam"]')).to_have_class(re.compile(r"\bactive\b"), timeout=10000)
+                font_page.wait_for_timeout(250)
+                wait_frames(font_page)
+                after_png = canvas_png(font_page)
+                changed, _ = pixel_diff_bbox(before_png, after_png)
+                assert changed > 100, "selecting Kalam did not change rendered text pixels"
+                switched_evidence = font_page.evaluate("window.__fontEvidence")
+                assert all(entry["loaded"] for entry in switched_evidence["measurements"]), f"layout measured a declared font before it was loaded after font switch: {switched_evidence['measurements']}"
+                assert any(entry["family"] == "Kalam" and entry["loaded"] for entry in switched_evidence["measurements"]), f"Kalam was measured before loading or never measured: {switched_evidence['measurements']}"
+                assert any("Kalam" in entry["font"] and entry.get("loaded") for entry in switched_evidence["loads"]), f"Kalam was not explicitly loaded before layout: {switched_evidence['loads']}"
+                assert font_page.evaluate("() => document.fonts.check('400 24px \"Kalam\"', 'मराठी')"), "Kalam face is not actually available in document.fonts"
+            finally:
+                font_context.close()
+        check("A107 fonts are loaded before final canvas layout measurements at startup and after font switching", fonts_loaded_before_layout_measurements, page)
+
+        theme_reference_cache = {}
+
+        def theme_reference_data():
+            if "data" in theme_reference_cache:
+                return theme_reference_cache["data"]
+            theme_context, theme_page = fresh_page(browser)
+            try:
+                theme_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=20000)
+                legacy_source = Path("legacy/index.legacy.html").read_text(encoding="utf-8")
+                start = legacy_source.index("/* ---- Decorative primitives ---- */")
+                end = legacy_source.index("function textColor(t)", start)
+                theme_code = legacy_source[start:end]
+                data = theme_page.evaluate("""async (themeCode) => {
+                  const { drawThemeBackground } = await import('/js/core/theme-renderer.mjs');
+                  const themes = ['paithani', 'peshwai', 'warli', 'bhakti', 'sahyadri', 'mumbai'];
+                  const sizes = [['square', 1080, 1080], ['story', 1080, 1920]];
+                  const results = {};
+                  for (const [sizeKey, w, h] of sizes) {
+                    let legacyKeys = null;
+                    for (const theme of themes) {
+                      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+                      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                      const project = { design: { theme, sizeKey, fontScale: 1, stickers: true, watermark: false, bgDark: true, bgOverlay: 0.45, font: 'Tiro Devanagari Marathi', color: '#ffffff' }, document: { size: { width: w, height: h } } };
+                      drawThemeBackground(ctx, project, {});
+                      const modularData = canvas.toDataURL('image/png');
+                      const pixels = ctx.getImageData(0, 0, w, h).data;
+                      const colors = new Set(); let sampledOpaque = 0;
+                      for (let i = 0; i < pixels.length; i += 4 * 53) {
+                        if (pixels[i + 3] > 0) sampledOpaque += 1;
+                        colors.add(`${pixels[i]},${pixels[i + 1]},${pixels[i + 2]},${pixels[i + 3]}`);
+                        if (colors.size > 500) break;
+                      }
+                      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))).map((b) => b.toString(16).padStart(2, '0')).join('');
+                      let match = null;
+                      if (theme !== 'mumbai') {
+                        const legacyCanvas = document.createElement('canvas'); legacyCanvas.width = w; legacyCanvas.height = h;
+                        const legacyCtx = legacyCanvas.getContext('2d');
+                        const legacyState = { theme, size: sizeKey, stickers: true, watermark: false, bgDark: true, bgOverlay: 0.45, fontScale: 1, font: 'Tiro Devanagari Marathi', color: '#ffffff' };
+                        const legacyImages = { bg: null };
+                        const drawImageCover = () => {};
+                        const buildLegacyTheme = new Function('ctx', 'S', 'IMG', 'drawImageCover', themeCode + ' return THEME;');
+                        const legacyTheme = buildLegacyTheme(legacyCtx, legacyState, legacyImages, drawImageCover);
+                        if (legacyKeys === null) legacyKeys = Object.keys(legacyTheme);
+                        if (legacyTheme[theme] && typeof legacyTheme[theme].bg === 'function') legacyTheme[theme].bg(w, h);
+                        const legacyData = legacyCanvas.toDataURL('image/png');
+                        match = legacyData === modularData;
+                        if (!match) {
+                          const a = ctx.getImageData(0, 0, w, h).data, b = legacyCtx.getImageData(0, 0, w, h).data;
+                          let differing = 0;
+                          for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) differing += 1;
+                          match = { equal: false, differing };
+                        }
+                      }
+                      results[`${theme}:${sizeKey}`] = { match, digest, nonBlank: sampledOpaque > 1000, colors: colors.size, legacyAvailable: theme !== 'mumbai', legacyKeys: legacyKeys ? [...legacyKeys] : null };
+                    }
+                  }
+                  return results;
+                }""", theme_code)
+                theme_reference_cache["data"] = data
+                for key, value in data.items():
+                    match = value["match"]
+                    print(f"THEME PIXELS {key}: match={match} colors={value['colors']} sha256={value['digest'][:16]}...")
+                return data
+            finally:
+                theme_context.close()
+
+        def theme_matches_legacy(theme):
+            data = theme_reference_data()
+            for size_key in ("square", "story"):
+                row = data[f"{theme}:{size_key}"]
+                assert row["legacyAvailable"], f"legacy {theme} theme was not found"
+                match = row["match"]
+                assert match is True, f"{theme} {size_key} canvas differs from preserved legacy renderer: {match}; digest={row['digest']}"
+                assert row["nonBlank"] and row["colors"] > 5, f"{theme} render appears blank: {row}"
+
+        def paithani_reference():
+            theme_matches_legacy("paithani")
+        check("A044 Paithani rendering matches the preserved legacy reference canvas pixels", paithani_reference, page)
+
+        def peshwai_reference():
+            theme_matches_legacy("peshwai")
+        check("A045 Peshwai rendering matches the preserved legacy reference canvas pixels", peshwai_reference, page)
+
+        def warli_reference():
+            theme_matches_legacy("warli")
+        check("A046 Warli rendering matches the preserved legacy reference canvas pixels", warli_reference, page)
+
+        def bhakti_reference():
+            theme_matches_legacy("bhakti")
+        check("A047 Bhakti rendering matches the preserved legacy reference canvas pixels", bhakti_reference, page)
+
+        def sahyadri_reference():
+            theme_matches_legacy("sahyadri")
+        check("A048 Sahyadri rendering matches the preserved legacy reference canvas pixels", sahyadri_reference, page)
+
+        def mumbai_distinct_working_renderer():
+            data = theme_reference_data()
+            for size_key in ("square", "story"):
+                row = data[f"mumbai:{size_key}"]
+                assert row["nonBlank"] and row["colors"] > 20, f"Mumbai render is blank or nearly flat: {row}"
+                assert "mumbai" not in (row["legacyKeys"] or []), "legacy theme table unexpectedly contains mumbai"
+                for other in ("paithani", "peshwai", "warli", "bhakti", "sahyadri", "photo"):
+                    if f"{other}:{size_key}" in data:
+                        assert row["digest"] != data[f"{other}:{size_key}"]["digest"], f"Mumbai {size_key} output is identical to {other}"
+            ui_context, ui_page = fresh_page(browser)
+            try:
+                wait_app(ui_page)
+                ui_page.locator('#themes [data-t="paithani"]').click()
+                expect(ui_page.locator('#themes [data-t="paithani"]')).to_have_class(re.compile(r"\bactive\b"))
+                wait_frames(ui_page)
+                before_png = canvas_png(ui_page)
+                ui_page.locator('#themes [data-t="mumbai"]').click()
+                expect(ui_page.locator('#themes [data-t="mumbai"]')).to_have_class(re.compile(r"\bactive\b"))
+                wait_frames(ui_page)
+                after_png = canvas_png(ui_page)
+                changed, _ = pixel_diff_bbox(before_png, after_png)
+                assert changed > 1000, f"selecting Mumbai theme did not change the working canvas: {changed} pixels"
+            finally:
+                ui_context.close()
+        check("A050 Mumbai has a distinct working renderer and changes the live canvas", mumbai_distinct_working_renderer, page)
+
+        def three_step_workflow_end_to_end():
+            step_context, step_page = fresh_page(browser)
+            try:
+                wait_app(step_page)
+                assert step_page.locator("#step1").evaluate("el => el.classList.contains('active')"), "step 1 is not active at start"
+                assert not step_page.locator("#step2").evaluate("el => el.classList.contains('active')")
+                assert not step_page.locator("#step3").evaluate("el => el.classList.contains('active')")
+                quote_text = "तीन पायऱ्यांची पूर्ण चाचणी"
+                step_page.locator("#qText").fill(quote_text)
+                expect(step_page.locator("#qText")).to_have_value(quote_text)
+                step_page.locator('#themes [data-t="warli"]').click()
+                expect(step_page.locator('#themes [data-t="warli"]')).to_have_class(re.compile(r"\bactive\b"))
+                wait_frames(step_page)
+                assert step_page.locator("#step1").evaluate("el => el.classList.contains('active')") and step_page.locator("#step2").evaluate("el => el.classList.contains('active')"), "step 2 did not activate after design selection"
+                assert not step_page.locator("#step3").evaluate("el => el.classList.contains('active')")
+                with step_page.expect_download(timeout=15000) as download_info:
+                    step_page.locator("#btnDownload").click()
+                data = Path(download_info.value.path()).read_bytes()
+                png_idat(data)
+                assert download_info.value.suggested_filename.endswith(".png") and len(data) > 10000
+                expect(step_page.locator("#toast")).to_contain_text("HD इमेज तयार")
+                assert step_page.locator("#step1").evaluate("el => el.classList.contains('active')") and step_page.locator("#step2").evaluate("el => el.classList.contains('active')") and step_page.locator("#step3").evaluate("el => el.classList.contains('active')"), "step 3 did not activate after download"
+                assert step_page.locator("#saveStatus").get_attribute("data-state") != "error"
+            finally:
+                step_context.close()
+        check("A119 full three-step workflow works from information entry to design choice to real PNG download", three_step_workflow_end_to_end, page)
+
+        def fixed_clock_script(iso_timestamp):
+            return """
+              (() => {
+                const fixed = new Date(%s).getTime();
+                const RealDate = Date;
+                class FixedDate extends RealDate {
+                  constructor(...args) { if (args.length === 0) super(fixed); else super(...args); }
+                  static now() { return fixed; }
+                }
+                window.Date = FixedDate;
+              })();
+            """ % repr(iso_timestamp).replace("'", '"')
+
+        def festival_banner_state(festival_page):
+            return festival_page.evaluate("""() => {
+              const strip = document.querySelector('#festivalStrip');
+              return { hidden: strip.hidden, inlineDisplay: strip.style.display, computedDisplay: getComputedStyle(strip).display, text: strip.innerText, html: strip.innerHTML };
+            }""")
+
+        def festival_reminders_controlled_clock():
+            scenarios = [
+                ("2026-01-14T12:00:00+05:30", True, ["आज", "मकर संक्रांत"], False),
+                ("2026-01-04T12:00:00+05:30", True, ["मकर संक्रांत", "अजून १० दिवसांवर"], False),
+                ("2026-01-03T12:00:00+05:30", False, [], False),
+                ("2026-12-27T12:00:00+05:30", True, ["नवीन वर्ष", "अजून ५ दिवसांवर"], False),
+            ]
+            for timestamp, should_show, expected_parts, click_cta in scenarios:
+                festival_context, festival_page = fresh_page(browser, timezone_id="Asia/Kolkata", init_scripts=[fixed_clock_script(timestamp)])
+                try:
+                    wait_app(festival_page)
+                    state = festival_banner_state(festival_page)
+                    if should_show:
+                        assert not state["hidden"] and state["inlineDisplay"] == "block" and state["computedDisplay"] != "none", f"festival banner hidden for controlled date {timestamp}: {state}"
+                        for part in expected_parts:
+                            assert part in state["text"], f"festival banner for {timestamp} is missing {part!r}: {state['text']}"
+                        if click_cta:
+                            festival_page.locator("#festivalQuote").click()
+                            expect(festival_page.locator('.tabs [data-tab="quote"]')).to_have_class(re.compile(r"\bactive\b"))
+                            expect(festival_page.locator('#qCats [data-category="मकर संक्रांत"]')).to_have_class(re.compile(r"\bactive\b"))
+                            assert festival_page.locator("#qText").input_value().strip(), "festival CTA did not load a quote"
+                    else:
+                        assert state["hidden"] and state["inlineDisplay"] == "none" and state["computedDisplay"] == "none", f"festival banner should be hidden for controlled date {timestamp}: {state}"
+                        assert not state["text"].strip(), f"hidden festival banner still contains text: {state}"
+                finally:
+                    festival_context.close()
+        check("A120 festival reminders respect exact dates, ten-day boundary and year rollover under a controlled clock", festival_reminders_controlled_clock, page)
+
+        def install_prompt_accept_cancel_and_dismissal():
+            install_context, install_page = fresh_page(browser)
+            try:
+                wait_app(install_page)
+                assert "show" not in (install_page.locator("#installBanner").get_attribute("class") or ""), "install banner shown without beforeinstallprompt"
+                install_page.evaluate("""() => {
+                  window.__installPromptEvidence = { calls: 0, events: [] };
+                  window.__dispatchInstallPrompt = (outcome) => {
+                    const event = new Event('beforeinstallprompt', { cancelable: true });
+                    event.prompt = () => { window.__installPromptEvidence.calls += 1; };
+                    event.userChoice = Promise.resolve({ outcome });
+                    const dispatched = window.dispatchEvent(event);
+                    window.__installPromptEvidence.events.push({ outcome, defaultPrevented: event.defaultPrevented, dispatched });
+                    return { defaultPrevented: event.defaultPrevented, dispatched, calls: window.__installPromptEvidence.calls };
+                  };
+                  window.__dispatchInstallPrompt('accepted');
+                }""")
+                expect(install_page.locator("#installBanner")).to_have_class(re.compile(r"\bshow\b"))
+                expect(install_page.locator("#btnInstall")).to_be_visible()
+                expect(install_page.locator("#btnInstallHdr")).to_be_visible()
+                first = install_page.evaluate("window.__installPromptEvidence.events[0]")
+                assert first["defaultPrevented"] and not first["dispatched"], f"beforeinstallprompt was not prevented as required: {first}"
+                install_page.locator("#btnInstall").click()
+                expect(install_page.locator("#toast")).to_contain_text("इन्स्टॉल झाले!")
+                assert install_page.evaluate("window.__installPromptEvidence.calls") == 1, "install prompt was not invoked"
+                assert "show" not in (install_page.locator("#installBanner").get_attribute("class") or ""), "install banner stayed visible after acceptance"
+                install_page.evaluate("window.__dispatchInstallPrompt('dismissed')")
+                expect(install_page.locator("#installBanner")).to_have_class(re.compile(r"\bshow\b"))
+                install_page.locator("#btnInstall").click()
+                expect(install_page.locator("#toast")).to_contain_text("इन्स्टॉल रद्द केले.")
+                assert install_page.evaluate("window.__installPromptEvidence.calls") == 2, "second install prompt was not invoked"
+                assert "show" not in (install_page.locator("#installBanner").get_attribute("class") or "")
+                install_page.evaluate("window.__dispatchInstallPrompt('accepted')")
+                expect(install_page.locator("#installBanner")).to_have_class(re.compile(r"\bshow\b"))
+                install_page.locator("#btnInstallNo").click()
+                assert "show" not in (install_page.locator("#installBanner").get_attribute("class") or ""), "install banner did not dismiss via later button"
+                assert install_page.evaluate("() => localStorage.getItem('ms_installDismissed')") == "true", "install dismissal was not persisted"
+                install_page.reload(wait_until="domcontentloaded")
+                install_page.locator("#preview").wait_for(state="visible", timeout=15000)
+                install_page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=15000)
+                assert "show" not in (install_page.locator("#installBanner").get_attribute("class") or ""), "dismissed install banner returned after reload"
+                install_page.evaluate("""() => {
+                  const event = new Event('beforeinstallprompt', { cancelable: true });
+                  event.prompt = () => {}; event.userChoice = Promise.resolve({ outcome: 'accepted' });
+                  window.dispatchEvent(event);
+                }""")
+                install_page.wait_for_timeout(200)
+                assert "show" not in (install_page.locator("#installBanner").get_attribute("class") or ""), "persisted dismissal was ignored by a new beforeinstallprompt event"
+            finally:
+                install_context.close()
+        check("A124 beforeinstallprompt shows the banner, invokes the prompt, handles acceptance/cancellation and persists dismissal", install_prompt_accept_cancel_and_dismissal, page)
 
         def png_integrity():
             page.locator('.tabs [data-tab="quote"]').click()

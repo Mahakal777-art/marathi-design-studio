@@ -122,6 +122,7 @@ async function saveActiveProject(projectToSave = activeProject) {
     if (activeProject?.id === saved.id) activeProject.updatedAt = saved.updatedAt;
     await storage.setMeta("last-active-project", saved.id);
     setSaveStatus(storage.mode === "memory" ? "या सत्रात बदल जतन झाले. ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत." : "तुमचे सर्व बदल जतन झाले.", storage.mode === "memory" ? "warning" : "success");
+    if (overflowIds.length) setSaveStatus("काही मजकूर चौकटीत पूर्ण बसत नाही.", "warning");
     renderProjectSelect();
   }).catch((error) => {
     setSaveStatus("डिझाईन जतन करता आले नाही.", "error"); appError("डिझाईन जतन करता आले नाही. कृपया डिव्हाइसवरील जागा तपासा.", error);
@@ -328,7 +329,10 @@ function updateProjectUi() {
 }
 function updateOverflowStatus() {
   const help = $("#layerHelp");
-  if (overflowIds.length) { setSaveStatus("काही मजकूर चौकटीत पूर्ण बसत नाही.", "warning"); if (help) help.textContent = "अक्षरांचा आकार कमी करा किंवा मजकूर थोडक्यात लिहा."; }
+  const warningText = "अक्षरांचा आकार कमी करा किंवा मजकूर थोडक्यात लिहा.";
+  const defaultText = "डिझाईनमधील घटक निवडून त्याचा मजकूर, रंग, आकार किंवा जागा बदला.";
+  if (overflowIds.length) { setSaveStatus("काही मजकूर चौकटीत पूर्ण बसत नाही.", "warning"); if (help) help.textContent = warningText; }
+  else if (help && help.textContent === warningText) help.textContent = defaultText;
 }
 function renderHistoryButtons() { $("#btnUndo").disabled = !history?.canUndo; $("#btnRedo").disabled = !history?.canRedo; }
 function renderLayerList(selectedId = null) {
