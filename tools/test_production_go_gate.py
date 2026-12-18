@@ -30,9 +30,8 @@ def acceptance_text(blocked: tuple[str, ...] = ()) -> str:
     return "\n".join(rows)
 
 
-def owner_text(approved: bool = True, undecided: tuple[str, ...] = ()) -> str:
-    status = "APPROVED — all owner decisions recorded." if approved else "NOT APPROVED — decisions pending."
-    labels = GO.REQUIRED_DECISIONS
+def owner_text(approved: bool = True, undecided: tuple[str, ...] = (), support_configured: bool = False) -> str:
+    status = "APPROVED FOR FREE PUBLIC LAUNCH — commercial payments held." if approved else "NOT APPROVED — decisions pending."
     rows = [
         "# Owner decision sheet",
         f"**Status: {status}**",
@@ -40,11 +39,13 @@ def owner_text(approved: bool = True, undecided: tuple[str, ...] = ()) -> str:
         "| Decision | Current implementation | Required choice | Owner decision |",
         "|---|---|---|---|",
     ]
-    for label in labels:
-        value = "Not decided." if label in undecided else "Approved: retain current implementation after review."
+    for label in (*GO.REQUIRED_DECISIONS, GO.SUPPORT_DECISION):
+        if label == GO.SUPPORT_DECISION:
+            value = "Official owner support email configured." if support_configured else "UNCONFIGURED — official owner contact not supplied."
+        else:
+            value = "Not decided." if label in undecided else "Approved: " + label + "."
         rows.append(f"| **{label}** | existing | choose | **{value}** |")
     return "\n".join(rows)
-
 
 def valid_runtime_snapshot():
     worker_sha = "a" * 40
