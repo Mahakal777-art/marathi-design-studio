@@ -21,20 +21,58 @@ class PreflightError(RuntimeError):
     pass
 
 
-def fetch_json(url: str, headers: dict[str, str] | None = None) -> dict:
+def log_http_error_diagnostic(
+    event: str, status: int, headers, body: bytes
+) -> None:
+    """Emit a bounded, secret-free diagnostic for a failed public health request."""
+    response_headers = headers or {}
+    record = {
+        "event": event,
+        "status": status,
+        "body_preview": body.decode("utf-8", errors="replace")[:200],
+        "server": response_headers.get("Server"),
+        "cf-ray": response_headers.get("CF-Ray"),
+    }
+    print(json.dumps(record, ensure_ascii=False, separators=(",", ":")), file=sys.stderr)
+
+
+def fetch_json(
+    url: str,
+    headers: dict[str, str] | None = None,
+    diagnostic_event: str | None = None,
+) -> dict:
     request = Request(url, headers=headers or {}, method="GET")
     try:
         with urlopen(request, timeout=30) as response:
             if response.status != 200:
+                if diagnostic_event and response.status == 403:
+                    log_http_error_diagnostic(
+                        diagnostic_event, response.status, response.headers, response.read(4096)
+                    )
                 raise PreflightError(f"GET {url} returned HTTP {response.status}.")
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
+        if diagnostic_event and error.code == 403:
+            log_http_error_diagnostic(
+                diagnostic_event, error.code, error.headers, error.read(4096)
+            )
         raise PreflightError(f"GET {url} returned HTTP {error.code}.") from error
     except (URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
         raise PreflightError(f"GET {url} could not be verified: {type(error).__name__}.") from error
     if not isinstance(payload, dict):
         raise PreflightError(f"GET {url} returned a non-object response.")
     return payload
+
+
+WORKER_HEALTH_USER_AGENT = "MDS-production-runtime-preflight/1.0"
+
+
+def fetch_worker_health(url: str) -> dict:
+    return fetch_json(
+        url,
+        headers={"User-Agent": WORKER_HEALTH_USER_AGENT},
+        diagnostic_event="production_worker_health_http_error",
+    )
 
 
 def cloudflare_get(path: str, token: str) -> dict:
@@ -223,7 +261,7 @@ def perform_preflight(args) -> dict:
         args.token,
     )
     pages_deployments = fetch_pages_deployments(account, pages_project, args.token)
-    worker_health = fetch_json(args.worker_url.rstrip("/") + "/api/health")
+    worker_health = fetch_worker_health(args.worker_url.rstrip("/") + "/api/health")
     pages_build_info = fetch_json(args.pages_url.rstrip("/") + "/build-info.json")
 
     snapshot = {
