@@ -1223,6 +1223,174 @@ def main():
                 assert name.startswith(stem + "-") and name.endswith(".png"), f"{studio}: unexpected filename {name}"
         check("A093 PNG filenames are specific to each of the four studios", studio_specific_file_names, page)
 
+        def mocked_web_share():
+            page.locator('.tabs [data-tab="quote"]').click()
+            marker = "A094 Web Share payload verification"
+            page.locator("#qText").fill(marker)
+            page.evaluate("""() => {
+              window.__mdsSharePayload = null;
+              Object.defineProperty(navigator, "canShare", {
+                configurable: true,
+                value: (payload) => Array.isArray(payload?.files) &&
+                  payload.files.length === 1 &&
+                  payload.files[0] instanceof File &&
+                  payload.files[0].type === "image/png"
+              });
+              Object.defineProperty(navigator, "share", {
+                configurable: true,
+                value: async (payload) => {
+                  window.__mdsSharePayload = {
+                    title: payload.title || "",
+                    text: payload.text || "",
+                    files: Array.from(payload.files || []).map((file) => ({
+                      name: file.name, type: file.type, size: file.size
+                    }))
+                  };
+                }
+              });
+            }""")
+            try:
+                page.locator("#btnShare").click()
+                page.wait_for_function("() => window.__mdsSharePayload !== null", timeout=10000)
+                payload = page.evaluate("() => window.__mdsSharePayload")
+                assert payload["title"] == "मराठी शुभेच्छा कार्ड", payload
+                assert marker in payload["text"], payload
+                assert len(payload["files"]) == 1, payload
+                file = payload["files"][0]
+                assert file["name"].endswith(".png") and file["type"] == "image/png" and file["size"] > 0, file
+            finally:
+                page.evaluate("""() => {
+                  delete navigator.canShare;
+                  delete navigator.share;
+                  delete window.__mdsSharePayload;
+                }""")
+        check("A094 mocked Web Share API receives the Marathi caption and generated PNG file", mocked_web_share, page)
+
+        def whatsapp_share_fallback():
+            page.locator('.tabs [data-tab="quote"]').click()
+            marker = "A095 WhatsApp fallback URL verification"
+            page.locator("#qText").fill(marker)
+            page.evaluate("""() => {
+              window.__mdsOpened = null;
+              window.__mdsDownloaded = null;
+              window.__mdsOriginalOpen = window.open;
+              window.__mdsOriginalAnchorClick = HTMLAnchorElement.prototype.click;
+              window.open = (url, target, features) => {
+                window.__mdsOpened = { url: String(url), target, features };
+                return null;
+              };
+              HTMLAnchorElement.prototype.click = function() {
+                if (this.download) {
+                  window.__mdsDownloaded = { filename: this.download, href: this.href };
+                  return;
+                }
+                return window.__mdsOriginalAnchorClick.call(this);
+              };
+              Object.defineProperty(navigator, "canShare", {
+                configurable: true, value: () => false
+              });
+            }""")
+            try:
+                page.locator("#btnShare").click()
+                page.wait_for_function("() => window.__mdsOpened !== null && window.__mdsDownloaded !== null", timeout=10000)
+                result = page.evaluate("""() => {
+                  const opened = window.__mdsOpened;
+                  const url = new URL(opened.url);
+                  return {
+                    origin: url.origin, pathname: url.pathname, text: url.searchParams.get("text"),
+                    target: opened.target, features: opened.features,
+                    filename: window.__mdsDownloaded.filename,
+                    downloadedBlob: window.__mdsDownloaded.href.startsWith("blob:")
+                  };
+                }""")
+                assert result["origin"] == "https://wa.me" and result["pathname"] == "/", result
+                assert marker in result["text"], result
+                assert "असे मोफत मराठी कार्ड बनवा:" in result["text"], result
+                assert result["target"] == "_blank" and "noopener" in result["features"] and "noreferrer" in result["features"], result
+                assert result["filename"].startswith("suvichar-card-") and result["filename"].endswith(".png"), result
+                assert result["downloadedBlob"], result
+            finally:
+                page.evaluate("""() => {
+                  window.open = window.__mdsOriginalOpen;
+                  HTMLAnchorElement.prototype.click = window.__mdsOriginalAnchorClick;
+                  delete navigator.canShare;
+                  delete window.__mdsOpened;
+                  delete window.__mdsDownloaded;
+                  delete window.__mdsOriginalOpen;
+                  delete window.__mdsOriginalAnchorClick;
+                }""")
+        check("A095 WhatsApp fallback opens the exact encoded caption URL and downloads the PNG", whatsapp_share_fallback, page)
+
+        def caption_clipboard_api():
+            page.locator('.tabs [data-tab="quote"]').click()
+            marker = "A096 primary clipboard API verification"
+            page.locator("#qText").fill(marker)
+            page.evaluate("""() => {
+              window.__mdsClipboardText = null;
+              Object.defineProperty(navigator, "clipboard", {
+                configurable: true,
+                value: { writeText: async (value) => { window.__mdsClipboardText = String(value); } }
+              });
+            }""")
+            try:
+                page.locator("#btnCopyCaption").click()
+                page.wait_for_function("() => window.__mdsClipboardText !== null", timeout=10000)
+                copied = page.evaluate("() => window.__mdsClipboardText")
+                assert marker in copied, copied
+                assert "असे मोफत मराठी कार्ड बनवा:" in copied, copied
+            finally:
+                page.evaluate("""() => {
+                  delete navigator.clipboard;
+                  delete window.__mdsClipboardText;
+                }""")
+        check("A096 caption copy writes the complete Marathi caption through Clipboard API", caption_clipboard_api, page)
+
+        def clipboard_exec_command_fallback():
+            page.locator('.tabs [data-tab="quote"]').click()
+            marker = "A097 legacy clipboard fallback verification"
+            page.locator("#qText").fill(marker)
+            page.evaluate("""() => {
+              window.__mdsFallbackCopy = null;
+              window.__mdsFallbackTextarea = null;
+              Object.defineProperty(navigator, "clipboard", {
+                configurable: true, value: undefined
+              });
+              Object.defineProperty(document, "execCommand", {
+                configurable: true,
+                value: (command) => {
+                  const active = document.activeElement;
+                  window.__mdsFallbackCopy = {
+                    command,
+                    tagName: active?.tagName || "",
+                    value: active?.value || "",
+                    selectionStart: active?.selectionStart,
+                    selectionEnd: active?.selectionEnd
+                  };
+                  window.__mdsFallbackTextarea = active;
+                  return command === "copy";
+                }
+              });
+            }""")
+            try:
+                page.locator("#btnCopyCaption").click()
+                page.wait_for_function("() => window.__mdsFallbackCopy !== null", timeout=10000)
+                result = page.evaluate("""() => ({
+                  ...window.__mdsFallbackCopy,
+                  textareaRemoved: !window.__mdsFallbackTextarea.isConnected
+                })""")
+                assert result["command"] == "copy" and result["tagName"] == "TEXTAREA", result
+                assert marker in result["value"], result
+                assert result["selectionStart"] == 0 and result["selectionEnd"] == len(result["value"]), result
+                assert result["textareaRemoved"], result
+            finally:
+                page.evaluate("""() => {
+                  delete navigator.clipboard;
+                  delete document.execCommand;
+                  delete window.__mdsFallbackCopy;
+                  delete window.__mdsFallbackTextarea;
+                }""")
+        check("A097 Clipboard fallback selects and copies the caption then removes its temporary textarea", clipboard_exec_command_fallback, page)
+
         def mobile_layout():
             page.set_viewport_size({"width": 360, "height": 800})
             expect(page.locator(".tabs")).to_be_visible()
