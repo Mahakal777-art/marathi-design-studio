@@ -65,7 +65,7 @@ def valid_runtime_snapshot():
             "result": {"resources": {"bindings": [
                 {"name": "BUILD_SHA", "type": "plain_text", "text": worker_sha},
                 {"name": "ASSETS", "type": "assets"},
-                {"name": "DB", "type": "d1"},
+                {"name": "DB", "type": "d1", "database_id": "f5c0b6a8-bfa3-446e-8784-1800bb5dd55a"},
                 {"name": "ANALYTICS_QUEUE", "type": "queue", "queue_name": "mds-prod-analytics"},
                 {"name": "PAYMENTS_ENABLED", "type": "plain_text", "text": "false"},
             ]}},
@@ -198,6 +198,13 @@ class ProductionRuntimePreflightTests(unittest.TestCase):
             "version_id": "55555555-5555-4555-8555-555555555555",
             "percentage": 0.01,
         })
+        with self.assertRaises(RUNTIME.PreflightError):
+            RUNTIME.verify_runtime_snapshot(snapshot)
+
+    def test_worker_must_use_the_dedicated_production_d1(self):
+        snapshot = valid_runtime_snapshot()
+        bindings = snapshot["worker_version"]["result"]["resources"]["bindings"]
+        next(item for item in bindings if item["name"] == "DB")["database_id"] = "ad838324-4b62-46b8-af81-d500471cd72a"
         with self.assertRaises(RUNTIME.PreflightError):
             RUNTIME.verify_runtime_snapshot(snapshot)
 

@@ -85,6 +85,8 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
     for name, kind in required_bindings.items():
         if by_name.get(name, {}).get("type") != kind:
             raise PreflightError("Active production Worker binding is missing or has the wrong type: " + name)
+    if by_name["DB"].get("database_id") != "f5c0b6a8-bfa3-446e-8784-1800bb5dd55a":
+        raise PreflightError("Production DB binding is not the dedicated mds-prod database.")
     if by_name["ANALYTICS_QUEUE"].get("queue_name") != "mds-prod-analytics":
         raise PreflightError("Active production Worker analytics queue is not the dedicated production queue.")
 
