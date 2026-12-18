@@ -93,6 +93,9 @@ jobs:
       - name: Run browser evidence reporter tests
         run: python -m unittest discover -s tools -p 'test_*.py' -v
 
+      - name: Run fail-closed free-public-launch GO gate
+        run: python tools/production-go-gate.py
+
       - name: Run Model 3 worker and template unit tests
         run: npm run test:model3
 

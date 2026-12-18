@@ -30,9 +30,8 @@ def acceptance_text(blocked: tuple[str, ...] = ()) -> str:
     return "\n".join(rows)
 
 
-def owner_text(approved: bool = True, undecided: tuple[str, ...] = ()) -> str:
-    status = "APPROVED — all owner decisions recorded." if approved else "NOT APPROVED — decisions pending."
-    labels = GO.REQUIRED_DECISIONS
+def owner_text(approved: bool = True, undecided: tuple[str, ...] = (), support_configured: bool = False) -> str:
+    status = "APPROVED FOR FREE PUBLIC LAUNCH — commercial payments held." if approved else "NOT APPROVED — decisions pending."
     rows = [
         "# Owner decision sheet",
         f"**Status: {status}**",
@@ -40,11 +39,13 @@ def owner_text(approved: bool = True, undecided: tuple[str, ...] = ()) -> str:
         "| Decision | Current implementation | Required choice | Owner decision |",
         "|---|---|---|---|",
     ]
-    for label in labels:
-        value = "Not decided." if label in undecided else "Approved: retain current implementation after review."
+    for label in (*GO.REQUIRED_DECISIONS, GO.SUPPORT_DECISION):
+        if label == GO.SUPPORT_DECISION:
+            value = "Official owner support email configured." if support_configured else "UNCONFIGURED — official owner contact not supplied."
+        else:
+            value = "Not decided." if label in undecided else "Approved: " + label + "."
         rows.append(f"| **{label}** | existing | choose | **{value}** |")
     return "\n".join(rows)
-
 
 def valid_runtime_snapshot():
     worker_sha = "a" * 40
@@ -104,18 +105,38 @@ class ProductionGoGateTests(unittest.TestCase):
         owners = (ROOT / "docs" / "OWNER-DECISION-SHEET.md").read_text(encoding="utf-8")
         report = GO.evaluate_readiness(trace, owners)
         self.assertEqual(report["acceptance"]["observed_count"], 127)
-        self.assertEqual(report["owner_decisions"]["required_count"], 4)
-        self.assertEqual(report["owner_decisions"]["recorded_count"], 4)
+        self.assertEqual(report["owner_decisions"]["required_count"], 3)
+        self.assertEqual(report["owner_decisions"]["recorded_count"], 3)
+        self.assertEqual(report["acceptance"]["owner_accepted_risk_ids"], ["A068", "A115"])
+        self.assertEqual(report["owner_decisions"]["support_contact"], "CONFIGURED")
         self.assertTrue(report["owner_decisions"]["status"])
 
-    def test_all_127_pass_and_four_approved_owner_decisions_are_go(self):
+    def test_all_127_pass_and_three_free_launch_decisions_are_go(self):
         report = GO.evaluate_readiness(acceptance_text(), owner_text())
         self.assertEqual(report["status"], "GO")
         self.assertEqual(report["acceptance"]["pass_count"], 127)
-        self.assertEqual(report["owner_decisions"]["recorded_count"], 4)
+        self.assertEqual(report["owner_decisions"]["recorded_count"], 3)
+        self.assertEqual(report["commercial_payment_status"], "HOLD")
+        self.assertTrue(report["commercial_payment_blockers"])
         self.assertEqual(report["blockers"], [])
 
-    def test_physical_device_blockers_prevent_go(self):
+    def test_owner_accepted_android_ios_risk_allows_free_go_without_claiming_pass(self):
+        rows = acceptance_text().splitlines()
+        rows = [line.replace("| A068 | PASS |", "| A068 | OWNER-ACCEPTED RISK |")
+                .replace("| A115 | PASS |", "| A115 | OWNER-ACCEPTED RISK |") for line in rows]
+        report = GO.evaluate_readiness("\n".join(rows), owner_text())
+        self.assertEqual(report["status"], "GO")
+        self.assertEqual(report["acceptance"]["pass_count"], 125)
+        self.assertEqual(report["acceptance"]["owner_accepted_risk_ids"], ["A068", "A115"])
+        self.assertEqual(report["acceptance"]["not_pass_ids"], [])
+
+    def test_owner_accepted_risk_is_not_allowed_for_other_criteria(self):
+        rows = acceptance_text().replace("| A050 | PASS |", "| A050 | OWNER-ACCEPTED RISK |")
+        report = GO.evaluate_readiness(rows, owner_text())
+        self.assertEqual(report["status"], "NO-GO")
+        self.assertIn("A050", report["acceptance"]["not_pass_ids"])
+
+    def test_unaccepted_physical_device_blockers_prevent_go(self):
         report = GO.evaluate_readiness(acceptance_text(("A068", "A115")), owner_text())
         self.assertEqual(report["status"], "NO-GO")
         self.assertIn("A068", report["acceptance"]["not_pass_ids"])
@@ -124,7 +145,7 @@ class ProductionGoGateTests(unittest.TestCase):
     def test_owner_not_approved_prevents_go_even_when_all_tests_pass(self):
         report = GO.evaluate_readiness(acceptance_text(), owner_text(approved=False))
         self.assertEqual(report["status"], "NO-GO")
-        self.assertTrue(any("Owner decision sheet status" in item for item in report["blockers"]))
+        self.assertTrue(any("Owner decision sheet does not approve" in item for item in report["blockers"]))
 
     def test_any_undecided_owner_choice_prevents_go(self):
         report = GO.evaluate_readiness(

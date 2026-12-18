@@ -16,19 +16,19 @@ The detailed register `docs/A001-A127-TRACEABILITY.md` currently records:
 | Status | Count |
 |---|---:|
 | PASS | 125 |
-| BLOCKED | 2 |
+| OWNER-ACCEPTED RISK | 2 |
 | FAIL | 0 |
 | NOT RUN | 0 |
 | **Total** | **127** |
 
-This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. Only A068 and A115 remain BLOCKED (genuine physical Android/iOS device evidence); no blanket certification is inferred.
+This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. A068 and A115 are recorded as OWNER-ACCEPTED RISK, not technical PASS: the owner attests Android Preview testing/screenshots; iOS was not physically tested. No blanket technical certification is inferred.
 
 ## Fresh verification for the current candidate
 
 - Preview Release workflow [#244](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50264944094) on exact SHA `f6c6182e1526ceb9ed5560c83bd8b3f9e1e9ac03`: **SUCCESS**. Required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Node suite **44 PASS**; Model 3 suite **51 PASS**; authenticated owner-console E2E on disposable local D1 **PASS**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS** with identical SHA `f6c6182e1526ceb9ed5560c83bd8b3f9e1e9ac03`. Pages runtime: **43 paths / 0 failures**; deployed A116: **24 modules / 0 missing / 0 browser/console errors**; deployed owner-console M314 **PASS**; route audit: **77 assets, 12 method routes, 0 failures**, `worker_pages_sha_match: true`. Pages preview: https://c4e51137.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
 - The one-time isolated live Model 3 preview CRUD/analytics/UPI-pending E2E subjob was **SKIPPED** in #244. No live CRUD/analytics/UPI-pending E2E result is claimed from this run.
 - Local verification before final CI: browser suite **89 PASS / 0 FAIL / 0 BLOCKED** (`tmp-scratch/pw-4/report.json`), with one demonstrated app defect fixed in `js/app.mjs` (overflow warning preserved across autosave).
-- Remaining BLOCKED: **A068** and **A115** require genuine authorized Android/iOS physical-device touch/accessibility evidence; desktop viewport emulation is explicitly not accepted. Production remains **NO-GO**.
+- A068 and A115 are no longer BLOCKED in the launch register; they are **OWNER-ACCEPTED RISK**, not technical PASS. Android Preview testing is owner-attested; iOS remains untested. The free-public-launch gate records this explicit risk acceptance.
 - Preview Release workflow [#240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977): **SUCCESS** on exact SHA `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`. Required CI browser suite **64 PASS / 0 FAIL / 0 BLOCKED**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS**. A094, A095, A096 and A097 all passed in this run. Pages runtime verification checked 43 paths with 0 failures; deployed A116 module/browser boot passed (24 modules, 0 missing, 0 errors); live Worker API/assets smoke and deployed owner-console check M314 passed.
 - Matching preview Worker and Pages for #240: Pages https://5eb6fce2.marathi-design-studio-preview.pages.dev; Worker https://marathi-design-studio-platform.patilhemantt.workers.dev. Route audit checked 77 assets and 12 API method routes with 0 failures and confirmed identical Worker/Pages SHA.
 - Preview Release workflow [#237](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50232739479): **SUCCESS** on exact SHA `aaa68d2478e5dc1509904e610cad4b6eca5f0131`. Required CI browser suite **60 PASS / 0 FAIL / 0 BLOCKED**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS**. A111, A112 and A113 all passed in this run. Live Worker API/assets smoke and deployed owner-console check M314 passed.
@@ -56,10 +56,10 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 
 ## Remaining release blockers
 
-- Exactly **2** A001–A127 rows remain BLOCKED: **A068** (physical Android/iOS touch-operation evidence) and **A115** (physical Android/iOS mobile accessibility-control evidence). The other 125 rows are recorded PASS in the current traceability register.
+- Exactly **2** A001–A127 rows are **OWNER-ACCEPTED RISK**: **A068** and **A115**. The other 125 rows remain PASS. This does not claim iOS testing or technical PASS for those two criteria.
 - Model #3 live offer CRUD, valid public-offer lifecycle, UPI/UTR pending-to-manual-verification lifecycle, duplicate UTR and entitlement lifecycle have not been proven end-to-end against production.
 - GATE-6/7/8 require current, exact-SHA evidence beyond the local grouped CI and the read-only preview checks above.
-- Commercial/privacy owner decisions remain open: support contact/SLA, retention/deletion periods, refunds/reversals, final price and tax treatment.
+- Owner decisions recorded for free launch: retain data until owner deletion; initial launch is free. Official owner support contact is configured: mobile 9284769061 and email hemant@shivgangaconsulting.in. Commercial payments remain HOLD pending separate paid pricing/tax approval.
 - Production is still on the older SHA; preview success is not production release approval.
 
-**Definition of complete is not met. A001–A127 certification is NOT GRANTED.**
+**Free-public-launch GO is evaluated separately from A001–A127 technical certification and commercial payment approval. A068/A115 remain owner-accepted risks, not technical PASS; commercial payments remain HOLD.**
