@@ -1759,3 +1759,34 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - Pages runtime verification: **43 paths / 0 failures**. A116 module/browser boot passed. M314 deployed owner-console Chromium checks passed. Worker/Pages route audit: **12 method routes / 0 failures**.
 - No rollback was needed. No production, `main`, or unrelated Cloudflare resource was modified.
 - The optional one-time synthetic live-preview CRUD/analytics/UPI-pending E2E was still skipped because its explicit commit-message marker was absent. It is the next isolated preview gate; this is not a real bank-credit or settlement test.
+
+
+## Checkpoint 22 — 2026-12-18 — #230 full preview release and Model 3 live synthetic E2E PASS
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested/deployed SHA:** `19c275f2b02c06bee54bfb789c21338345944519`  
+**Workflow:** [Run #230](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50219161437) — **SUCCESS**.
+
+### Required gates and deployment
+
+- Required CI: **SUCCESS**, all 25 job steps completed; route regression, npm audit, pinned Chromium launch, browser evidence reporter, Model 3 unit tests, authenticated owner-console local-D1 E2E, ASSETS binding tests, atomic analytics migration tests, source verifier, full Pages build, and existing Playwright browser smoke all passed.
+- Required security audit: **SUCCESS**, all 25 job steps completed; npm audit, Gitleaks working-tree/full-history scans, Semgrep JavaScript/secrets rulesets, OSV-Scanner and static-pattern disposition checks passed.
+- Preview deploy: **SUCCESS**, all 30 job steps completed. Additive-only gate, isolated local D1 replay, atomic metrics verification, Worker config and credential-presence checks passed. A preview D1 Time Travel bookmark was recorded before the migration step and a previous Worker version was captured for rollback.
+- Worker and Pages were both deployed from and exposed exact SHA `19c275f2b02c06bee54bfb789c21338345944519`. Pages preview: https://f8186599.marathi-design-studio-preview.pages.dev  
+  Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Pages runtime/security: **43 paths / 0 failures**. A116 module/browser boot: **PASS**. M314 deployed owner-console Chromium verification: **PASS**. Route audit: **77 static assets, 12 method routes, 0 failures, 0 blockers**. No Worker rollback was needed.
+
+### One-time Model 3 preview E2E
+
+- The previously skipped `One-time isolated Model 3 preview CRUD, analytics and UPI-pending E2E` job ran and passed: **41 assertions**.
+- Verified exact-SHA Worker health and ASSETS/D1/analytics bindings; synthetic offer create and idempotency replay; D1 linkage/fingerprint; public offer page, poster SVG and offer QR; owner edit; analytics producer acceptance and exactly-once D1 event/metric; ₹99 Pro monthly UPI intent/QR; pending-only synthetic UTR; duplicate UTR rejection on same and second order; zero entitlement; owner disable/delete and unavailable/noindex/404 behavior.
+- Both synthetic payment orders remained `pending` and unverified; customer-submitted UTR did not grant any entitlement. This is not a live UPI transfer, bank settlement confirmation or real customer-payment test.
+- Exact-marker cleanup: **PASS**. Removed 2 exact synthetic pending payment orders and 1 generated idempotency row. All checked business, offer, payment, asset, event and metric residual counts were **0**. **7 matching audit events were preserved unchanged**. No unrelated records were eligible for or included in cleanup.
+- E2E/cleanup evidence artifact: `mds-model3-preview-e2e-19c275f2b02c06bee54bfb789c21338345944519` (artifact ID `17193166286`). Preview release evidence artifact: `mds-preview-release-19c275f2b02c06bee54bfb789c21338345944519` (artifact ID `17192538168`).
+
+### Scope boundary
+
+- The synthetic preview CRUD/analytics/UPI-pending lifecycle is now **PASS** on this exact SHA. It does not validate live bank-credit verification, R2 object persistence, physical QR scanning on real devices, production settlement or recurring mandates.
+- A001–A127 remains its separate release certification gate. Production promotion remains **NO-GO** until those independent gates are completed and explicitly authorized.
+- No `main`/production branch, production Worker/Pages/D1, unrelated Cloudflare resource, secret or custom domain/DNS was changed.
