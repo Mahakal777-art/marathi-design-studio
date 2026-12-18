@@ -108,7 +108,7 @@ class ProductionGoGateTests(unittest.TestCase):
         self.assertEqual(report["owner_decisions"]["required_count"], 3)
         self.assertEqual(report["owner_decisions"]["recorded_count"], 3)
         self.assertEqual(report["acceptance"]["owner_accepted_risk_ids"], ["A068", "A115"])
-        self.assertEqual(report["owner_decisions"]["support_contact"], "UNCONFIGURED")
+        self.assertEqual(report["owner_decisions"]["support_contact"], "CONFIGURED")
         self.assertTrue(report["owner_decisions"]["status"])
 
     def test_all_127_pass_and_three_free_launch_decisions_are_go(self):
