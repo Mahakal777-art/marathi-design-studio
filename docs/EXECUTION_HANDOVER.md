@@ -1742,3 +1742,20 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - Updated only `tools/deployment-verification.py` and its regression tests: the extensionless `/guides` route now uses the existing bounded `fetch_when_ready` retry (12 attempts, 5-second intervals) before applying the unchanged HTTP 200, non-empty body, preview robots and canonical URL assertions. A persistent 404 still fails after the retry window; redirects and security checks are not weakened.
 - Added tests for retry dispatch, transient 404-to-200 recovery, persistent 404 failure, and unchanged alias redirect validation.
 - No Pages content, Worker, function middleware, route config, D1 schema, business/payment logic, A001–A127 acceptance requirements, production resource or secret was modified. Run #229 must pass all CI/Security/deploy gates before this is closed.
+
+
+## Checkpoint 21 — 2026-12-18 — #229 Pages guides propagation retry PASS
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested/deployed SHA:** `ea45444e213263f2a32389bcc2d3ba49d5f4ca02`  
+**Workflow:** [Run #229](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50140895776) — **SUCCESS**.
+
+- The bounded `/guides` edge-propagation retry and regression tests passed; the persistent-404 failure condition and same-origin alias redirect assertions remain enabled.
+- Required CI and security jobs passed. The owner-console authenticated local D1 E2E, atomic offer-event metrics D1 verification, ASSETS binding checks, source/route verifier, Node/model tests and existing Playwright smoke passed.
+- Matching preview Worker and Pages were deployed from this exact SHA. Worker and Pages both exposed `ea45444e213263f2a32389bcc2d3ba49d5f4ca02`.
+- Pages preview: https://f9bd66bc.marathi-design-studio-preview.pages.dev  
+  Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
+- Pages runtime verification: **43 paths / 0 failures**. A116 module/browser boot passed. M314 deployed owner-console Chromium checks passed. Worker/Pages route audit: **12 method routes / 0 failures**.
+- No rollback was needed. No production, `main`, or unrelated Cloudflare resource was modified.
+- The optional one-time synthetic live-preview CRUD/analytics/UPI-pending E2E was still skipped because its explicit commit-message marker was absent. It is the next isolated preview gate; this is not a real bank-credit or settlement test.
