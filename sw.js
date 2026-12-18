@@ -45,7 +45,16 @@ self.addEventListener("fetch", (event) => {
         return response;
       } catch {
         const cache = await caches.open(CACHE_VERSION);
-        return (await cache.match(request)) || ((url.pathname === "/" || url.pathname === "/index.html") ? (await cache.match("/index.html")) : Response.error());
+        const cached = (await cache.match(request))
+          || (await cache.match(request, { ignoreSearch: true }))
+          || ((url.pathname === "/" || url.pathname === "/index.html") ? await cache.match("/index.html") : null);
+        if (!cached) return Response.error();
+        if (!cached.redirected) return cached;
+        return new Response(await cached.blob(), {
+          status: cached.status,
+          statusText: cached.statusText,
+          headers: cached.headers,
+        });
       }
     })());
     return;
