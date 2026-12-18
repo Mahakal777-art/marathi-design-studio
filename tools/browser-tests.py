@@ -1364,7 +1364,8 @@ def main():
                     tagName: active?.tagName || "",
                     value: active?.value || "",
                     selectionStart: active?.selectionStart,
-                    selectionEnd: active?.selectionEnd
+                    selectionEnd: active?.selectionEnd,
+                    valueLength: active?.value?.length
                   };
                   window.__mdsFallbackTextarea = active;
                   return command === "copy";
@@ -1380,7 +1381,7 @@ def main():
                 })""")
                 assert result["command"] == "copy" and result["tagName"] == "TEXTAREA", result
                 assert marker in result["value"], result
-                assert result["selectionStart"] == 0 and result["selectionEnd"] == len(result["value"]), result
+                assert result["selectionStart"] == 0 and result["selectionEnd"] == result["valueLength"], result
                 assert result["textareaRemoved"], result
             finally:
                 page.evaluate("""() => {
