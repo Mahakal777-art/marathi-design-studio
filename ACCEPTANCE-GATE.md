@@ -5,7 +5,7 @@
 ## Current candidate
 
 - Candidate branch: `go/launch-readiness`.
-- Candidate code SHA: `2cca14301a54f431bcd7e13761266a68936b2190` (verified by CI run #236; acceptance evidence is updated in a docs-only follow-up commit).
+- Candidate code and current preview SHA: `aaa68d2478e5dc1509904e610cad4b6eca5f0131` (verified by Preview Release workflow #237).
 - Original A001–A127 requirement wording: 127/127 IDs compared with `release/127-acceptance-closure`; 0 wording differences.
 - `legacy/index.legacy.html`: Git blob SHA matches `full/v2` exactly (`ab154020a3b0cd083881b7446d3f5261fc617f29`).
 
@@ -25,6 +25,9 @@ This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summa
 
 ## Fresh verification for the current candidate
 
+- Preview Release workflow [#237](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50232739479): **SUCCESS** on exact SHA `aaa68d2478e5dc1509904e610cad4b6eca5f0131`. Required CI browser suite **60 PASS / 0 FAIL / 0 BLOCKED**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS**. A111, A112 and A113 all passed in this run. Live Worker API/assets smoke and deployed owner-console check M314 passed.
+- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E subjob was **skipped** in #237; no new E2E claim is made from that workflow.
+- Matching preview Worker and Pages for #237: Pages https://bfe5eafc.marathi-design-studio-preview.pages.dev; Worker https://marathi-design-studio-platform.patilhemantt.workers.dev. Route audit checked 77 assets and 12 API method routes with 0 failures and confirmed identical Worker/Pages SHA.
 - Preview Release workflow #236 [50230847390](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50230847390): **SUCCESS** on exact SHA `2cca14301a54f431bcd7e13761266a68936b2190`. Required CI 60 browser scenarios PASS, 0 FAIL, 0 BLOCKED. Required security audit PASS. A111, A112 and A113 browser scenarios PASS with fresh-cache, import-graph, two-version/interrupted-install and unrelated-cache assertions.
 - Matching preview Worker and Pages deployed from `2cca14301a54f431bcd7e13761266a68936b2190`: Pages https://0ca28a8e.marathi-design-studio-preview.pages.dev; Worker https://marathi-design-studio-platform.patilhemantt.workers.dev. Pages runtime verification 43 paths / 0 failures; A116 deployed module/browser boot PASS; Worker/Pages route audit 77 assets, 12 method routes, 0 failures, 0 blockers, identical SHA.
 

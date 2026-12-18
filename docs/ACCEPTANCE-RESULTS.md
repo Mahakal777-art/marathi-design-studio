@@ -1,16 +1,26 @@
 # A001–A127 Acceptance Results
 
-**Release state: OPEN — 93/127 independently verified PASS (73.2%)**
+**Release state: OPEN — 96/127 independently verified PASS (75.6%)**
 
 Register validation: 127 unique acceptance IDs, A001 through A127. Current detailed traceability totals:
 
 | Status | Count |
 |---|---:|
-| PASS | 93 |
+| PASS | 96 |
 | FAIL | 0 |
-| BLOCKED | 34 |
+| BLOCKED | 31 |
 | NOT RUN | 0 |
 | **Total** | **127** |
+
+## Latest verification — 2026-12-18
+
+- Current detailed register: **96 PASS / 31 BLOCKED / 0 FAIL / 0 NOT RUN** across 127 requirements. A111, A112 and A113 are now PASS; no other blocked acceptance was promoted by this checkpoint.
+- Exact tested and deployed SHA: `aaa68d2478e5dc1509904e610cad4b6eca5f0131`; branch: `go/launch-readiness`.
+- Preview Release workflow [#237](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50232739479): **SUCCESS**. Required CI browser suite: **60 PASS / 0 FAIL / 0 BLOCKED**; Security Audit: **SUCCESS**; Worker and Pages preview deployment: **SUCCESS**.
+- A111–A113 each passed in CI #237. Deployed route audit: **77 assets, 12 API method routes, 0 failures**, with Worker and Pages reporting the same exact SHA. The deployed owner-console check M314 passed.
+- Pages preview: https://bfe5eafc.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
+- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E job was **skipped** in #237. This run does not establish that E2E result.
+- Production remains **NO-GO** while 31 acceptance rows remain BLOCKED.
 
 ## Evidence for the 14 newly promoted rows
 

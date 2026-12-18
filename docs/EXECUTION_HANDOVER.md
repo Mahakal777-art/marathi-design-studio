@@ -1808,3 +1808,19 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - A113 test evidence: service-worker registration scope covered the origin root; three unrelated caches retained sentinel content across activation and recovery while only `marathi-design-studio-` prefix-owned old caches were removed.
 - Test-only corrections: added the missing `perf_counter_ns` import, made fresh browser cache preconditions explicit, derived required modules from the real import graph, corrected async wait handling so cache cleanup is awaited, and allowed legitimately runtime-cached fonts in the cache population check. No production app source, migration, test assertion was weakened or skipped, and no branch outside `go/launch-readiness` was changed.
 - Register updates: A111, A112 and A113 are now **PASS** with fresh run #236 evidence. Register totals: **96 PASS, 31 BLOCKED, 0 FAIL**. Production remains **NO-GO**.
+
+
+## Checkpoint 24 — 2026-12-18 — Preview Release #237 exact-SHA re-verification
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested and deployed SHA:** `aaa68d2478e5dc1509904e610cad4b6eca5f0131`  
+**Workflow:** [Preview Release #237](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50232739479) — **SUCCESS**.
+
+- Required CI: **SUCCESS**; Playwright browser suite: **60 PASS / 0 FAIL / 0 BLOCKED**. A111, A112 and A113 each passed again on the exact workflow SHA.
+- Security Audit: **SUCCESS**.
+- Preview deployment: **SUCCESS**. Worker and Pages both expose `aaa68d2478e5dc1509904e610cad4b6eca5f0131`. Pages: https://bfe5eafc.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
+- Deployed Worker health and ASSETS, D1 and analytics bindings passed; live Worker API/assets smoke passed. Pages runtime and security headers passed. Route audit checked 77 assets and 12 API method routes with 0 failures and confirmed Worker/Pages SHA equality. Deployed owner-console check M314 passed.
+- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E subjob was skipped by this workflow; the run does not replace the separately recorded #230 Model 3 E2E evidence.
+- Current A001–A127 traceability remains **96 PASS / 31 BLOCKED / 0 FAIL / 0 NOT RUN**. Production remains **NO-GO**.
+- Documentation reconciliation: `docs/ACCEPTANCE-RESULTS.md` now reflects 96/31; `RELEASE-127.md` explicitly labels 41/86 as the historical 2026-12-11 snapshot; `ACCEPTANCE-GATE.md` identifies the current candidate and preview SHA.
