@@ -47,6 +47,19 @@ The production release workflow is changed so:
 5. \`tools/production-runtime-preflight.py\` reads the active Worker version, its BUILD_SHA/bindings, Worker health, the latest successful Pages deployment and live Pages build-info. It requires one common SHA and returns the verified paired rollback IDs. It performs no Cloudflare writes.
 6. Optional production D1 migration remains explicitly opt-in and defaults to false.
 
+## Promotion boundary — P0
+
+The safeguards above are currently committed to `go/launch-readiness`; they are **not yet present on the current `main` branch**.
+
+At the time of inspection:
+
+- `main` was `2f9425db45fa136d07fd5a4a194dc5541e1f97f8`.
+- The release candidate `go/launch-readiness` was 542 commits ahead of that `main` snapshot.
+- `.github/workflows/production-release.yml` was not present on `main`.
+- GitHub reported `main` as unprotected, with no repository rulesets returned.
+
+Therefore, the new authorization gate only becomes the active production-release workflow after a reviewed promotion to `main`. Do not force-update `main`, merge the entire release branch blindly, or claim the production workflow is protected before the branch boundary is deliberately reviewed. The connected GitHub integration could not configure branch protection during this preparation.
+
 ## Remaining work before a Production GO
 
 1. Obtain genuine physical Android/iOS evidence for A068 and A115. Desktop viewport emulation is not sufficient. Update the existing acceptance register only after evidence is captured.
