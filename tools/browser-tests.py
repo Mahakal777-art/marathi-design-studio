@@ -20,7 +20,7 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
-from time import perf_counter
+from time import perf_counter, perf_counter_ns
 from browser_evidence import build_report, write_report
 from browser_request_monitor import is_navigation_abort
 from playwright.sync_api import sync_playwright, expect
@@ -1332,33 +1332,89 @@ def main():
                 offline_context.close()
         check("A109 A110 service worker registers and cached application shell opens offline", pwa_offline_shell, page)
 
-        def service_worker_module_paths():
-            worker_source = (Path(__file__).resolve().parents[1] / "sw.js").read_text(encoding="utf-8")
+        def service_worker_details():
+            root = Path(__file__).resolve().parents[1]
+            worker_source = (root / "sw.js").read_text(encoding="utf-8")
             match = re.search(r"const CORE_ASSETS\s*=\s*\[(.*?)\];", worker_source, re.S)
             assert match, "service worker CORE_ASSETS list could not be read"
             assets = re.findall(r"""["']([^"']+)["']""", match.group(1))
-            modules = [path for path in assets if path.endswith(".mjs")]
-            assert modules, "service worker has no pre-cached ES modules"
-            return worker_source, assets, modules
+            assert assets, "service worker CORE_ASSETS list is empty"
+            assert all(path.startswith("/") and not path.startswith("//") for path in assets), f"CORE_ASSETS must contain same-origin paths: {assets}"
+            old_version_line = next((line for line in worker_source.splitlines() if line.startswith("const CACHE_VERSION =")), None)
+            assert old_version_line, "current service worker cache version was not found"
+            prefix_match = re.search(r'^const CACHE_PREFIX\s*=\s*"([^"]+)"', worker_source, re.M)
+            assert prefix_match, "service worker CACHE_PREFIX was not found"
+            cache_prefix = prefix_match.group(1)
+            old_cache_name = old_version_line.split("=", 1)[1].strip().rstrip(";").strip().replace(chr(96) + "${CACHE_PREFIX}", cache_prefix).strip(chr(96)).strip('"').strip("'")
+            assert old_cache_name.startswith(cache_prefix), f"service worker cache name must use the owned prefix: {old_cache_name!r}"
+            return root, worker_source, assets, cache_prefix, old_cache_name, old_version_line
+
+        def required_module_graph(root, assets):
+            entries = ["/js/app.mjs", "/js/poster-gallery.mjs"]
+            graph = set()
+
+            def visit(rel_path):
+                if rel_path in graph:
+                    return
+                module_path = root / rel_path.lstrip("/")
+                assert module_path.is_file(), f"imported module file does not exist: {rel_path}"
+                graph.add(rel_path)
+                source = module_path.read_text(encoding="utf-8")
+                for match in re.finditer(r"""(?:from\s+|import\s*\(?\s*)["']([^"']+)["']""", source):
+                    spec = match.group(1)
+                    assert not re.match(r"^(?:[a-z]+:)?//", spec), f"{rel_path} imports an external dependency: {spec}"
+                    if spec.startswith("."):
+                        target = (module_path.parent / spec).resolve()
+                        target_rel = "/" + target.relative_to(root.resolve()).as_posix()
+                        visit(target_rel)
+
+            for entry in entries:
+                assert entry in assets, f"entry module {entry} is not in CORE_ASSETS"
+                visit(entry)
+            missing = sorted(graph - set(assets))
+            assert not missing, f"required imported modules are missing from CORE_ASSETS: {missing}"
+            return graph
 
         def offline_required_modules():
-            _, _, modules = service_worker_module_paths()
+            root, worker_source, assets, cache_prefix, cache_name, old_version_line = service_worker_details()
+            required_modules = sorted(required_module_graph(root, assets))
+            assert required_modules, "no required ES modules were found in the import graph"
             module_context = browser.new_context(viewport={"width": 1280, "height": 900})
             module_context.add_init_script("sessionStorage.setItem('mds-sw-reload-v22', '1')")
             module_page = module_context.new_page()
             try:
+                parsed = urlsplit(BASE_URL)
+                origin = f"{parsed.scheme}://{parsed.netloc}"
+                preflight_page = module_context.new_page()
+                preflight_page.goto(origin + "/robots.txt", wait_until="domcontentloaded", timeout=15000)
+                pre_state = preflight_page.evaluate("""async () => ({
+                  cacheNames: await caches.keys(),
+                  registrations: (await navigator.serviceWorker.getRegistrations()).length
+                })""")
+                assert pre_state["cacheNames"] == [] and pre_state["registrations"] == 0, f"fresh browser context was not cache-free: {pre_state}"
+                preflight_page.close()
                 module_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 module_page.locator("#preview").wait_for(state="visible", timeout=15000)
                 state = {"active": False, "controlled": False}
                 for _ in range(75):
                     state = module_page.evaluate("""async () => {
                       const registration = await navigator.serviceWorker.getRegistration("/");
-                      return {active: !!registration?.active, controlled: !!navigator.serviceWorker.controller};
+                      return {active: !!registration?.active, controlled: !!navigator.serviceWorker.controller,
+                        script: registration?.active?.scriptURL || ""};
                     }""")
-                    if state["active"] and state["controlled"]:
+                    if state["active"] and state["controlled"] and state["script"].endswith("/sw.js"):
                         break
                     module_page.wait_for_timeout(200)
-                assert state["active"] and state["controlled"], state
+                assert state["active"] and state["controlled"] and state["script"].endswith("/sw.js"), state
+                cache_state = module_page.evaluate("""async ({cacheName, assets}) => {
+                  const names = await caches.keys();
+                  const cache = await caches.open(cacheName);
+                  const cachedPaths = new Set((await cache.keys()).map(request => new URL(request.url).pathname));
+                  return {names, cachedCount: cachedPaths.size, missing: assets.filter(path => !cachedPaths.has(path))};
+                }""", {"cacheName": cache_name, "assets": assets})
+                assert cache_state["names"] == [cache_name], f"fresh install produced unexpected caches: {cache_state['names']}"
+                assert cache_state["cachedCount"] == len(assets), f"cache population count mismatch: {cache_state['cachedCount']}/{len(assets)}"
+                assert not cache_state["missing"], f"service worker cache is missing assets: {cache_state['missing']}"
                 module_context.set_offline(True)
                 results = module_page.evaluate("""async (paths) => {
                   const nonce = String(Date.now());
@@ -1373,121 +1429,250 @@ def main():
                     }
                   }
                   return results;
-                }""", modules)
+                }""", required_modules)
                 failures = [item for item in results if item.get("status") != 200 or item.get("bytes", 0) <= 0]
                 assert not failures, f"required ES modules were unavailable offline: {failures}"
-                assert len(results) == len(modules), f"not every required module was checked: {len(results)}/{len(modules)}"
+                assert [item.get("path") for item in results] == required_modules, "not every required module was checked"
             finally:
                 module_context.close()
         check("A111 every required service-worker ES module can be fetched from cache while offline", offline_required_modules, page)
 
         upgrade_state = {}
 
+        def served_asset_dir(root):
+            parsed = urlsplit(BASE_URL)
+            if parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+                raise AssertionError("service-worker upgrade scenarios require a locally served Pages artifact; BASE_URL must be local")
+            candidates = []
+            if os.environ.get("MDS_TEST_SERVED_DIR"):
+                candidates.append(Path(os.environ["MDS_TEST_SERVED_DIR"]))
+            candidates.extend([root / "dist-full", root])
+            for candidate in candidates:
+                if (candidate / "sw.js").is_file():
+                    return candidate
+            raise AssertionError("served Pages artifact directory with sw.js was not found")
+
+        def write_test_worker(root, served_dir, name, cache_name, interrupted=False):
+            _, worker_source, assets, cache_prefix, old_cache_name, old_version_line = service_worker_details()
+            new_version_line = f'const CACHE_VERSION = "{cache_name}";'
+            source = worker_source.replace(old_version_line, new_version_line, 1)
+            assert source != worker_source, "test worker version replacement did not occur"
+            if interrupted:
+                marker = "const CORE_ASSETS = ["
+                assert marker in source, "service worker CORE_ASSETS marker was not found"
+                source = source.replace(marker, marker + '\n  "/__mds_missing_asset_for_interrupted_install__.js",', 1)
+            script_path = served_dir / name
+            script_path.write_text(source, encoding="utf-8")
+            return script_path, "/" + name
+
+        def wait_for_controller(page_handle, script_url, timeout=30):
+            deadline = perf_counter() + timeout
+            last = ""
+            while perf_counter() < deadline:
+                last = page_handle.evaluate("() => navigator.serviceWorker.controller?.scriptURL || ''")
+                if last.endswith(script_url):
+                    return last
+                page_handle.wait_for_timeout(150)
+            raise AssertionError(f"worker did not take control: expected {script_url}, last={last}")
+
+        def wait_for_upgrade(page_handle, script_url, new_cache, absent_caches, timeout=30):
+            deadline = perf_counter() + timeout
+            last = None
+            while perf_counter() < deadline:
+                last = page_handle.evaluate("""async ({scriptUrl, newCache, absentCaches}) => {
+                  const controller = navigator.serviceWorker.controller;
+                  const names = await caches.keys();
+                  const script = controller?.scriptURL || "";
+                  return {script, names, ready: !!controller && script.endsWith(scriptUrl) && names.includes(newCache) && absentCaches.every(name => !names.includes(name))};
+                }""", {"scriptUrl": script_url, "newCache": new_cache, "absentCaches": absent_caches})
+                if last["ready"]:
+                    return last
+                page_handle.wait_for_timeout(150)
+            raise AssertionError(f"worker update did not complete: expected {script_url}, cache {new_cache}, absent {absent_caches}; last={last}")
+
+        def offline_module_check(page_handle, paths, marker):
+            results = page_handle.evaluate("""async ({paths, marker}) => {
+              const nonce = String(Date.now());
+              const results = [];
+              for (const path of paths) {
+                try {
+                  const response = await fetch(path + "?__" + marker + "=" + nonce, {cache: "no-store"});
+                  const body = await response.text();
+                  results.push({path, status: response.status, bytes: body.length});
+                } catch (error) {
+                  results.push({path, error: String(error)});
+                }
+              }
+              return results;
+            }""", {"paths": paths, "marker": marker})
+            failures = [item for item in results if item.get("status") != 200 or item.get("bytes", 0) <= 0]
+            assert not failures, f"required modules were unavailable offline ({marker}): {failures}"
+            assert [item.get("path") for item in results] == paths, f"not every required module was checked ({marker})"
+
         def pwa_update_without_mixed_modules():
-            worker_source, assets, modules = service_worker_module_paths()
-            root = Path(__file__).resolve().parents[1]
-            old_version_line = next((line for line in worker_source.splitlines() if line.startswith("const CACHE_VERSION =")), None)
-            assert old_version_line, "current service worker cache version was not found"
-            old_cache_name = old_version_line.split("=", 1)[1].strip().rstrip(";").strip().replace(chr(96) + "${CACHE_PREFIX}", "marathi-design-studio-").strip(chr(96)).strip('"').strip("'")
+            root, worker_source, assets, cache_prefix, old_cache_name, old_version_line = service_worker_details()
+            required_modules = sorted(required_module_graph(root, assets))
+            served_dir = served_asset_dir(root)
+            assert (served_dir / "sw.js").read_text(encoding="utf-8") == worker_source, "served sw.js does not match source sw.js"
             token = str(os.getpid()) + "-" + str(perf_counter_ns())
             new_cache_name = "marathi-design-studio-v30-acceptance-" + token
-            new_version_line = f'const CACHE_VERSION = "{new_cache_name}";'
-            upgraded_source = worker_source.replace(old_version_line, new_version_line, 1)
-            assert upgraded_source != worker_source, "test worker version replacement did not occur"
-            script_name = "mds-qa-sw-upgrade-" + token + ".js"
-            script_path = root / script_name
-            unrelated_cache = "unrelated-tool-cache-" + token
-            unrelated_key = "/__mds_unrelated_cache_sentinel__"
+            broken_cache_name = "marathi-design-studio-v31-interrupted-" + token
+            recovered_cache_name = "marathi-design-studio-v32-recovered-" + token
+            script_path, test_script_url = write_test_worker(root, served_dir, "mds-qa-sw-upgrade-" + token + ".js", new_cache_name)
+            broken_path, broken_url = write_test_worker(root, served_dir, "mds-qa-sw-interrupted-" + token + ".js", broken_cache_name, interrupted=True)
+            recovered_path, recovered_url = write_test_worker(root, served_dir, "mds-qa-sw-recovered-" + token + ".js", recovered_cache_name)
+            unrelated_caches = {
+                "unrelated-tool-cache-" + token: "preserve-unrelated-tool",
+                "shared-app-shell-" + token: "preserve-shared-app",
+                "x-marathi-design-studio-copy-" + token: "preserve-prefixed-by-other",
+            }
+            sentinel_key = "/__mds_unrelated_cache_sentinel__"
             update_context = browser.new_context(viewport={"width": 1280, "height": 900})
             update_context.add_init_script("sessionStorage.setItem('mds-sw-reload-v22', '1')")
             update_page = update_context.new_page()
+            second_page = update_context.new_page()
             try:
-                script_path.write_text(upgraded_source, encoding="utf-8")
                 update_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
                 update_page.locator("#preview").wait_for(state="visible", timeout=15000)
-                state = {"active": False, "controlled": False}
-                for _ in range(75):
-                    state = update_page.evaluate("""async () => {
-                      const registration = await navigator.serviceWorker.getRegistration("/");
-                      return {active: !!registration?.active, controlled: !!navigator.serviceWorker.controller,
-                        script: registration?.active?.scriptURL || ""};
-                    }""")
-                    if state["active"] and state["controlled"]:
-                        break
-                    update_page.wait_for_timeout(200)
-                assert state["active"] and state["controlled"] and state["script"].endswith("/sw.js"), state
-
+                wait_for_controller(update_page, "/sw.js")
+                second_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
+                second_page.locator("#preview").wait_for(state="visible", timeout=15000)
+                wait_for_controller(second_page, "/sw.js")
                 old_names = update_page.evaluate("() => caches.keys()")
                 assert old_cache_name in old_names, f"expected previous application cache is absent: {old_names}"
-                update_page.evaluate("""async ({cacheName, key}) => {
-                  const cache = await caches.open(cacheName);
-                  await cache.put(key, new Response("preserve-unrelated-cache", {headers: {"Content-Type": "text/plain"}}));
-                }""", {"cacheName": unrelated_cache, "key": unrelated_key})
-
-                test_script_url = "/" + script_name
+                parsed = urlsplit(BASE_URL)
+                expected_origin = f"{parsed.scheme}://{parsed.netloc}"
+                scope = update_page.evaluate("async () => (await navigator.serviceWorker.getRegistration('/'))?.scope || ''")
+                assert scope.rstrip("/") == expected_origin, f"service worker scope must cover the application origin: {scope}"
+                update_page.evaluate("""async ({entries, key}) => {
+                  for (const [cacheName, value] of Object.entries(entries)) {
+                    const cache = await caches.open(cacheName);
+                    await cache.put(key + "/" + encodeURIComponent(cacheName), new Response(value, {headers: {"Content-Type": "text/plain"}}));
+                  }
+                }""", {"entries": unrelated_caches, "key": sentinel_key})
                 update_page.evaluate("""async (scriptUrl) => {
                   await navigator.serviceWorker.register(scriptUrl, {scope: "/", updateViaCache: "none"});
                 }""", test_script_url)
-                update_page.wait_for_function("""({scriptUrl, newCache, oldCache}) => {
-                  const controller = navigator.serviceWorker.controller;
-                  if (!controller || !controller.scriptURL.endsWith(scriptUrl)) return false;
-                  return caches.keys().then(names => names.includes(newCache) && !names.includes(oldCache));
-                }""", arg={"scriptUrl": test_script_url, "newCache": new_cache_name, "oldCache": old_cache_name}, timeout=30000)
-
-                cache_state = update_page.evaluate("""async ({newCache, oldCache, unrelatedCache, assets, unrelatedKey}) => {
+                for tab in (update_page, second_page):
+                    wait_for_upgrade(tab, test_script_url, new_cache_name, [old_cache_name])
+                cache_state = update_page.evaluate("""async ({newCache, oldCache, unrelated, key, assets, prefix}) => {
                   const names = await caches.keys();
                   const cache = await caches.open(newCache);
-                  const requests = await cache.keys();
-                  const cachedPaths = new Set(requests.map(request => new URL(request.url).pathname));
-                  const missingAssets = assets.filter(path => !cachedPaths.has(path));
-                  const unrelated = await caches.open(unrelatedCache);
-                  const sentinel = await unrelated.match(unrelatedKey);
+                  const cachedPaths = new Set((await cache.keys()).map(request => new URL(request.url).pathname));
+                  const unrelatedState = {};
+                  for (const cacheName of Object.keys(unrelated)) {
+                    const handle = await caches.open(cacheName);
+                    const response = await handle.match(key + "/" + encodeURIComponent(cacheName));
+                    unrelatedState[cacheName] = response ? await response.text() : null;
+                  }
                   return {
-                    names, newCachePresent: names.includes(newCache), oldCachePresent: names.includes(oldCache),
-                    missingAssets, unrelatedCachePresent: names.includes(unrelatedCache),
-                    unrelatedSentinel: sentinel ? await sentinel.text() : null
+                    names,
+                    newCachePresent: names.includes(newCache),
+                    oldCachePresent: names.includes(oldCache),
+                    unexpectedOwned: names.filter(name => name.startsWith(prefix) && name !== newCache),
+                    missingAssets: assets.filter(path => !cachedPaths.has(path)),
+                    unrelatedState
                   };
-                }""", {"newCache": new_cache_name, "oldCache": old_cache_name, "unrelatedCache": unrelated_cache, "assets": assets, "unrelatedKey": unrelated_key})
+                }""", {"newCache": new_cache_name, "oldCache": old_cache_name, "unrelated": unrelated_caches, "key": sentinel_key, "assets": assets, "prefix": cache_prefix})
                 assert cache_state["newCachePresent"] and not cache_state["oldCachePresent"], cache_state
+                assert not cache_state["unexpectedOwned"], f"old application-owned caches were not removed: {cache_state['unexpectedOwned']}"
                 assert not cache_state["missingAssets"], f"new worker activated without a complete core cache: {cache_state['missingAssets']}"
-                assert cache_state["unrelatedCachePresent"] and cache_state["unrelatedSentinel"] == "preserve-unrelated-cache", cache_state
+                for cache_name, expected in unrelated_caches.items():
+                    assert cache_state["unrelatedState"][cache_name] == expected, f"unrelated cache was modified or deleted: {cache_name}: {cache_state['unrelatedState']}"
 
+                update_context.set_offline(True)
+                for tab in (update_page, second_page):
+                    tab.reload(wait_until="domcontentloaded", timeout=15000)
+                    tab.locator("#preview").wait_for(state="visible", timeout=15000)
+                    assert tab.evaluate("(scriptUrl) => navigator.serviceWorker.controller?.scriptURL.endsWith(scriptUrl)", test_script_url), "offline page is not controlled by the updated worker"
+                offline_module_check(update_page, required_modules, "updated_offline_acceptance")
+
+                update_context.set_offline(False)
+                register_state = update_page.evaluate("""async (scriptUrl) => {
+                  const registration = await navigator.serviceWorker.register(scriptUrl, {scope: "/", updateViaCache: "none"});
+                  return {installing: registration.installing?.state || null, waiting: registration.waiting?.state || null, active: registration.active?.scriptURL || ""};
+                }""", broken_url)
+                saw_installing = bool(register_state["installing"] or register_state["waiting"])
+                interrupted_state = {}
+                for attempt in range(80):
+                    interrupted_state = update_page.evaluate("""async () => {
+                      const registration = await navigator.serviceWorker.getRegistration("/");
+                      return {active: registration?.active?.scriptURL || "", installing: registration?.installing?.state || null,
+                        waiting: registration?.waiting?.state || null, caches: await caches.keys()};
+                    }""")
+                    if interrupted_state["installing"] or interrupted_state["waiting"]:
+                        saw_installing = True
+                        update_page.wait_for_timeout(150)
+                        continue
+                    if saw_installing or attempt >= 4:
+                        break
+                    update_page.wait_for_timeout(150)
+                assert saw_installing, f"interrupted worker installation did not start: {register_state}"
+                assert interrupted_state["active"].endswith(test_script_url), f"failed installation replaced the active worker: {interrupted_state}"
+                assert interrupted_state["installing"] is None and interrupted_state["waiting"] is None, interrupted_state
+                assert new_cache_name in interrupted_state["caches"], f"previous complete cache was removed during failed installation: {interrupted_state['caches']}"
+                if broken_cache_name in interrupted_state["caches"]:
+                    broken_entries = update_page.evaluate("async (name) => (await (await caches.open(name)).keys()).length", broken_cache_name)
+                    assert broken_entries == 0, f"failed installation left partial cache entries: {broken_entries}"
                 update_context.set_offline(True)
                 update_page.reload(wait_until="domcontentloaded", timeout=15000)
                 update_page.locator("#preview").wait_for(state="visible", timeout=15000)
-                assert update_page.evaluate("(scriptUrl) => navigator.serviceWorker.controller?.scriptURL.endsWith(scriptUrl)", test_script_url), "offline page is not controlled by the updated worker"
-                module_results = update_page.evaluate("""async (paths) => {
-                  const nonce = String(Date.now());
-                  const results = [];
-                  for (const path of paths) {
-                    try {
-                      const response = await fetch(path + "?__updated_offline_acceptance=" + nonce, {cache: "no-store"});
-                      const body = await response.text();
-                      results.push({path, status: response.status, bytes: body.length});
-                    } catch (error) {
-                      results.push({path, error: String(error)});
-                    }
+                assert update_page.evaluate("(scriptUrl) => navigator.serviceWorker.controller?.scriptURL.endsWith(scriptUrl)", test_script_url), "interrupted installation broke the previously active offline worker"
+                offline_module_check(update_page, required_modules, "interrupted_rollback_offline_acceptance")
+
+                update_context.set_offline(False)
+                update_page.evaluate("""async (scriptUrl) => {
+                  await navigator.serviceWorker.register(scriptUrl, {scope: "/", updateViaCache: "none"});
+                }""", recovered_url)
+                wait_for_upgrade(update_page, recovered_url, recovered_cache_name, [new_cache_name, old_cache_name, broken_cache_name])
+                recovered_state = update_page.evaluate("""async ({recoveredCache, unrelated, key, assets}) => {
+                  const names = await caches.keys();
+                  const cache = await caches.open(recoveredCache);
+                  const cachedPaths = new Set((await cache.keys()).map(request => new URL(request.url).pathname));
+                  const unrelatedState = {};
+                  for (const cacheName of Object.keys(unrelated)) {
+                    const handle = await caches.open(cacheName);
+                    const response = await handle.match(key + "/" + encodeURIComponent(cacheName));
+                    unrelatedState[cacheName] = response ? await response.text() : null;
                   }
-                  return results;
-                }""", modules)
-                missing_modules = [item for item in module_results if item.get("status") != 200 or item.get("bytes", 0) <= 0]
-                assert not missing_modules, f"new-version modules are mixed/missing after offline upgrade: {missing_modules}"
+                  return {names, missingAssets: assets.filter(path => !cachedPaths.has(path)), unrelatedState};
+                }""", {"recoveredCache": recovered_cache_name, "unrelated": unrelated_caches, "key": sentinel_key, "assets": assets})
+                assert not recovered_state["missingAssets"], f"recovered worker activated without a complete cache: {recovered_state['missingAssets']}"
+                for cache_name, expected in unrelated_caches.items():
+                    assert recovered_state["unrelatedState"][cache_name] == expected, f"recovery modified unrelated cache: {cache_name}"
+                update_context.set_offline(True)
+                update_page.reload(wait_until="domcontentloaded", timeout=15000)
+                update_page.locator("#preview").wait_for(state="visible", timeout=15000)
+                assert update_page.evaluate("(scriptUrl) => navigator.serviceWorker.controller?.scriptURL.endsWith(scriptUrl)", recovered_url), "recovered worker does not control the offline page"
+                offline_module_check(update_page, required_modules, "recovered_offline_acceptance")
                 upgrade_state.update({
                     "complete": True,
                     "unrelated_cache_preserved": True,
-                    "new_cache": new_cache_name,
+                    "unrelated_caches": sorted(unrelated_caches),
+                    "origin_scope_verified": True,
+                    "interrupted_install_recovered": True,
+                    "existing_active_tabs": 2,
+                    "new_cache": recovered_cache_name,
                     "old_cache": old_cache_name,
-                    "module_count": len(modules),
+                    "module_count": len(required_modules),
+                    "cache_prefix": cache_prefix,
                 })
             finally:
                 update_context.close()
                 script_path.unlink(missing_ok=True)
+                broken_path.unlink(missing_ok=True)
+                recovered_path.unlink(missing_ok=True)
         check("A112 service-worker upgrade activates only after a complete new cache and removes the old version", pwa_update_without_mixed_modules, page)
 
         def unrelated_cache_preserved():
             assert upgrade_state.get("complete"), "the two-version service-worker upgrade did not complete"
             assert upgrade_state.get("unrelated_cache_preserved"), upgrade_state
+            assert upgrade_state.get("origin_scope_verified"), upgrade_state
+            assert upgrade_state.get("interrupted_install_recovered"), upgrade_state
+            assert upgrade_state.get("existing_active_tabs", 0) >= 2, upgrade_state
             assert upgrade_state.get("module_count", 0) > 0, upgrade_state
+            assert len(upgrade_state.get("unrelated_caches", [])) >= 3, upgrade_state
+            assert upgrade_state.get("cache_prefix") == "marathi-design-studio-", upgrade_state
         check("A113 service-worker activation preserves unrelated cache namespaces", unrelated_cache_preserved, page)
 
 
