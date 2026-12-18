@@ -1387,7 +1387,7 @@ def main():
             root = Path(__file__).resolve().parents[1]
             old_version_line = next((line for line in worker_source.splitlines() if line.startswith("const CACHE_VERSION =")), None)
             assert old_version_line, "current service worker cache version was not found"
-            old_cache_name = old_version_line.split("=", 1)[1].strip().rstrip(";").strip().strip(chr(96)).strip('"').strip("'")
+            old_cache_name = old_version_line.split("=", 1)[1].strip().rstrip(";").strip().replace(chr(96) + "${CACHE_PREFIX}", "marathi-design-studio-").strip(chr(96)).strip('"').strip("'")
             token = str(os.getpid()) + "-" + str(perf_counter_ns())
             new_cache_name = "marathi-design-studio-v30-acceptance-" + token
             new_version_line = f'const CACHE_VERSION = "{new_cache_name}";'
