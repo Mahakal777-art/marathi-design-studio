@@ -38,6 +38,44 @@ class DeploymentVerificationTests(unittest.TestCase):
                     )
                 )
 
+    def test_production_canonical_origin_is_derived_from_the_supplied_deployment_url(self):
+        base = "https://candidate-abc123.pages.dev"
+        root = b'<link rel="canonical" href="https://candidate-abc123.pages.dev/">'
+        origin = MODULE.canonical_origin_for_deployment(base, "production", root)
+        self.assertEqual(origin, "https://candidate-abc123.pages.dev")
+        self.assertEqual(
+            MODULE.canonical_urls_for_origin(origin)["/"],
+            "https://candidate-abc123.pages.dev/",
+        )
+
+    def test_preview_keeps_the_production_canonical_origin_declared_by_homepage(self):
+        preview = "https://preview-abc123.pages.dev"
+        root = b'<link rel="canonical" href="https://canonical.example.pages.dev/">'
+        origin = MODULE.canonical_origin_for_deployment(preview, "preview", root)
+        self.assertEqual(origin, "https://canonical.example.pages.dev")
+        self.assertNotEqual(origin, preview)
+
+    def test_missing_or_invalid_homepage_canonical_is_rejected_for_preview(self):
+        self.assertIsNone(
+            MODULE.canonical_origin_for_deployment(
+                "https://preview-abc123.pages.dev", "preview", b"<html><head></head></html>"
+            )
+        )
+        self.assertIsNone(
+            MODULE.canonical_origin_for_deployment(
+                "https://preview-abc123.pages.dev",
+                "preview",
+                b'<link rel="canonical" href="/relative-only">',
+            )
+        )
+
+    def test_production_base_url_must_be_a_valid_origin(self):
+        for base in ("", "not-a-url", "https://example.test/path", "https://example.test/?q=1"):
+            with self.subTest(base=base):
+                self.assertIsNone(
+                    MODULE.canonical_origin_for_deployment(base, "production", b"")
+                )
+
     def test_direct_html_response_is_supported(self):
         base = "https://studio.example.pages.dev"
         self.assertTrue(MODULE.canonical_alias_redirect_ok(base, "/guides.html", 200, ""))
