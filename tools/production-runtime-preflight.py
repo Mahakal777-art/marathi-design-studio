@@ -161,6 +161,45 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
     }
 
 
+def fetch_pages_deployments(account: str, pages_project: str, token: str) -> dict:
+    """Read every production Pages deployment using the API's verified 25-item page limit."""
+    per_page = 25
+    page = 1
+    expected_total_pages = None
+    deployments = []
+
+    while True:
+        payload = cloudflare_get(
+            f"/accounts/{account}/pages/projects/{pages_project}/deployments"
+            f"?env=production&page={page}&per_page={per_page}",
+            token,
+        )
+        rows = _result(payload, "Pages deployments")
+        if not isinstance(rows, list):
+            raise PreflightError("Production Pages deployment list is not an array.")
+
+        pagination = payload.get("result_info")
+        if not isinstance(pagination, dict):
+            raise PreflightError("Production Pages deployment pagination metadata is missing.")
+        if pagination.get("page") != page or pagination.get("per_page") != per_page:
+            raise PreflightError("Production Pages deployment pagination metadata does not match the request.")
+
+        total_pages = pagination.get("total_pages")
+        if type(total_pages) is not int or total_pages < page:
+            raise PreflightError("Production Pages deployment total_pages metadata is invalid.")
+        if expected_total_pages is None:
+            expected_total_pages = total_pages
+        elif total_pages != expected_total_pages:
+            raise PreflightError("Production Pages deployment pagination changed while being read.")
+
+        deployments.extend(rows)
+        if page == expected_total_pages:
+            break
+        page += 1
+
+    return {"success": True, "result": deployments}
+
+
 def perform_preflight(args) -> dict:
     if not args.account_id or not args.token:
         raise PreflightError("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required.")
@@ -183,10 +222,7 @@ def perform_preflight(args) -> dict:
         f"/accounts/{account}/workers/scripts/{worker}/versions/{version_id}",
         args.token,
     )
-    pages_deployments = cloudflare_get(
-        f"/accounts/{account}/pages/projects/{pages_project}/deployments?env=production&page=1&per_page=100",
-        args.token,
-    )
+    pages_deployments = fetch_pages_deployments(account, pages_project, args.token)
     worker_health = fetch_json(args.worker_url.rstrip("/") + "/api/health")
     pages_build_info = fetch_json(args.pages_url.rstrip("/") + "/build-info.json")
 
