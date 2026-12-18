@@ -139,7 +139,7 @@ def canonical_origin_for_deployment(base_url: str, mode: str, root_body: bytes) 
         return f"{base.scheme}://{base.netloc}"
 
     match = re.search(
-        rb'<link\\s+rel=["\\']canonical["\\']\\s+href=["\\']([^"\\']+)',
+        rb'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)',
         root_body,
         re.IGNORECASE,
     )
@@ -186,7 +186,7 @@ def main() -> int:
     canonical_origin = canonical_origin_for_deployment(args.base_url, args.mode, root_body)
     canonical_paths = canonical_urls_for_origin(canonical_origin) if canonical_origin else {}
     home_canonical_match = re.search(
-        rb'<link\\s+rel=["\\']canonical["\\']\\s+href=["\\']([^"\\']+)',
+        rb'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)',
         root_body,
         re.IGNORECASE,
     )
