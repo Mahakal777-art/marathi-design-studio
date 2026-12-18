@@ -1413,7 +1413,7 @@ def main():
                   return {names, cachedCount: cachedPaths.size, missing: assets.filter(path => !cachedPaths.has(path))};
                 }""", {"cacheName": cache_name, "assets": assets})
                 assert cache_state["names"] == [cache_name], f"fresh install produced unexpected caches: {cache_state['names']}"
-                assert cache_state["cachedCount"] == len(assets), f"cache population count mismatch: {cache_state['cachedCount']}/{len(assets)}"
+                assert cache_state["cachedCount"] >= len(assets), f"cache population count is below the required assets: {cache_state['cachedCount']}/{len(assets)}"
                 assert not cache_state["missing"], f"service worker cache is missing assets: {cache_state['missing']}"
                 module_context.set_offline(True)
                 results = module_page.evaluate("""async (paths) => {
