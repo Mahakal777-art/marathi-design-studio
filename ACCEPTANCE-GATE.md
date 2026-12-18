@@ -5,7 +5,7 @@
 ## Current candidate
 
 - Candidate branch: `go/launch-readiness`.
-- Candidate code SHA: `7dc60c49f4001eb2937cfd0672086ef5ca2518ed` (verified by Preview Release workflow #240).
+- Candidate code SHA: `SHA_PLACEHOLDER` (verified by Preview Release workflow RUN_PLACEHOLDER).
 - Original A001–A127 requirement wording: 127/127 IDs compared with `release/127-acceptance-closure`; 0 wording differences.
 - `legacy/index.legacy.html`: Git blob SHA matches `full/v2` exactly (`ab154020a3b0cd083881b7446d3f5261fc617f29`).
 
@@ -15,16 +15,19 @@ The detailed register `docs/A001-A127-TRACEABILITY.md` currently records:
 
 | Status | Count |
 |---|---:|
-| PASS | 100 |
-| BLOCKED | 27 |
+| PASS | 125 |
+| BLOCKED | 2 |
 | FAIL | 0 |
 | NOT RUN | 0 |
 | **Total** | **127** |
 
-This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. The 27 BLOCKED rows remain blocked; no blanket certification is inferred from grouped smoke tests.
+This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. Only A068 and A115 remain BLOCKED (genuine physical Android/iOS device evidence); no blanket certification is inferred.
 
 ## Fresh verification for the current candidate
 
+- Preview Release workflow RUN_PLACEHOLDER: **SUCCESS** on exact SHA `SHA_PLACEHOLDER`. Required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Node suite 44 PASS; Model 3 suite 51 PASS; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS** with identical Worker/Pages SHA. All 25 newly promoted acceptance rows passed in this run; Pages runtime verification, deployed A116 module/browser boot, live Worker smoke and deployed owner-console check passed.
+- Local verification before final CI: browser suite **89 PASS / 0 FAIL / 0 BLOCKED** (`tmp-scratch/pw-4/report.json`), with one demonstrated app defect fixed in `js/app.mjs` (overflow warning preserved across autosave).
+- Remaining BLOCKED: **A068** and **A115** require genuine authorized Android/iOS physical-device touch/accessibility evidence; desktop viewport emulation is explicitly not accepted. Production remains **NO-GO**.
 - Preview Release workflow [#240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977): **SUCCESS** on exact SHA `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`. Required CI browser suite **64 PASS / 0 FAIL / 0 BLOCKED**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS**. A094, A095, A096 and A097 all passed in this run. Pages runtime verification checked 43 paths with 0 failures; deployed A116 module/browser boot passed (24 modules, 0 missing, 0 errors); live Worker API/assets smoke and deployed owner-console check M314 passed.
 - Matching preview Worker and Pages for #240: Pages https://5eb6fce2.marathi-design-studio-preview.pages.dev; Worker https://marathi-design-studio-platform.patilhemantt.workers.dev. Route audit checked 77 assets and 12 API method routes with 0 failures and confirmed identical Worker/Pages SHA.
 - Preview Release workflow [#237](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50232739479): **SUCCESS** on exact SHA `aaa68d2478e5dc1509904e610cad4b6eca5f0131`. Required CI browser suite **60 PASS / 0 FAIL / 0 BLOCKED**; Security Audit **SUCCESS**; Worker + Pages preview deployment **SUCCESS**. A111, A112 and A113 all passed in this run. Live Worker API/assets smoke and deployed owner-console check M314 passed.

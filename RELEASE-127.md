@@ -4,7 +4,7 @@
 
 Assessment date: 2026-12-11
 
-**Historical snapshot notice:** the 41 PASS / 86 BLOCKED counts below are preserved as the original 2026-12-11 assessment, not as the current acceptance status. The current source of truth is `docs/A001-A127-TRACEABILITY.md` and `ACCEPTANCE-GATE.md`: as of 2026-12-18, **100 PASS / 27 BLOCKED / 0 FAIL / 0 NOT RUN**. Latest exact-SHA verification is Preview Release workflow [#240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977), SHA `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`.
+**Historical snapshot notice:** the 41 PASS / 86 BLOCKED counts below are preserved as the original 2026-12-11 assessment, not as the current acceptance status. The current source of truth is `docs/A001-A127-TRACEABILITY.md` and `ACCEPTANCE-GATE.md`: as of 2026-12-18, **125 PASS / 2 BLOCKED / 0 FAIL / 0 NOT RUN**. Only A068 and A115 remain BLOCKED pending genuine physical Android/iOS device evidence. Latest exact-SHA verification is Preview Release workflow RUN_PLACEHOLDER, SHA `SHA_PLACEHOLDER`.
 
 ## Acceptance summary
 

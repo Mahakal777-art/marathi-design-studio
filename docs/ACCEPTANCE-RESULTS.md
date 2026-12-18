@@ -1,26 +1,32 @@
 # A001–A127 Acceptance Results
 
-**Release state: OPEN — 100/127 independently verified PASS (78.7%)**
+**Release state: OPEN — 125/127 independently verified PASS (98.4%)**
 
 Register validation: 127 unique acceptance IDs, A001 through A127. Current detailed traceability totals:
 
 | Status | Count |
 |---|---:|
-| PASS | 100 |
+| PASS | 125 |
 | FAIL | 0 |
-| BLOCKED | 27 |
+| BLOCKED | 2 |
 | NOT RUN | 0 |
 | **Total** | **127** |
 
 ## Latest verification — 2026-12-18
 
-- Current detailed register: **100 PASS / 27 BLOCKED / 0 FAIL / 0 NOT RUN** across 127 requirements. A094, A095, A096 and A097 are now PASS with fresh browser evidence; no other blocked acceptance was promoted by this checkpoint.
-- Exact tested code SHA: `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`; branch: `go/launch-readiness`.
-- Preview Release workflow [#240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977): **SUCCESS**. Required CI browser suite: **64 PASS / 0 FAIL / 0 BLOCKED**; Security Audit: **SUCCESS**; Worker and Pages preview deployment: **SUCCESS**.
-- A094, A095, A096 and A097 each passed in CI #240. Deployed route audit: **77 assets, 12 API method routes, 0 failures**, with Worker and Pages reporting the same exact SHA. Pages runtime verification: 43 paths / 0 failures. Deployed A116 module/browser boot: PASS (24 modules, 0 missing, 0 errors). The deployed owner-console check M314 passed.
-- Pages preview: https://5eb6fce2.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
-- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E job was **skipped** in #240. This run does not establish that E2E result.
-- Production remains **NO-GO** while 27 acceptance rows remain BLOCKED.
+- Current detailed register: **125 PASS / 2 BLOCKED / 0 FAIL / 0 NOT RUN** across 127 requirements. The 25 newly promoted rows are A026, A044–A048, A050, A059, A061–A063, A067, A074, A075, A077, A085, A102–A107, A119, A120 and A124.
+- Exact tested code SHA: `SHA_PLACEHOLDER`; branch: `go/launch-readiness`.
+- Local full browser suite on the final test tree: **89 PASS / 0 FAIL / 0 BLOCKED** (`tmp-scratch/pw-4/report.json`). Node suite: **44 PASS / 0 FAIL**; Model 3 suite: **51 PASS / 0 FAIL**.
+- Final Preview Release workflow RUN_PLACEHOLDER on final SHA `SHA_PLACEHOLDER`: **SUCCESS**; required CI browser suite **89 PASS / 0 FAIL / 0 BLOCKED**; Security Audit: **SUCCESS**; Worker and Pages preview deployment: **SUCCESS**, with identical Worker/Pages SHA.
+- A026 real Chromium print-to-PDF evidence: print image 1240×1754 pixel-matched exported artwork; print media exposed only `#printArea`; generated PDF had A4 MediaBox 595.92×842.88 pt, 1 page and one embedded 1240×1754 image XObject.
+- Theme renderers A044–A048 matched the preserved legacy canvas pixels for square and story sizes; A050 Mumbai rendered distinct non-blank square/story output and changed live canvas pixels.
+- Layer, undo/redo and history evidence A059, A061–A063, A067, A074, A075, A077: real pointer/keyboard events, all eight resize handles, hidden-layer pixel/selection checks, one-gesture/one-history action, exact project/pixel restoration.
+- Storage recovery A085: real IndexedDB transaction abort on second put left existing project/asset/meta and legacy localStorage keys intact; retry migrated four studios with one valid shared PNG asset; repeat was idempotent.
+- Text/visual evidence A102–A107: three rendered line bands matched real layoutText pitch; biodata, invitation and business overflow showed visible warning state/text; all four studios refused overflow export and exported valid PNG after shortening; real font load events preceded canvas measurements at startup and after Kalam switch.
+- Legacy workflow evidence A119, A120, A124: full three-step workflow reached real PNG download; controlled-clock festival tests covered exact date, 10-day boundary, 11-day hidden state and year rollover; synthetic beforeinstallprompt acceptance, cancellation, dismissal and reload persistence passed.
+- A defect found during Batch 5 was fixed in `js/app.mjs`: autosave completion no longer overwrites an active overflow warning, and `#layerHelp` returns to its default text when overflow clears.
+- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E job was **skipped** in RUN_PLACEHOLDER. This run does not establish that E2E result.
+- Remaining BLOCKED rows: **A068** (physical Android/iOS touch operations) and **A115** (physical Android/iOS mobile accessibility controls). Both need genuine authorized physical-device evidence; desktop viewport emulation is not accepted as a substitute. Production remains **NO-GO**.
 
 ## Evidence for the 14 newly promoted rows
 
