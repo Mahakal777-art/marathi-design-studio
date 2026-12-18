@@ -4,7 +4,7 @@
 
 Assessment date: 2026-12-11
 
-**Historical snapshot notice:** the 41 PASS / 86 BLOCKED counts below are preserved as the original 2026-12-11 assessment, not as the current acceptance status. The current source of truth is `docs/A001-A127-TRACEABILITY.md` and `ACCEPTANCE-GATE.md`: as of 2026-12-18, **96 PASS / 31 BLOCKED / 0 FAIL / 0 NOT RUN**. Latest exact-SHA verification is Preview Release workflow [#237](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50232739479), SHA `aaa68d2478e5dc1509904e610cad4b6eca5f0131`.
+**Historical snapshot notice:** the 41 PASS / 86 BLOCKED counts below are preserved as the original 2026-12-11 assessment, not as the current acceptance status. The current source of truth is `docs/A001-A127-TRACEABILITY.md` and `ACCEPTANCE-GATE.md`: as of 2026-12-18, **100 PASS / 27 BLOCKED / 0 FAIL / 0 NOT RUN**. Latest exact-SHA verification is Preview Release workflow [#240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977), SHA `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`.
 
 ## Acceptance summary
 
@@ -172,10 +172,10 @@ Assessment date: 2026-12-11
 | A091 | Export contains the actual canvas artwork. | `js/core/export.mjs; js/core/canvas-renderer.mjs` | BT-01: rendered PNG pixel comparison blocked | **BLOCKED** |
 | A092 | Export includes the correct photograph and crop. | `js/core/export.mjs; js/core/canvas-renderer.mjs` | BT-01: uploaded-photo PNG pixel verification blocked | **BLOCKED** |
 | A093 | File naming remains studio-specific. | `js/core/export.mjs (projectFileName)` | BT-01: browser download workflow blocked | **BLOCKED** |
-| A094 | Web Share API route works with a mocked browser API. | `js/core/export.mjs` | BT-01: browser share API mock workflow blocked | **BLOCKED** |
-| A095 | WhatsApp fallback opens the correct URL. | `js/core/export.mjs` | BT-01: browser popup/URL capture blocked | **BLOCKED** |
-| A096 | Caption copying works. | `js/core/export.mjs` | BT-01: browser clipboard interaction blocked | **BLOCKED** |
-| A097 | Clipboard fallback works. | `js/core/export.mjs` | BT-01: browser clipboard fallback interaction blocked | **BLOCKED** |
+| A094 | Web Share API route works with a mocked browser API. | `js/core/export.mjs` | CI Run #240 (50235879977) on `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`: mocked Web Share received Marathi caption and generated PNG File | **PASS** |
+| A095 | WhatsApp fallback opens the correct URL. | `js/core/export.mjs` | CI Run #240 (50235879977) on `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`: fallback opened encoded wa.me caption URL and downloaded PNG | **PASS** |
+| A096 | Caption copying works. | `js/core/export.mjs` | CI Run #240 (50235879977) on `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`: Clipboard API received complete Marathi caption | **PASS** |
+| A097 | Clipboard fallback works. | `js/core/export.mjs` | CI Run #240 (50235879977) on `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`: execCommand copy selected caption in temporary textarea and removed it | **PASS** |
 | A098 | Site-sharing control works. | `js/app.mjs; index.html` | BT-01: browser Web Share/WhatsApp site-share workflow blocked | **BLOCKED** |
 
 ### Text and visual stability

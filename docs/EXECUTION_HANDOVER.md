@@ -1824,3 +1824,21 @@ The E2E branch allowlist now permits only `feature/model-3-local-business-offers
 - The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E subjob was skipped by this workflow; the run does not replace the separately recorded #230 Model 3 E2E evidence.
 - Current A001–A127 traceability remains **96 PASS / 31 BLOCKED / 0 FAIL / 0 NOT RUN**. Production remains **NO-GO**.
 - Documentation reconciliation: `docs/ACCEPTANCE-RESULTS.md` now reflects 96/31; `RELEASE-127.md` explicitly labels 41/86 as the historical 2026-12-11 snapshot; `ACCEPTANCE-GATE.md` identifies the current candidate and preview SHA.
+
+
+## Checkpoint 25 — 2026-12-18 — A094–A097 export and sharing PASS
+
+**Repository:** `Mahakal777-art/marathi-design-studio`  
+**Branch:** `go/launch-readiness`  
+**Tested and deployed SHA:** `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`  
+**Workflow:** [Run #240](https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50235879977) — **SUCCESS**.
+
+- Required CI: **SUCCESS**; browser suite **64 PASS / 0 FAIL / 0 BLOCKED**. A094, A095, A096 and A097 each passed in the fresh run.
+- A094 test evidence: mocked `navigator.canShare`/`navigator.share` received the Marathi title, caption marker and one non-empty PNG File; share payload was captured from the real `#btnShare` action.
+- A095 test evidence: with Web Share disabled, the fallback opened `https://wa.me/` with the encoded caption marker and promo text, `_blank` target with `noopener`/`noreferrer`, and triggered a `suvichar-card-*.png` blob download.
+- A096 test evidence: mocked `navigator.clipboard.writeText` received the complete Marathi caption and promo line from `#btnCopyCaption`.
+- A097 test evidence: with `navigator.clipboard` removed, mocked `document.execCommand('copy')` captured a temporary TEXTAREA containing the caption, selected the full caption using browser UTF-16 value length, and the textarea was removed afterward. The test-only correction in `7dc60c4` compares selection end to browser value length; no application code was changed.
+- Required Security Audit: **SUCCESS**. Preview deployment: **SUCCESS**; Worker and Pages deployed from exact SHA `7dc60c49f4001eb2937cfd0672086ef5ca2518ed`. Pages preview: https://5eb6fce2.marathi-design-studio-preview.pages.dev; Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev.
+- Live Worker smoke, Pages runtime verification (43 paths / 0 failures), deployed A116 check (24 modules, 0 missing, 0 errors), M314 owner-console check and route audit (77 assets, 12 method routes, 0 failures, 0 blockers, identical Worker/Pages SHA) all passed.
+- The one-time isolated Model 3 CRUD/analytics/UPI-pending E2E job was skipped in #240 and is not claimed by this run.
+- Register updates: A094, A095, A096 and A097 are now **PASS**. Current totals: **100 PASS / 27 BLOCKED / 0 FAIL / 0 NOT RUN**. Production remains **NO-GO**. No production branch, deployment or D1 data was changed.
