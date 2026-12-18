@@ -375,7 +375,7 @@ function ownerConsolePage(){
     action(actions,"Verify bank credit","verify",async()=>{if(!window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Continue only after checking the bank statement."))return;await transition(p.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");});
     action(actions,"Reject","reject",async()=>{const note=window.prompt("Reason for rejecting this submitted UTR:");if(note&&note.trim())await transition(p.payment_ref,"reject",note.trim());});
    }else if(p.status==="verified"){
-    action(actions,"Reverse / revoke","reverse",async()=>{const note=window.prompt("Enter reversal/refund reference and reason. This revokes the entitlement:");if(note&&note.trim())await transition(p.payment_ref,"reverse",note.trim());});
+    action(actions,"Reverse / revoke","reverse",async()=>{const note=window.prompt("Enter the reason for revoking this entitlement. This action only revokes access; it does not refund money. Process any approved refund separately outside the app and confirm the actual bank/UPI transfer before recording it as refunded:");if(note&&note.trim())await transition(p.payment_ref,"reverse",note.trim());});
    }
    if(actions.childElementCount)card.append(actions);list.append(card);
   }

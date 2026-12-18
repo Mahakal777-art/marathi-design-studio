@@ -261,13 +261,12 @@ def main() -> int:
 
                 response = page.goto(base_url + "/owner", wait_until="networkidle", timeout=20000)
                 require(response is not None and response.status == 200, "local GET /owner returns HTTP 200", checks)
-                owner_module = page.request.get(base_url + "/js/owner.mjs")
-                owner_module_source = owner_module.text()
+                owner_page_source = page.content().lower()
                 require(
-                    owner_module.status == 200
-                    and "it does not refund money" in owner_module_source.lower()
-                    and "bank/upi transfer" in owner_module_source.lower(),
-                    "local Worker serves the owner module with the manual-refund distinction",
+                    "it does not refund money" in owner_page_source
+                    and "separately outside the app" in owner_page_source
+                    and "bank/upi transfer" in owner_page_source,
+                    "local /owner HTML includes the active inline script's manual-refund distinction",
                     checks,
                 )
                 require(page.locator("#loginForm").count() == 1, "owner login form rendered", checks)
