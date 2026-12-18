@@ -126,6 +126,44 @@ def fetch_runtime_path(base_url: str, path: str) -> dict:
     return fetch(base_url, path)
 
 
+def canonical_origin_for_deployment(base_url: str, mode: str, root_body: bytes) -> str | None:
+    """Resolve the canonical site origin without baking a Pages hostname into the smoke test.
+
+    Production must match the actual deployment URL. A preview's public pages intentionally
+    retain the production canonical identity, so derive that origin from the homepage itself.
+    """
+    base = urlsplit(base_url)
+    if base.scheme not in ("http", "https") or not base.netloc or base.path not in ("", "/") or base.query or base.fragment:
+        return None
+    if mode == "production":
+        return f"{base.scheme}://{base.netloc}"
+
+    match = re.search(
+        rb'<link\\s+rel=["\\']canonical["\\']\\s+href=["\\']([^"\\']+)',
+        root_body,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+    canonical = urlsplit(match.group(1).decode("utf-8", "replace"))
+    if canonical.scheme not in ("http", "https") or not canonical.netloc or canonical.query or canonical.fragment:
+        return None
+    return f"{canonical.scheme}://{canonical.netloc}"
+
+
+def canonical_urls_for_origin(origin: str) -> dict[str, str]:
+    """Build expected clean canonical URLs from one resolved site origin."""
+    origin = origin.rstrip("/")
+    return {
+        "/": origin + "/",
+        "/posters": origin + "/posters",
+        "/guides": origin + "/guides",
+        "/about": origin + "/about",
+        "/privacy": origin + "/privacy",
+        "/terms": origin + "/terms",
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True)
@@ -145,6 +183,18 @@ def main() -> int:
         if marker not in root_body:
             failures.append(f"Homepage missing studio marker: {marker.decode()}")
     root_lower = root_body.lower()
+    canonical_origin = canonical_origin_for_deployment(args.base_url, args.mode, root_body)
+    canonical_paths = canonical_urls_for_origin(canonical_origin) if canonical_origin else {}
+    home_canonical_match = re.search(
+        rb'<link\\s+rel=["\\']canonical["\\']\\s+href=["\\']([^"\\']+)',
+        root_body,
+        re.IGNORECASE,
+    )
+    home_canonical = home_canonical_match.group(1).decode("utf-8", "replace") if home_canonical_match else ""
+    if not canonical_origin:
+        failures.append("Homepage is missing a valid absolute canonical URL or deployment origin")
+    elif home_canonical != canonical_paths["/"]:
+        failures.append(f"Homepage has incorrect canonical URL: {home_canonical!r}")
     expected_robots = b'<meta name="robots" content="noindex, nofollow">' if args.mode == "preview" else b'<meta name="robots" content="index, follow">'
     if expected_robots not in root_lower:
         failures.append(f"Homepage has incorrect robots indexing policy for {args.mode}")
@@ -213,14 +263,6 @@ def main() -> int:
                 failures.append(f"AdSense script must not be placed on {path}")
             elif path == "/" and b"google-adsense-account" not in lowered:
                 failures.append("Production homepage is missing the AdSense publisher ownership meta tag")
-        canonical_paths = {
-            "/": "https://marathi-design-studio-full.pages.dev/",
-            "/posters": "https://marathi-design-studio-full.pages.dev/posters",
-            "/guides": "https://marathi-design-studio-full.pages.dev/guides",
-            "/about": "https://marathi-design-studio-full.pages.dev/about",
-            "/privacy": "https://marathi-design-studio-full.pages.dev/privacy",
-            "/terms": "https://marathi-design-studio-full.pages.dev/terms",
-        }
         if path in canonical_paths:
             match = re.search(rb'<link\s+rel=["\']canonical["\']\s+href=["\']([^"\']+)', lowered)
             actual_canonical = match.group(1).decode("utf-8", "replace") if match else ""
@@ -228,8 +270,8 @@ def main() -> int:
                 failures.append(f"{path} has incorrect canonical URL: {actual_canonical!r}")
         if path == "/ads.txt" and body.strip() != b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0":
             failures.append("/ads.txt does not match the configured AdSense publisher")
-        if path == "/sitemap.xml" and b"https://marathi-design-studio-full.pages.dev/" not in body:
-            failures.append("/sitemap.xml must use the canonical full-site hostname")
+        if path == "/sitemap.xml" and canonical_paths and canonical_paths["/"].encode("utf-8") not in body:
+            failures.append("/sitemap.xml must use the canonical origin resolved for this deployment")
         if path == "/build-info.json":
             try:
                 info = json.loads(body)
