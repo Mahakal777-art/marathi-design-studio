@@ -21,7 +21,7 @@ The detailed register `docs/A001-A127-TRACEABILITY.md` currently records:
 | NOT RUN | 0 |
 | **Total** | **127** |
 
-This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. Only A068 and A115 remain BLOCKED (genuine physical Android/iOS device evidence); no blanket certification is inferred.
+This supersedes the older 79 PASS / 48 BLOCKED figure in the previous gate summary. A068 and A115 are recorded as OWNER-ACCEPTED RISK, not technical PASS: the owner attests Android Preview testing/screenshots; iOS was not physically tested. No blanket technical certification is inferred.
 
 ## Fresh verification for the current candidate
 
