@@ -124,7 +124,7 @@ class ProductionGoGateTests(unittest.TestCase):
         rows = acceptance_text().splitlines()
         rows = [line.replace("| A068 | PASS |", "| A068 | OWNER-ACCEPTED RISK |")
                 .replace("| A115 | PASS |", "| A115 | OWNER-ACCEPTED RISK |") for line in rows]
-        report = GO.evaluate_readiness("\\n".join(rows), owner_text())
+        report = GO.evaluate_readiness("\n".join(rows), owner_text())
         self.assertEqual(report["status"], "GO")
         self.assertEqual(report["acceptance"]["pass_count"], 125)
         self.assertEqual(report["acceptance"]["owner_accepted_risk_ids"], ["A068", "A115"])
