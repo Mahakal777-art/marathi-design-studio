@@ -21,11 +21,14 @@ function markupText(value) {
   return value.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 }
 function meta(html, attribute, value) {
-  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return html.match(new RegExp("<meta\\s+[^>]*" + attribute + "=[\\"']" + escaped + "[\\"'][^>]*>", "i"))?.[0] || "";
+  return [...html.matchAll(/<meta\\b[^>]*>/gi)]
+    .map(match => match[0])
+    .find(tag => tagAttribute(tag, attribute) === value) || "";
 }
 function tagAttribute(tag, name) {
-  return tag.match(new RegExp(name + "=[\\"']([^\\"']*)[\\"']", "i"))?.[1] || "";
+  const doubleQuoted = tag.match(new RegExp(name + '="([^"]*)"', "i"));
+  const singleQuoted = tag.match(new RegExp(name + "='([^']*)'", "i"));
+  return doubleQuoted?.[1] ?? singleQuoted?.[1] ?? "";
 }
 function canonical(html) {
   return html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
