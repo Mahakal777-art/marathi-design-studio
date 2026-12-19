@@ -37,7 +37,8 @@ const GUIDE_HTML_FILES = [
 const PUBLIC_FILES = [
   ["ads.txt", "ads.txt"],
   ["robots.txt", "robots.txt"],
-  ["sitemap.xml", "sitemap.xml"]
+  ["sitemap.xml", "sitemap.xml"],
+  ["googlef5bfb174d29ebe89.html", "googlef5bfb174d29ebe89.html"]
 ];
 const PUBLIC_HTML = new Set([
   "index.html", "privacy.html", "terms.html", "about.html", "guides.html", "posters.html"
@@ -107,7 +108,7 @@ const REQUIRED_OUTPUTS = [
   "css/poster-gallery.css", "css/content-pages.css", "js/poster-gallery.mjs",
   "js/core/poster-templates.mjs", "js/app.mjs",
   "functions/_middleware.js", "functions/api/[[path]].js", "functions/o/[[path]].js",
-  "ads.txt", "robots.txt", "sitemap.xml", "_routes.json", "_headers"
+  "ads.txt", "robots.txt", "sitemap.xml", "googlef5bfb174d29ebe89.html", "_routes.json", "_headers"
 ];
 for (const required of REQUIRED_OUTPUTS) {
   const stat = await fs.stat(path.join(OUT, required)).catch(() => null);
