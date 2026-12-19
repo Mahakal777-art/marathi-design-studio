@@ -28,7 +28,7 @@ function tagAttribute(tag, name) {
   return tag.match(new RegExp(name + "=[\\"']([^\\"']*)[\\"']", "i"))?.[1] || "";
 }
 function canonical(html) {
-  return html.match(/<link\\s+rel=["']canonical["']\\s+href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
+  return html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
 }
 function jsonLd(html) {
   return [...html.matchAll(/<script\s+type=["']application\/ld\+json["']>([\s\S]*?)<\/script>/gi)].map(match => JSON.parse(match[1]));
@@ -54,7 +54,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     const guide = guides[index];
     const path = "guides/" + guide.slug + ".html";
     const html = await page(path);
-    const title = markupText(html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
+    const title = markupText(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "");
     const descriptionTag = meta(html, "name", "description");
     const description = tagAttribute(descriptionTag, "content");
     const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
@@ -77,7 +77,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
       guide.slug + " must link to the design tool");
     assert.ok(html.includes('class="breadcrumbs"') && html.includes('href="/">') && html.includes('href="/guides">'),
       guide.slug + " must show linked breadcrumbs");
-    const related = html.match(/<nav class="related-guides"[^>]*>([\\s\\S]*?)<\\/nav>/i)?.[1] || "";
+    const related = html.match(/<nav class="related-guides"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] || "";
     const relatedLinks = [...related.matchAll(/href=["'](\/guides\/[a-z0-9-]+)["']/gi)].map(match => match[1]);
     assert.ok(relatedLinks.length >= 2 && relatedLinks.length <= 3, guide.slug + " must link to 2-3 related guides");
     assert.ok(!relatedLinks.includes("/guides/" + guide.slug), guide.slug + " cannot link to itself as related content");
@@ -101,12 +101,12 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
 
 test("guide index has its own metadata, one H1, and BreadcrumbList only", async () => {
   const html = await page("guides.html");
-  const title = markupText(html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
+  const title = markupText(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "");
   const description = tagAttribute(meta(html, "name", "description"), "content");
   assert.ok(title);
   assert.ok([...description].length >= 140 && [...description].length <= 160);
   assert.equal(canonical(html), origin + "/guides");
-  assert.equal((html.match(/<h1\\b/gi) || []).length, 1);
+  assert.equal((html.match(/<h1\b/gi) || []).length, 1);
   assert.ok(html.includes('<meta property="og:title" content="' + title + '">'));
   assert.ok(html.includes('<meta property="og:description" content="' + description + '">'));
   assert.ok(html.includes('<meta property="og:url" content="' + origin + '/guides">'));
@@ -131,8 +131,8 @@ test("sitemap contains exactly each page's canonical URL and a lastmod date", as
 
   const sitemap = await page("sitemap.xml");
   const entries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/gi)].map(match => {
-    const loc = match[1].match(/<loc>([^<]+)<\\/loc>/i)?.[1] || "";
-    const lastmod = match[1].match(/<lastmod>([^<]+)<\\/lastmod>/i)?.[1] || "";
+    const loc = match[1].match(/<loc>([^<]+)<\/loc>/i)?.[1] || "";
+    const lastmod = match[1].match(/<lastmod>([^<]+)<\/lastmod>/i)?.[1] || "";
     return { loc, lastmod };
   });
   assert.deepEqual(entries.map(entry => entry.loc).sort(), canonicalUrls.sort(), "sitemap locs must exactly equal all indexed page canonicals");
