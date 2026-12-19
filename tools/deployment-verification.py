@@ -45,6 +45,15 @@ CANONICAL_HTML_ALIASES = {
 }
 
 
+ADS_TXT_CONTENT = b"google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0\\n"
+
+
+def ads_txt_response_valid(path: str, content_type: str, body: bytes) -> bool:
+    """Require the exact plain-text publisher record at the root ads.txt path."""
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    return path == "/ads.txt" and media_type == "text/plain" and body == ADS_TXT_CONTENT
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, request, file_pointer, code, message, headers, new_url):
         return None
@@ -268,8 +277,8 @@ def main() -> int:
             actual_canonical = match.group(1).decode("utf-8", "replace") if match else ""
             if actual_canonical != canonical_paths[path]:
                 failures.append(f"{path} has incorrect canonical URL: {actual_canonical!r}")
-        if path == "/ads.txt" and body.strip() != b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0":
-            failures.append("/ads.txt does not match the configured AdSense publisher")
+        if path == "/ads.txt" and not ads_txt_response_valid(path, item.get("content_type", ""), body):
+            failures.append("/ads.txt must be the exact plain-text publisher record at the root path")
         if path == "/sitemap.xml" and canonical_paths and canonical_paths["/"].encode("utf-8") not in body:
             failures.append("/sitemap.xml must use the canonical origin resolved for this deployment")
         if path == "/build-info.json":

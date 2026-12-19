@@ -165,7 +165,7 @@ jobs:
           ! grep -Fq 'adsbygoogle.js' "$output/index.html"
           ! grep -Fq 'adsbygoogle.js' "$output/posters.html"
           ! grep -Fq 'adsbygoogle.js' "$output/guides.html"
-          grep -Fx 'google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0' "$output/ads.txt"
+          grep -Fx 'google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0' "$output/ads.txt"
           for forbidden in docs tools worker evidence release legacy; do
             test ! -e "$output/$forbidden"
           done
