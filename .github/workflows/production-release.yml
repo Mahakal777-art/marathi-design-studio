@@ -149,7 +149,7 @@ jobs:
           set -euo pipefail
           npm run build:full
           output="$GITHUB_WORKSPACE/dist-full"
-          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html guides.html about.html privacy.html terms.html ads.txt robots.txt sitemap.xml build-info.json functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js; do
+          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html guides.html about.html privacy.html terms.html ads.txt robots.txt sitemap.xml build-info.json functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js googlef5bfb174d29ebe89.html; do
             test -s "$output/$file"
           done
           for directory in css js assets functions guides; do
@@ -173,6 +173,7 @@ jobs:
             ! grep -Fq 'adsbygoogle.js' "$output/$file"
           done
           grep -Fx 'google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0' "$output/ads.txt"
+          grep -Fx 'google-site-verification: googlef5bfb174d29ebe89.html' "$output/googlef5bfb174d29ebe89.html"
           for forbidden in docs tools worker evidence release legacy; do
             test ! -e "$output/$forbidden"
           done
