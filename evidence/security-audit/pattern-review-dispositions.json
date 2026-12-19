@@ -83,7 +83,7 @@
     },
     {
       "file": "sw.js",
-      "line": 66,
+      "line": 70,
       "pattern": "fetch(",
       "classification": "same_origin_get_cache",
       "disposition": "GET-only fetch after same-origin check; used for service-worker cache/network fallback."
