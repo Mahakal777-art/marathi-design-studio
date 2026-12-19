@@ -2722,6 +2722,13 @@ def main():
                 clean_pages = [
                     ("/guides", "मराठी पोस्टर आणि कार्ड तयार करण्याच्या मार्गदर्शिका"),
                     ("/guides/local-business-poster", "स्थानिक व्यवसायासाठी चांगले पोस्टर कसे बनवावे?"),
+                    ("/guides/kirana-offer-poster", "किराणा किंवा जनरल स्टोअरसाठी ऑफर पोस्टर"),
+                    ("/guides/hotel-tiffin-poster", "हॉटेल, रेस्टॉरंट किंवा टिफिन सेवेसाठी पोस्टर"),
+                    ("/guides/salon-beauty-poster", "सलून आणि ब्युटी पार्लरसाठी आकर्षक पोस्टर"),
+                    ("/guides/festival-suvichar-cards", "सणांच्या शुभेच्छा आणि सुविचार कार्ड"),
+                    ("/guides/marathi-wedding-biodata", "मराठी लग्न बायोडाटा तयार करताना काय तपासावे?"),
+                    ("/guides/invitation-card", "लग्न किंवा कार्यक्रमासाठी आमंत्रण पत्रिका"),
+                    ("/guides/whatsapp-hd-poster-download", "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर"),
                     ("/privacy", "गोपनीयता धोरण"),
                     ("/terms", "वापराच्या अटी"),
                 ]
