@@ -31,7 +31,7 @@ function canonical(html) {
   return html.match(/<link\\s+rel=["']canonical["']\\s+href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
 }
 function jsonLd(html) {
-  return [...html.matchAll(/<script\\s+type=["']application\\/ld\\+json["']>([\\s\\S]*?)<\\/script>/gi)].map(match => JSON.parse(match[1]));
+  return [...html.matchAll(/<script\s+type=["']application\/ld\+json["']>([\s\S]*?)<\/script>/gi)].map(match => JSON.parse(match[1]));
 }
 async function page(path) {
   return readFile(join(root, path), "utf8");
@@ -39,7 +39,7 @@ async function page(path) {
 
 test("guides index contains eight concise, individually linked guide summaries", async () => {
   const html = await page("guides.html");
-  const links = [...html.matchAll(/<a\\s+[^>]*href=["'](\\/guides\\/[a-z0-9-]+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const links = [...html.matchAll(/<a\s+[^>]*href=["'](\/guides\/[a-z0-9-]+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   assert.equal(links.length, 8, "index must link to exactly eight guide pages");
   assert.deepEqual(links.map(item => item[1]), guides.map(item => "/guides/" + item.slug));
   for (const guide of guides) {
@@ -57,7 +57,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     const title = markupText(html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
     const descriptionTag = meta(html, "name", "description");
     const description = tagAttribute(descriptionTag, "content");
-    const h1s = [...html.matchAll(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/gi)];
+    const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
     const h1 = markupText(h1s[0]?.[1] || "");
     const url = origin + "/guides/" + guide.slug;
 
@@ -78,7 +78,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     assert.ok(html.includes('class="breadcrumbs"') && html.includes('href="/">') && html.includes('href="/guides">'),
       guide.slug + " must show linked breadcrumbs");
     const related = html.match(/<nav class="related-guides"[^>]*>([\\s\\S]*?)<\\/nav>/i)?.[1] || "";
-    const relatedLinks = [...related.matchAll(/href=["'](\\/guides\\/[a-z0-9-]+)["']/gi)].map(match => match[1]);
+    const relatedLinks = [...related.matchAll(/href=["'](\/guides\/[a-z0-9-]+)["']/gi)].map(match => match[1]);
     assert.ok(relatedLinks.length >= 2 && relatedLinks.length <= 3, guide.slug + " must link to 2-3 related guides");
     assert.ok(!relatedLinks.includes("/guides/" + guide.slug), guide.slug + " cannot link to itself as related content");
 
@@ -130,13 +130,13 @@ test("sitemap contains exactly each page's canonical URL and a lastmod date", as
   assert.deepEqual(new Set(canonicalUrls).size, canonicalUrls.length, "canonical URLs must be unique");
 
   const sitemap = await page("sitemap.xml");
-  const entries = [...sitemap.matchAll(/<url>([\\s\\S]*?)<\\/url>/gi)].map(match => {
+  const entries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/gi)].map(match => {
     const loc = match[1].match(/<loc>([^<]+)<\\/loc>/i)?.[1] || "";
     const lastmod = match[1].match(/<lastmod>([^<]+)<\\/lastmod>/i)?.[1] || "";
     return { loc, lastmod };
   });
   assert.deepEqual(entries.map(entry => entry.loc).sort(), canonicalUrls.sort(), "sitemap locs must exactly equal all indexed page canonicals");
-  for (const entry of entries) assert.match(entry.lastmod, /^2026-12-\\d{2}$/, "every sitemap URL needs an ISO lastmod");
+  for (const entry of entries) assert.match(entry.lastmod, /^2026-12-\d{2}$/, "every sitemap URL needs an ISO lastmod");
   assert.ok(entries.every(entry => !entry.loc.endsWith(".html")), "sitemap must contain only canonical clean URLs");
   for (const path of ["/privacy", "/terms"]) {
     assert.ok(entries.some(entry => entry.loc === origin + path), path + " must have one clean canonical entry");
