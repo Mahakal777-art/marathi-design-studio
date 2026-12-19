@@ -36,6 +36,14 @@ class DeploymentVerificationTests(unittest.TestCase):
             "/index.html": "/",
             "/posters.html": "/posters",
             "/guides.html": "/guides",
+            "/guides/local-business-poster.html": "/guides/local-business-poster",
+            "/guides/kirana-offer-poster.html": "/guides/kirana-offer-poster",
+            "/guides/hotel-tiffin-poster.html": "/guides/hotel-tiffin-poster",
+            "/guides/salon-beauty-poster.html": "/guides/salon-beauty-poster",
+            "/guides/festival-suvichar-cards.html": "/guides/festival-suvichar-cards",
+            "/guides/marathi-wedding-biodata.html": "/guides/marathi-wedding-biodata",
+            "/guides/invitation-card.html": "/guides/invitation-card",
+            "/guides/whatsapp-hd-poster-download.html": "/guides/whatsapp-hd-poster-download",
             "/about.html": "/about",
             "/privacy.html": "/privacy",
             "/terms.html": "/terms",
@@ -119,6 +127,22 @@ class DeploymentVerificationTests(unittest.TestCase):
     def test_extensionless_content_route_is_independently_checked(self):
         self.assertIn("/guides", MODULE.RUNTIME_PATHS)
         self.assertIn("/guides.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/local-business-poster", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/local-business-poster.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/kirana-offer-poster", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/kirana-offer-poster.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/hotel-tiffin-poster", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/hotel-tiffin-poster.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/salon-beauty-poster", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/salon-beauty-poster.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/festival-suvichar-cards", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/festival-suvichar-cards.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/marathi-wedding-biodata", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/marathi-wedding-biodata.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/invitation-card", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/invitation-card.html", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/whatsapp-hd-poster-download", MODULE.RUNTIME_PATHS)
+        self.assertIn("/guides/whatsapp-hd-poster-download.html", MODULE.RUNTIME_PATHS)
 
     def test_guides_route_uses_bounded_edge_propagation_retry(self):
         base = "https://studio.example.pages.dev"
