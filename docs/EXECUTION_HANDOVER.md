@@ -553,7 +553,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:739` | `fetch(` | SAFE | Monthly and yearly UPI intent regression invokes the in-process Worker with synthetic POST Requests and an in-memory D1 mock; no external payment provider or network request is used. | Info |
 | `tools/model3-tests.mjs:789` | `fetch(` | SAFE | Concurrent UTR uniqueness regression invokes the in-process Worker with a synthetic POST Request and mocked D1 batch; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:798` | `fetch(` | SAFE | Owner-console template regression invokes the in-process Worker at `/owner` with a synthetic same-origin Request and empty mocked environment; it makes no outbound network request and does not access D1 or admin credentials. | Info |
-| `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
+| `tools/verify.mjs:299` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:315` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:386` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
