@@ -76,11 +76,11 @@ test("offer management code is revealed once with a copy control and recovery gu
 });
 
 test("UPI checkout displays and copies the configured receiving VPA",()=>{
- assert.match(workerSource,/upi_vpa:env\.PAYMENT_UPI_VPA/);
+ assert.match(workerSource,/String\(env\.PAYMENT_UPI_VPA\)\.trim\(\)/);
  assert.match(htmlSource,/id="paymentVpa"/);
  assert.match(htmlSource,/id="btnCopyPaymentVpa"/);
  assert.match(editorSource,/navigator\.clipboard\.writeText\(\$\("#paymentVpa"\)\.textContent\)/);
- assert.doesNotMatch(workerSource,/9284769061@ptaxis/);
+ assert.doesNotMatch(workerSource,/ptaxis/);
 });
 
 test("service worker excludes API and offer pages from every cache strategy",()=>{
@@ -369,7 +369,7 @@ test("UPI order creation and UTR submission never activate an entitlement",async
   prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
    if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
-   if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
+   if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
    return null;
   },run:async()=>({meta:{changes:1}})};}};},
   batch:async statements=>{
@@ -773,7 +773,7 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
       run:async()=>({meta:{changes:1}}),
       first:async()=>{
        if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
-       if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
+       if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
        if(sql.includes("SELECT 1 AS used FROM payment_orders"))return null;
        return null;
       }
@@ -841,4 +841,155 @@ test("owner reject transition records payment/audit events and refuses a second 
  const repeated=await submit();
  assert.equal(repeated.status,409);
  assert.equal(sqlBatches.length,1,"a repeated reject must not write payment or audit events");
+});
+
+const PAYMENT_OFFER={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",state:"published",business_name:"QA Merchant"};
+async function paymentOffer(ownerToken){return {...PAYMENT_OFFER,edit_token_hash:await sha256Hex(ownerToken)};}
+function paymentRequest(slug,ownerToken,plan="pro_monthly"){return new Request("https://studio.test/api/offers/"+slug+"/payments",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json","X-Offer-Edit-Token":ownerToken},body:JSON.stringify({plan_code:plan})});}
+
+test("repeated payment start reuses the existing open order for the same offer and plan",async()=>{
+ const ownerToken="a".repeat(64),slug=PAYMENT_OFFER.slug,offer=await paymentOffer(ownerToken);
+ let existing=null,batches=0,simulateRace=false,hideExistingOnce=false;
+ const DB={
+  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   if(sql.includes("SELECT id,payment_ref,business_id,offer_id,plan_code,amount_paise")){
+    if(hideExistingOnce){hideExistingOnce=false;return null;}
+    return existing;
+   }
+   if(sql.includes("SELECT COUNT(*) AS count FROM payment_orders"))return{count:0};
+   return null;
+  },run:async()=>({meta:{changes:1}})};}};},
+  batch:async statements=>{
+   batches++;
+   if(statements[0].sql.startsWith("INSERT INTO payment_orders")){
+    const v=statements[0].values;
+    if(simulateRace){simulateRace=false;existing={id:v[0],payment_ref:"MDS-ABABABABABABABABABABABAB",business_id:v[2],offer_id:v[3],plan_code:v[4],amount_paise:v[5],description:v[6],validity_days:v[7],created_at:v[8],expires_at:v[9],status:"pending",utr:null};return statements.map(()=>({meta:{changes:0}}));}
+    existing={id:v[0],payment_ref:v[1],business_id:v[2],offer_id:v[3],plan_code:v[4],amount_paise:v[5],description:v[6],validity_days:v[7],created_at:v[8],expires_at:v[9],status:"pending",utr:null};
+   }
+   return statements.map(()=>({meta:{changes:1}}));
+  }
+ };
+ const env={DB,RATE_LIMIT_SALT:"payment-reuse-salt",PAYMENT_UPI_VPA:"merchant@example"};
+ const first=await worker.fetch(paymentRequest(slug,ownerToken),env);assert.equal(first.status,201);const intent=await first.json();
+ const second=await worker.fetch(paymentRequest(slug,ownerToken),env);assert.equal(second.status,200);const reused=await second.json();
+ assert.equal(reused.payment_ref,intent.payment_ref);assert.equal(reused.reused,true);assert.equal(reused.upi_vpa,"merchant@example");assert.equal(batches,1);
+ hideExistingOnce=true;simulateRace=true;
+ const raced=await worker.fetch(paymentRequest(slug,ownerToken),env);assert.equal(raced.status,200);const raceBody=await raced.json();
+ assert.equal(raceBody.reused,true);assert.equal(raceBody.payment_ref,"MDS-ABABABABABABABABABABABAB");
+ assert.match(workerSource,/WHERE NOT EXISTS\(SELECT 1 FROM payment_orders WHERE business_id=\? AND offer_id=\? AND plan_code=\? AND status='pending'/);
+ assert.match(workerSource,/limitIdentity\(env,"business:"\+row\.business_id,"payment-create-business",8,3600000\)/);
+});
+
+test("open payment order cap blocks new orders per business",async()=>{
+ const ownerToken="a".repeat(64),slug=PAYMENT_OFFER.slug,offer=await paymentOffer(ownerToken);
+ let batches=0;
+ const DB={prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   if(sql.includes("SELECT COUNT(*) AS count FROM payment_orders"))return{count:3};
+   return null;
+  },
+  run:async()=>({meta:{changes:1}})
+ };}};},batch:async()=>{batches++;return[];}};
+ const env={DB,RATE_LIMIT_SALT:"payment-cap-salt",PAYMENT_UPI_VPA:"merchant@example"};
+ const response=await worker.fetch(paymentRequest(slug,ownerToken),env);
+ assert.equal(response.status,429);assert.match((await response.json()).error,/Too many open payment orders/);assert.equal(batches,0);
+ assert.match(workerSource,/const MAX_OPEN_PAYMENT_ORDERS=3;/);
+});
+
+function utrEnv(order,extra={}){
+ const DB={prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
+   if(sql.includes("SELECT 1 AS used FROM payment_orders"))return null;
+   return null;
+  },
+  run:async()=>({meta:{changes:1}})
+ };}};},batch:async statements=>statements.map(()=>({meta:{changes:1}}))};
+ return {DB,RATE_LIMIT_SALT:"telegram-test-salt",...extra};
+}
+function utrRequest(ref,utr="SYNTHETICUTR123456"){return new Request("https://studio.test/api/payments/"+ref+"/utr",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:JSON.stringify({utr})});}
+
+test("Telegram notification is sent on UTR submission and never blocks when config is missing",async()=>{
+ const ref="MDS-0123456789ABCDEF01234567";
+ const order=()=>({id:"33333333333333333333333333333333",payment_ref:ref,status:"pending",utr:null,amount_paise:9900,business_id:"22222222222222222222222222222222",created_at:Date.now(),expires_at:Date.now()+3600000});
+ const originalFetch=globalThis.fetch,originalLog=console.log;const logs=[];let calls=[];console.log=(...args)=>logs.push(args.join(" "));
+ try{
+  globalThis.fetch=async()=>{calls.push("unexpected");return new Response("{}",{status:200});};
+  const missing=await worker.fetch(utrRequest(ref),utrEnv(order()));
+  assert.equal(missing.status,202);assert.equal(calls.length,0);
+  assert.ok(logs.some(line=>line.includes("telegram.skipped")),"missing config must be logged and continue");
+  globalThis.fetch=async(url,options)=>{calls.push({url:String(url),body:JSON.parse(options.body)});return new Response("{\"ok\":true}",{status:200});};
+  const sent=await worker.fetch(utrRequest(ref),utrEnv(order(),{TELEGRAM_BOT_TOKEN:"synthetic-bot-token",TELEGRAM_CHAT_ID:"synthetic-chat"}));
+  assert.equal(sent.status,202);assert.equal(calls.length,1);
+  assert.match(calls[0].url,/^https:\/\/api\.telegram\.org\/bot.+\/sendMessage$/);
+  assert.equal(calls[0].body.chat_id,"synthetic-chat");
+  for(const part of [ref,"INR 99.00","SYNTHETICUTR123456","https://studio.test/owner"])assert.ok(calls[0].body.text.includes(part),"Telegram text must include "+part);
+  globalThis.fetch=async()=>{throw new Error("network down");};
+  const failedSend=await worker.fetch(utrRequest(ref,"SYNTHETICUTR654321"),utrEnv({...order(),utr:null},{TELEGRAM_BOT_TOKEN:"synthetic-bot-token",TELEGRAM_CHAT_ID:"synthetic-chat"}));
+  assert.equal(failedSend.status,202);assert.ok(logs.some(line=>line.includes("telegram.failed")));
+ }finally{globalThis.fetch=originalFetch;console.log=originalLog;}
+});
+
+test("expired order with UTR shows as EXPIRED, UTR submitted and needs explicit late approval",async()=>{
+ const token="f".repeat(64),session="e".repeat(64),sqlBatches=[];
+ const ref="MDS-0123456789ABCDEF01234567";
+ const expiredOrder=()=>({id:"33333333333333333333333333333333",payment_ref:ref,status:"pending",utr:"SYNTHETICUTR123456",amount_paise:9900,validity_days:30,created_at:Date.now()-3*86400000,expires_at:Date.now()-3600000});
+ let order=expiredOrder(),listRows=[];
+ const env={ADMIN_VERIFICATION_TOKEN:token,RATE_LIMIT_SALT:"late-approval-salt",DB:{
+  prepare(sql){return{sql,bind(){return{
+   sql,
+   first:async()=>{
+    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+    if(sql.includes("FROM admin_sessions"))return{active:1};
+    if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
+    return null;
+   },
+   run:async()=>({meta:{changes:1}}),
+   all:async()=>({results:listRows})
+  };}};},
+  batch:async statements=>{sqlBatches.push(statements.map(x=>x.sql));return statements.map(()=>({meta:{changes:1}}));}
+ }};
+ const call=(action)=>new Request("https://studio.test/api/admin/payments/"+ref+"/"+action,{method:"POST",headers:{Origin:"https://studio.test",Authorization:"Bearer "+session,"Content-Type":"application/json"},body:JSON.stringify({note:"Synthetic late approval"})});
+ const normal=await worker.fetch(call("verify"),env);assert.equal(normal.status,409);assert.match((await normal.json()).error,/expired/);
+ const late=await worker.fetch(call("approve-late"),env);assert.equal(late.status,200);const result=await late.json();assert.equal(result.status,"verified");assert.equal(result.late_approved,true);
+ assert.ok(sqlBatches[0][0].includes("late_approved_at=?"));
+ assert.ok(sqlBatches[0][1].includes("INSERT OR IGNORE INTO payment_entitlements"));
+ assert.ok(sqlBatches[0][3].includes("payment.late_approved"));
+ order={...expiredOrder(),expires_at:Date.now()+3600000};
+ const notExpired=await worker.fetch(call("approve-late"),env);assert.equal(notExpired.status,409);assert.match((await notExpired.json()).error,/not expired/);
+ listRows=[{payment_ref:ref,status:"pending",utr:"SYNTHETICUTR123456",amount_paise:9900,created_at:Date.now()-3*86400000,expires_at:Date.now()-3600000},{payment_ref:"MDS-FFFFFFFFFFFFFFFFFFFFFFFF",status:"pending",utr:null,amount_paise:9900,created_at:Date.now(),expires_at:Date.now()+3600000}];
+ const listed=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+session}}),env);
+ assert.equal(listed.status,200);const payments=(await listed.json()).payments;
+ assert.equal(payments[0].expired,true);assert.equal(payments[0].status_label,"EXPIRED, UTR submitted");
+ assert.equal(payments[1].expired,false);assert.equal(payments[1].status_label,"PENDING");
+ const pageResponse=await worker.fetch(new Request("https://studio.test/owner"),{});const html=await pageResponse.text();
+ assert.ok(html.includes("Approve late payment"));assert.ok(html.includes("p.status_label||p.status"));
+});
+
+test("health lists missing config names only and checkout fails closed with Marathi and English",async()=>{
+ const secrets={PAYMENT_UPI_VPA:"secret-vpa"+"@"+"okaxis",ADMIN_VERIFICATION_TOKEN:"synthetic-admin-token",TELEGRAM_BOT_TOKEN:"synthetic-bot-token",TELEGRAM_CHAT_ID:"synthetic-chat-id",RATE_LIMIT_SALT:"synthetic-rate-limit-salt"};
+ const env={...secrets,BUILD_SHA:"b".repeat(40),ASSETS:{fetch:async()=>new Response("ok")},DB:{},ANALYTICS_QUEUE:{}};
+ const response=await worker.fetch(new Request("https://studio.test/api/health"),env);const text=await response.text();
+ assert.equal(response.status,200);
+ for(const value of Object.values(secrets))assert.equal(text.includes(value),false,"health must never echo secret or config values");
+ const health=JSON.parse(text);assert.equal(health.payments_configured,true);assert.deepEqual(health.payments_config_missing,[]);assert.equal(health.telegram_configured,true);
+ const missingEnv={...env,PAYMENT_UPI_VPA:""};
+ const missingResponse=await worker.fetch(new Request("https://studio.test/api/health"),missingEnv);const missingText=await missingResponse.text();
+ const missingHealth=JSON.parse(missingText);assert.equal(missingHealth.payments_configured,false);assert.deepEqual(missingHealth.payments_config_missing,["PAYMENT_UPI_VPA"]);
+ const ownerToken="a".repeat(64),offer=await paymentOffer(ownerToken);
+ const DB={prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   return null;
+  },run:async()=>({meta:{changes:1}})
+ };}};}};
+ const blocked=await worker.fetch(paymentRequest(PAYMENT_OFFER.slug,ownerToken),{DB,RATE_LIMIT_SALT:"missing-config-salt"});
+ assert.equal(blocked.status,503);const error=(await blocked.json()).error;
+ assert.match(error,/पेमेंट सेटिंग अपूर्ण आहे/);assert.match(error,/Payment receiving UPI is not configured/);
 });

@@ -209,6 +209,10 @@ jobs:
         shell: bash
         run: python tools/validate-static-pattern-dispositions.py
 
+      - name: Fail on VPA-like or 10-digit patterns in tracked files and built assets
+        shell: bash
+        run: python tools/secret-pattern-scan.py
+
       - name: Verify deployed preview and security headers
         if: startsWith(github.ref, 'refs/heads/release/')
         shell: bash
