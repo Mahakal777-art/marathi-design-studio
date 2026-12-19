@@ -18,14 +18,14 @@ SPEC.loader.exec_module(MODULE)
 
 class DeploymentVerificationTests(unittest.TestCase):
     def test_ads_txt_requires_exact_plain_text_root_record(self):
-        expected = b"google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0\\n"
+        expected = b"google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0\n"
         self.assertTrue(MODULE.ads_txt_response_valid("/ads.txt", "text/plain; charset=utf-8", expected))
         for path, content_type, body in (
             ("/nested/ads.txt", "text/plain", expected),
             ("/ads.txt", "text/html", expected),
-            ("/ads.txt", "text/plain", expected.rstrip(b"\\n")),
-            ("/ads.txt", "text/plain", expected + b"extra\\n"),
-            ("/ads.txt", "text/plain", b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0\\n"),
+            ("/ads.txt", "text/plain", expected.rstrip(b"\n")),
+            ("/ads.txt", "text/plain", expected + b"extra\n"),
+            ("/ads.txt", "text/plain", b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0\n"),
         ):
             with self.subTest(path=path, content_type=content_type, body=body):
                 self.assertFalse(MODULE.ads_txt_response_valid(path, content_type, body))

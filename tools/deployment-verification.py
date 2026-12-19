@@ -45,7 +45,7 @@ CANONICAL_HTML_ALIASES = {
 }
 
 
-ADS_TXT_CONTENT = b"google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0\\n"
+ADS_TXT_CONTENT = b"google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0\n"
 
 
 def ads_txt_response_valid(path: str, content_type: str, body: bytes) -> bool:
