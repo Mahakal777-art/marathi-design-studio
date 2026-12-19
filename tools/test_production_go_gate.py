@@ -195,6 +195,27 @@ class ProductionRuntimePreflightTests(unittest.TestCase):
         self.assertEqual(result["current_pair_status"], "MATCH")
         self.assertEqual(result["pages_deployment_id"], "33333333-3333-4333-8333-333333333333")
 
+    def test_legacy_matching_build_info_without_mode_is_accepted_for_paired_baseline(self):
+        snapshot = valid_runtime_snapshot()
+        snapshot["pages_build_info"] = {"commit_sha": "a" * 40}
+        for deployment in snapshot["pages_deployments"]["result"]:
+            deployment["deployment_trigger"]["metadata"]["commit_hash"] = "a" * 40
+        result = RUNTIME.verify_runtime_snapshot(snapshot)
+        self.assertEqual(result["baseline_sha"], "a" * 40)
+        self.assertEqual(result["current_pair_status"], "MATCH")
+
+    def test_legacy_build_info_without_mode_fails_when_pair_mismatches(self):
+        snapshot = valid_runtime_snapshot()
+        snapshot["pages_build_info"] = {"commit_sha": "b" * 40}
+        with self.assertRaisesRegex(RUNTIME.PreflightError, "mode is not production"):
+            RUNTIME.verify_runtime_snapshot(snapshot)
+
+    def test_preview_mode_build_info_fails_closed(self):
+        snapshot = valid_runtime_snapshot()
+        snapshot["pages_build_info"]["mode"] = "preview"
+        with self.assertRaisesRegex(RUNTIME.PreflightError, "mode is not production"):
+            RUNTIME.verify_runtime_snapshot(snapshot)
+
     def test_worker_pages_mismatch_without_matching_rollback_target_fails_closed(self):
         snapshot = valid_runtime_snapshot()
         snapshot["pages_deployments"]["result"] = snapshot["pages_deployments"]["result"][:1]

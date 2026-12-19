@@ -213,7 +213,13 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
 
     pages_info = snapshot["pages_build_info"]
     pages_sha = pages_info.get("commit_sha")
-    if pages_info.get("mode") != "production":
+    pages_mode = pages_info.get("mode")
+    legacy_matching_build_info = (
+        pages_mode is None
+        and set(pages_info) == {"commit_sha"}
+        and pages_sha == worker_sha
+    )
+    if pages_mode != "production" and not legacy_matching_build_info:
         raise PreflightError("Production Pages build-info mode is not production.")
     if not SHA_PATTERN.fullmatch(str(pages_sha or "")):
         raise PreflightError("Production Pages build-info SHA is invalid.")
