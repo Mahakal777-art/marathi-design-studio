@@ -21,7 +21,7 @@ function markupText(value) {
   return value.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 }
 function meta(html, attribute, value) {
-  return [...html.matchAll(/<meta\\b[^>]*>/gi)]
+  return [...html.matchAll(/<meta\b[^>]*>/gi)]
     .map(match => match[0])
     .find(tag => tagAttribute(tag, attribute) === value) || "";
 }
