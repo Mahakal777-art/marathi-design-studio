@@ -2,11 +2,17 @@
 """Tests for Pages-style extensionless static document resolution."""
 from __future__ import annotations
 
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
-from static_pages_preview import resolve_clean_html_path
+MODULE_PATH = Path(__file__).resolve().with_name("static-pages-preview.py")
+SPEC = importlib.util.spec_from_file_location("static_pages_preview", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(MODULE)
+resolve_clean_html_path = MODULE.resolve_clean_html_path
 
 
 class StaticPagesPreviewTests(unittest.TestCase):
