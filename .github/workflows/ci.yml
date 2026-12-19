@@ -118,6 +118,9 @@ jobs:
       - name: Build complete MDS Pages candidate
         run: npm run build:full
 
+      - name: Fail on VPA-like or 10-digit patterns in tracked files and built assets
+        run: python tools/secret-pattern-scan.py
+
       - name: Verify Pages candidate includes editor, poster gallery, content and AdSense assets
         shell: bash
         run: |
