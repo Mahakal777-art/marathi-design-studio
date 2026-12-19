@@ -353,6 +353,7 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import time
           from urllib.request import Request, urlopen
 
           expected = os.environ["EXPECTED_ROLLBACK_SHA"]
@@ -366,16 +367,31 @@ jobs:
                       raise RuntimeError(f"{url} returned HTTP {response.status}")
                   return json.loads(response.read())
 
-          health = get_json(worker_url)
-          pages = get_json(pages_url)
-          if health.get("status") != "ok" or health.get("commit_sha") != expected:
-              raise SystemExit("Production Worker rollback did not restore the expected healthy SHA.")
-          if any(health.get(key) is not True for key in ("assets", "db", "analytics")):
-              raise SystemExit("Production Worker bindings are unhealthy after rollback.")
-          if health.get("payments_enabled") is True:
-              raise SystemExit("Production payments must remain disabled after rollback.")
-          if pages.get("mode") != "production" or pages.get("commit_sha") != expected:
-              raise SystemExit("Production Pages rollback did not restore the expected SHA.")
+          for attempt in range(12):
+              try:
+                  health = get_json(worker_url)
+                  pages = get_json(pages_url)
+                  if health.get("status") != "ok" or health.get("commit_sha") != expected:
+                      raise RuntimeError("Production Worker rollback did not restore the expected healthy SHA.")
+                  if any(health.get(key) is not True for key in ("assets", "db", "analytics")):
+                      raise RuntimeError("Production Worker bindings are unhealthy after rollback.")
+                  if health.get("payments_enabled") is True:
+                      raise RuntimeError("Production payments must remain disabled after rollback.")
+                  pages_mode = pages.get("mode")
+                  legacy_matching_build_info = (
+                      pages_mode is None
+                      and set(pages) == {"commit_sha"}
+                      and pages.get("commit_sha") == expected
+                  )
+                  if pages.get("commit_sha") != expected or (
+                      pages_mode != "production" and not legacy_matching_build_info
+                  ):
+                      raise RuntimeError("Production Pages rollback did not restore the expected SHA.")
+                  break
+              except Exception:
+                  if attempt == 11:
+                      raise
+                  time.sleep(5)
           print("PASS: Worker and Pages both restored the same rollback SHA:", expected)
           PY
 
