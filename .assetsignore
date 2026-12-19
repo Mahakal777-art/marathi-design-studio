@@ -13,6 +13,8 @@
 !assets/**
 !posters.html
 !guides.html
+!guides/
+!guides/**
 !about.html
 !privacy.html
 !terms.html

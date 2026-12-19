@@ -64,7 +64,7 @@ class RouteAuditTests(unittest.TestCase):
 
     def test_canonical_content_pages_and_html_aliases_are_both_audited(self):
         rows = set((path, method, expected) for path, method, expected, _ in MODULE.route_rows())
-        for clean_path in ("/posters", "/guides", "/about", "/privacy", "/terms"):
+        for clean_path in ("/posters", "/guides", "/about", "/privacy", "/terms", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download"):
             self.assertIn((clean_path, "GET", 200), rows)
         for alias in ("/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"):
             self.assertIn((alias, "GET", "200|307|308"), rows)
@@ -74,6 +74,14 @@ class RouteAuditTests(unittest.TestCase):
         for alias, target in (
             ("/posters.html", "/posters"),
             ("/guides.html", "/guides"),
+            ("/guides/local-business-poster.html", "/guides/local-business-poster"),
+            ("/guides/kirana-offer-poster.html", "/guides/kirana-offer-poster"),
+            ("/guides/hotel-tiffin-poster.html", "/guides/hotel-tiffin-poster"),
+            ("/guides/salon-beauty-poster.html", "/guides/salon-beauty-poster"),
+            ("/guides/festival-suvichar-cards.html", "/guides/festival-suvichar-cards"),
+            ("/guides/marathi-wedding-biodata.html", "/guides/marathi-wedding-biodata"),
+            ("/guides/invitation-card.html", "/guides/invitation-card"),
+            ("/guides/whatsapp-hd-poster-download.html", "/guides/whatsapp-hd-poster-download"),
             ("/about.html", "/about"),
             ("/privacy.html", "/privacy"),
             ("/terms.html", "/terms"),

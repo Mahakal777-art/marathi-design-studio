@@ -499,8 +499,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; festival content derives from fixed FESTIVALS catalog and numeric date difference. | Low |
 | `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Embedded service-worker code in excluded legacy reference; current application registers root sw.js, not this inline legacy registration. | Low |
 | `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Same excluded legacy reference; modal markup comes from fixed legacy MODALS constant. | Low |
-| `sw.js:40` | `fetch(` | SAFE | Navigation fetch occurs only after GET and same-origin checks; /api/ and /o/ bypass all caching. | Low |
-| `sw.js:70` | `fetch(` | SAFE | Cache-miss fetch is restricted by the same GET/same-origin guards; only successful non-opaque response is cached. | Low |
+| `sw.js:59` | `fetch(` | SAFE | Navigation fetch uses the browser navigation Request only after GET and same-origin guards; owner, API and offer endpoints bypass the handler, and the response is not persisted except the existing no-store-checked homepage shell. | Low |
+| `sw.js:90` | `fetch(` | SAFE | Cache-miss fetch uses only the original same-origin GET request after the fetch handler has returned early for cross-origin, non-GET, owner, API and offer requests; only successful non-opaque responses are stored. | Low |
 | `tools/model3-tests.mjs:104` | `fetch(` | SAFE | String assertion against Worker source; no network request. | Info |
 | `tools/model3-tests.mjs:112` | `fetch(` | SAFE | Unit test invokes Worker with a synthetic module asset Request and a mocked ASSETS binding. | Info |
 | `tools/model3-tests.mjs:120` | `fetch(` | SAFE | Unit test invokes the Worker homepage route with a synthetic Request and mocked ASSETS binding; no external request is issued. | Info |
@@ -553,7 +553,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:739` | `fetch(` | SAFE | Monthly and yearly UPI intent regression invokes the in-process Worker with synthetic POST Requests and an in-memory D1 mock; no external payment provider or network request is used. | Info |
 | `tools/model3-tests.mjs:789` | `fetch(` | SAFE | Concurrent UTR uniqueness regression invokes the in-process Worker with a synthetic POST Request and mocked D1 batch; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:798` | `fetch(` | SAFE | Owner-console template regression invokes the in-process Worker at `/owner` with a synthetic same-origin Request and empty mocked environment; it makes no outbound network request and does not access D1 or admin credentials. | Info |
-| `tools/verify.mjs:278` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
+| `tools/verify.mjs:299` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:315` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:346` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:386` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |

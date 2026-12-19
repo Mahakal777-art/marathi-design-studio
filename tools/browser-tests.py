@@ -2718,6 +2718,40 @@ def main():
                 expect(offline_gallery_page.locator("#posterPreview svg")).to_be_attached(timeout=10000)
                 expect(offline_gallery_page.locator("#posterForm [data-field]")).not_to_have_count(0, timeout=10000)
 
+                # A109/A110 — guide and policy clean URLs must resolve from the offline cache.
+                clean_pages = [
+                    ("/guides", "मराठी पोस्टर आणि कार्ड तयार करण्याच्या मार्गदर्शिका"),
+                    ("/guides/local-business-poster", "स्थानिक व्यवसायासाठी चांगले पोस्टर कसे बनवावे?"),
+                    ("/guides/kirana-offer-poster", "किराणा किंवा जनरल स्टोअरसाठी ऑफर पोस्टर"),
+                    ("/guides/hotel-tiffin-poster", "हॉटेल, रेस्टॉरंट किंवा टिफिन सेवेसाठी पोस्टर"),
+                    ("/guides/salon-beauty-poster", "सलून आणि ब्युटी पार्लरसाठी आकर्षक पोस्टर"),
+                    ("/guides/festival-suvichar-cards", "सणांच्या शुभेच्छा आणि सुविचार कार्ड"),
+                    ("/guides/marathi-wedding-biodata", "मराठी लग्न बायोडाटा तयार करताना काय तपासावे?"),
+                    ("/guides/invitation-card", "लग्न किंवा कार्यक्रमासाठी आमंत्रण पत्रिका"),
+                    ("/guides/whatsapp-hd-poster-download", "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर"),
+                    ("/privacy", "गोपनीयता धोरण"),
+                    ("/terms", "वापराच्या अटी"),
+                ]
+                for clean_path, expected_heading in clean_pages:
+                    content_page = offline_context.new_page()
+                    try:
+                        content_response = content_page.goto(
+                            BASE_URL.rstrip("/") + clean_path,
+                            wait_until="domcontentloaded",
+                            timeout=10000,
+                        )
+                        assert content_response is not None and content_response.status == 200, (
+                            f"clean URL must open offline: {clean_path}; "
+                            f"status={content_response.status if content_response else None}"
+                        )
+                        expect(content_page.locator("h1")).to_contain_text(expected_heading)
+                        canonical_url = content_page.locator('link[rel="canonical"]').get_attribute("href")
+                        assert canonical_url and canonical_url.endswith(clean_path), (
+                            f"clean route canonical mismatch: {clean_path} -> {canonical_url}"
+                        )
+                    finally:
+                        content_page.close()
+
                 unknown_offline = BASE_URL.rstrip("/") + "/__offline_unknown_route__"
                 unknown_page = offline_context.new_page()
                 try:

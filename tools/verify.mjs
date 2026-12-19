@@ -8,6 +8,16 @@ const root = resolve(process.cwd());
 
 const requiredFiles = [
   "index.html",
+  "guides.html",
+  "sitemap.xml",
+  "guides/local-business-poster.html",
+  "guides/kirana-offer-poster.html",
+  "guides/hotel-tiffin-poster.html",
+  "guides/salon-beauty-poster.html",
+  "guides/festival-suvichar-cards.html",
+  "guides/marathi-wedding-biodata.html",
+  "guides/invitation-card.html",
+  "guides/whatsapp-hd-poster-download.html",
   "manifest.webmanifest",
   "sw.js",
   "_headers",
@@ -130,6 +140,17 @@ async function checkServiceWorker() {
 
   for (const asset of [
     "/css/experience.css",
+    "/guides.html",
+    "/guides/local-business-poster.html",
+    "/guides/kirana-offer-poster.html",
+    "/guides/hotel-tiffin-poster.html",
+    "/guides/salon-beauty-poster.html",
+    "/guides/festival-suvichar-cards.html",
+    "/guides/marathi-wedding-biodata.html",
+    "/guides/invitation-card.html",
+    "/guides/whatsapp-hd-poster-download.html",
+    "/privacy.html",
+    "/terms.html",
     "/js/core/canvas-renderer.mjs",
     "/js/core/geometry.mjs",
     "/js/studios/registry.mjs"
