@@ -47,13 +47,17 @@ self.addEventListener("fetch", (event) => {
         const cache = await caches.open(CACHE_VERSION);
         const cached = (await cache.match(request))
           || (await cache.match(request, { ignoreSearch: true }))
+          || (url.pathname === "/posters" ? await cache.match("/posters.html") : null)
           || ((url.pathname === "/" || url.pathname === "/index.html") ? await cache.match("/index.html") : null);
         if (!cached) return Response.error();
         if (!cached.redirected) return cached;
+        const headers = new Headers(cached.headers);
+        headers.delete("content-encoding");
+        headers.delete("content-length");
         return new Response(await cached.blob(), {
           status: cached.status,
           statusText: cached.statusText,
-          headers: cached.headers,
+          headers,
         });
       }
     })());
