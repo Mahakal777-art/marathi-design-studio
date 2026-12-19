@@ -27,9 +27,17 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/")
 OUTPUT_DIR = Path(os.environ.get("PLAYWRIGHT_OUTPUT_DIR", "test-results"))
+TEST_SCOPE = os.environ.get("MDS_BROWSER_TEST_SCOPE", "").strip().lower()
+if TEST_SCOPE not in ("", "local-only"):
+    raise ValueError("MDS_BROWSER_TEST_SCOPE must be empty or 'local-only'")
 PASS = []
 FAIL = []
 OUTCOMES = []
+
+
+def is_local_base_url() -> bool:
+    parsed = urlsplit(BASE_URL)
+    return parsed.hostname in ("127.0.0.1", "localhost", "::1")
 
 
 def utc_now():
@@ -263,7 +271,18 @@ def save_report(started_at):
     print(f"HTML report: {html_path}")
 
 
-def check(name, fn, page):
+def check(name, fn, page, *, local_only=False, include_in_local_only=False):
+    if TEST_SCOPE == "local-only" and not (local_only or include_in_local_only):
+        return
+    if TEST_SCOPE != "local-only" and local_only and not is_local_base_url():
+        OUTCOMES.append({
+            "name": name,
+            "status": "NOT RUN",
+            "duration_ms": 0,
+            "error": "requires a locally served Pages artifact; covered by the local dist-full browser step",
+        })
+        print(f"NOT RUN  {name}: local-only scenario")
+        return
     started = perf_counter()
     try:
         fn()
@@ -2052,7 +2071,30 @@ def main():
         def theme_reference_data():
             if "data" in theme_reference_cache:
                 return theme_reference_cache["data"]
-            theme_context, theme_page = fresh_page(browser)
+            theme_context = browser.new_context(
+                accept_downloads=True,
+                viewport={"width": 1440, "height": 1100},
+                service_workers="block",
+            )
+
+            def strip_reference_csp(route):
+                request = route.request
+                if request.resource_type != "document":
+                    route.continue_()
+                    return
+                response = route.fetch()
+                headers = {
+                    key: value for key, value in response.headers.items()
+                    if key.lower() not in ("content-security-policy", "content-encoding", "content-length")
+                }
+                route.fulfill(
+                    status=response.status,
+                    headers=headers,
+                    body=response.body(),
+                )
+
+            theme_context.route("**/*", strip_reference_csp)
+            theme_page = theme_context.new_page()
             try:
                 theme_page.goto(BASE_URL, wait_until="domcontentloaded", timeout=20000)
                 legacy_source = Path("legacy/index.legacy.html").read_text(encoding="utf-8")
@@ -3022,7 +3064,7 @@ def main():
                 script_path.unlink(missing_ok=True)
                 broken_path.unlink(missing_ok=True)
                 recovered_path.unlink(missing_ok=True)
-        check("A112 service-worker upgrade activates only after a complete new cache and removes the old version", pwa_update_without_mixed_modules, page)
+        check("A112 service-worker upgrade activates only after a complete new cache and removes the old version", pwa_update_without_mixed_modules, page, local_only=True)
 
         def unrelated_cache_preserved():
             assert upgrade_state.get("complete"), "the two-version service-worker upgrade did not complete"
@@ -3033,7 +3075,7 @@ def main():
             assert upgrade_state.get("module_count", 0) > 0, upgrade_state
             assert len(upgrade_state.get("unrelated_caches", [])) >= 3, upgrade_state
             assert upgrade_state.get("cache_prefix") == "marathi-design-studio-", upgrade_state
-        check("A113 service-worker activation preserves unrelated cache namespaces", unrelated_cache_preserved, page)
+        check("A113 service-worker activation preserves unrelated cache namespaces", unrelated_cache_preserved, page, local_only=True)
 
 
         def poster_template_gallery():
@@ -3086,7 +3128,7 @@ def main():
                 gallery.close()
         check("six poster gallery templates, category filters, Marathi SVG safety and HD PNG export", poster_template_gallery, page)
 
-        check("no uncaught browser console, page or request errors", lambda: assert_no_errors(browser_errors), page)
+        check("no uncaught browser console, page or request errors", lambda: assert_no_errors(browser_errors), page, include_in_local_only=True)
         context.tracing.stop(path=str(OUTPUT_DIR / "browser-trace.zip"))
         save_report(started_at)
         browser.close()

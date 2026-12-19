@@ -277,6 +277,38 @@ jobs:
           PLAYWRIGHT_OUTPUT_DIR: artifacts/production-browser
         run: python tools/browser-tests.py
 
+      - name: Start local Pages artifact server for service-worker upgrade verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python -m http.server 8766 --bind 127.0.0.1 --directory dist-full > artifacts/production-browser-local-server.log 2>&1 &
+          echo $! > artifacts/production-browser-local-server.pid
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error -A "MDS-production-browser-verifier/1.0" http://127.0.0.1:8766/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat artifacts/production-browser-local-server.log
+          exit 1
+
+      - name: Run local service-worker upgrade scenarios against the production artifact
+        env:
+          BASE_URL: http://127.0.0.1:8766/
+          PLAYWRIGHT_OUTPUT_DIR: artifacts/production-browser-local
+          MDS_TEST_SERVED_DIR: ${{ github.workspace }}/dist-full
+          MDS_BROWSER_TEST_SCOPE: local-only
+        run: python tools/browser-tests.py
+
+      - name: Stop local Pages artifact server
+        if: always()
+        shell: bash
+        run: |
+          if [ -f artifacts/production-browser-local-server.pid ]; then
+            kill "$(cat artifacts/production-browser-local-server.pid)" 2>/dev/null || true
+          fi
+
       - name: Verify production Worker and Pages route matrix against exact SHA
         run: python tools/route-audit.py --worker-url "$WORKER_BASE_URL" --pages-url "$PAGES_BASE_URL" --expected-sha "$BUILD_SHA" --source-sha "$BUILD_SHA" --output artifacts/production-route-audit.json
 

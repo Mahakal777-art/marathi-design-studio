@@ -494,7 +494,7 @@ test("service worker update and offline fallback are route-safe",()=>{
  assert.ok(serviceWorker.includes('"/js/core/poster-templates.mjs"'));
  assert.ok(serviceWorker.includes('url.pathname === "/" || url.pathname === "/index.html"'));
  assert.ok(serviceWorker.includes('url.pathname === "/owner" || url.pathname.startsWith("/owner/")'));
- assert.ok(serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
+ assert.ok(serviceWorker.includes('await cache.match(request, { ignoreSearch: true })') && serviceWorker.includes('? await cache.match("/index.html") : null') && serviceWorker.includes('if (!cached.redirected) return cached;') && serviceWorker.includes('return new Response(await cached.blob()') && !serviceWorker.includes('? (await cache.match("/index.html")) : Response.error()'));
  assert.match(registerSource,/mds-sw-reload-v22/);
 });
 
