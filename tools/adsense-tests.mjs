@@ -132,5 +132,5 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.match(privacyText, /CMP|संमती मंच/);
   assert.match(termsText, /UTR/);
   assert.match(aboutText, /चार/);
-  assert.match(guidesText, /स्थानिक व्यवसायासाठी चांगले पोस्टर/);
+  assert.ok(guidesText.includes('href="/guides/local-business-poster"'), "guide index must link to the standalone business poster guide");
 });

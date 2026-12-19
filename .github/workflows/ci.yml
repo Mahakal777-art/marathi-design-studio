@@ -122,7 +122,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in index.html owner.html posters.html guides.html about.html privacy.html terms.html _headers _routes.json ads.txt robots.txt sitemap.xml functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js; do
+          for file in index.html owner.html posters.html guides.html about.html privacy.html terms.html guides/local-business-poster.html guides/kirana-offer-poster.html guides/hotel-tiffin-poster.html guides/salon-beauty-poster.html guides/festival-suvichar-cards.html guides/marathi-wedding-biodata.html guides/invitation-card.html guides/whatsapp-hd-poster-download.html _headers _routes.json ads.txt robots.txt sitemap.xml functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js; do
             test -f "dist-full/$file"
           done
           grep -Fx 'google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0' dist-full/ads.txt
@@ -142,7 +142,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
-          python -m http.server 8765 --bind 127.0.0.1 --directory dist-full > artifacts/http-server.log 2>&1 &
+          python tools/static-pages-preview.py --port 8765 --bind 127.0.0.1 --directory dist-full > artifacts/http-server.log 2>&1 &
           echo $! > artifacts/http-server.pid
           for attempt in {1..30}; do
             if curl --fail --silent http://127.0.0.1:8765/ > /dev/null; then

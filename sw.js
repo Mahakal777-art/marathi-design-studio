@@ -1,9 +1,20 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v29-query-safe-offline`;
+const CACHE_VERSION = `${CACHE_PREFIX}v30-guides-clean-url-offline`;
 const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
   "/js/register-sw.js", "/js/app.mjs", "/js/data/legacy-data.mjs",
+  "/guides.html",
+  "/privacy.html",
+  "/terms.html",
+  "/guides/local-business-poster.html",
+  "/guides/kirana-offer-poster.html",
+  "/guides/hotel-tiffin-poster.html",
+  "/guides/salon-beauty-poster.html",
+  "/guides/festival-suvichar-cards.html",
+  "/guides/marathi-wedding-biodata.html",
+  "/guides/invitation-card.html",
+  "/guides/whatsapp-hd-poster-download.html",
   "/posters.html", "/css/poster-gallery.css", "/js/poster-gallery.mjs", "/js/core/poster-templates.mjs",
   "/js/core/project-model.mjs", "/js/core/geometry.mjs", "/js/core/history.mjs",
   "/js/core/storage.mjs", "/js/core/image-assets.mjs", "/js/core/legacy-migration.mjs", "/js/core/text-layout.mjs",
@@ -13,6 +24,14 @@ const CORE_ASSETS = [
   "/js/studios/business.mjs", "/js/studios/registry.mjs",
   "/js/business-template-packs.mjs", "/js/offer-page.mjs"
 ];
+
+function cleanDocumentPath(pathname) {
+  if (pathname === "/guides") return "/guides.html";
+  if (pathname === "/privacy") return "/privacy.html";
+  if (pathname === "/terms") return "/terms.html";
+  const guideMatch = pathname.match(/^\/guides\/([a-z0-9-]+)$/);
+  return guideMatch ? `/guides/${guideMatch[1]}.html` : null;
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(CORE_ASSETS)));
@@ -48,6 +67,7 @@ self.addEventListener("fetch", (event) => {
         const cached = (await cache.match(request))
           || (await cache.match(request, { ignoreSearch: true }))
           || (url.pathname === "/posters" ? await cache.match("/posters.html") : null)
+          || (cleanDocumentPath(url.pathname) ? await cache.match(cleanDocumentPath(url.pathname)) : null)
           || ((url.pathname === "/" || url.pathname === "/index.html") ? await cache.match("/index.html") : null);
         if (!cached) return Response.error();
         if (!cached.redirected) return cached;

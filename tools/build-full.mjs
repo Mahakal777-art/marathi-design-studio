@@ -23,7 +23,17 @@ const ROOT_FILES = [
   "_headers",
   "_routes.json"
 ];
-const DIRECTORIES = ["css", "js", "assets", "functions"];
+const DIRECTORIES = ["css", "js", "assets", "functions", "guides"];
+const GUIDE_HTML_FILES = [
+  "guides/local-business-poster.html",
+  "guides/kirana-offer-poster.html",
+  "guides/hotel-tiffin-poster.html",
+  "guides/salon-beauty-poster.html",
+  "guides/festival-suvichar-cards.html",
+  "guides/marathi-wedding-biodata.html",
+  "guides/invitation-card.html",
+  "guides/whatsapp-hd-poster-download.html"
+];
 const PUBLIC_FILES = [
   ["ads.txt", "ads.txt"],
   ["robots.txt", "robots.txt"],
@@ -67,6 +77,18 @@ for (const directory of DIRECTORIES) {
   await fs.cp(path.join(ROOT, directory), path.join(OUT, directory), { recursive: true });
 }
 
+
+for (const file of GUIDE_HTML_FILES) {
+  const target = path.join(OUT, file);
+  let html = await fs.readFile(target, "utf8");
+  html = setMeta(html, "mds-build", MODE);
+  html = setMeta(html, "robots", MODE === "production" ? "index, follow" : "noindex, nofollow");
+  const hasPreviewMarker = FORBIDDEN_HTML_MARKER.test(html);
+  if (MODE === "production" && hasPreviewMarker) throw new Error("Preview marker present in production file " + file);
+  if (MODE === "preview" && !hasPreviewMarker) throw new Error("Preview marker missing from preview file " + file);
+  await fs.writeFile(target, html, "utf8");
+}
+
 for (const [from, to] of PUBLIC_FILES) {
   await fs.copyFile(path.join(ROOT, from), path.join(OUT, to));
 }
@@ -74,6 +96,14 @@ for (const [from, to] of PUBLIC_FILES) {
 const REQUIRED_OUTPUTS = [
   "index.html", "owner.html", "404.html",
   "posters.html", "guides.html", "about.html", "privacy.html", "terms.html",
+  "guides/local-business-poster.html",
+  "guides/kirana-offer-poster.html",
+  "guides/hotel-tiffin-poster.html",
+  "guides/salon-beauty-poster.html",
+  "guides/festival-suvichar-cards.html",
+  "guides/marathi-wedding-biodata.html",
+  "guides/invitation-card.html",
+  "guides/whatsapp-hd-poster-download.html",
   "css/poster-gallery.css", "css/content-pages.css", "js/poster-gallery.mjs",
   "js/core/poster-templates.mjs", "js/app.mjs",
   "functions/_middleware.js", "functions/api/[[path]].js", "functions/o/[[path]].js",
