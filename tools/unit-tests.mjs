@@ -579,6 +579,28 @@ test("service worker bootstrap runs independently of app module initialization",
   assert.ok(!app.includes("registerServiceWorker();"));
 });
 
+test("service worker precaches guide documents and resolves clean guide and policy URLs offline", async () => {
+  const sw = await readFile(join(root, "sw.js"), "utf8");
+  const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
+  for (const path of [
+    "/guides.html", "/privacy.html", "/terms.html",
+    "/guides/local-business-poster.html",
+    "/guides/kirana-offer-poster.html",
+    "/guides/hotel-tiffin-poster.html",
+    "/guides/salon-beauty-poster.html",
+    "/guides/festival-suvichar-cards.html",
+    "/guides/marathi-wedding-biodata.html",
+    "/guides/invitation-card.html",
+    "/guides/whatsapp-hd-poster-download.html"
+  ]) assert.ok(sw.includes('"' + path + '"'), "offline precache must include " + path);
+  assert.ok(sw.includes("function cleanDocumentPath(pathname)"));
+  assert.ok(sw.includes('if (pathname === "/guides") return "/guides.html";'));
+  assert.ok(sw.includes('if (pathname === "/privacy") return "/privacy.html";'));
+  assert.ok(sw.includes('if (pathname === "/terms") return "/terms.html";'));
+  assert.ok(sw.includes("cleanDocumentPath(url.pathname)"));
+  assert.ok(!routes.include.includes("/guides/*"), "individual guides must remain static and bypass Pages Functions");
+});
+
 test("customer pages do not expose boot diagnostics", async () => {
   const html = await readFile(join(root, "index.html"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");

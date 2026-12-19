@@ -6,7 +6,7 @@
   "description": "Modular Marathi Design Studio with Canvas editor and static Cloudflare Pages deployment.",
   "scripts": {
     "verify": "node tools/verify.mjs",
-    "test": "node tools/verify.mjs && node --test tools/unit-tests.mjs tools/adsense-tests.mjs tools/seo-tests.mjs",
+    "test": "node tools/verify.mjs && node --test tools/unit-tests.mjs tools/adsense-tests.mjs tools/seo-tests.mjs tools/seo-tests.mjs",
     "test:browser": "python tools/browser-tests.py",
     "test:model3": "node --test tools/model3-tests.mjs",
     "build:full": "node tools/build-full.mjs"
