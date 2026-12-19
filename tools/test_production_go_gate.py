@@ -71,6 +71,10 @@ def valid_runtime_snapshot():
                 {"name": "PAYMENTS_ENABLED", "type": "plain_text", "text": "false"},
             ]}},
         },
+        "pages_project": {
+            "success": True,
+            "result": {"canonical_deployment": {"id": current_pages_id}},
+        },
         "pages_deployments": {
             "success": True,
             "result": [
@@ -222,11 +226,72 @@ class ProductionRuntimePreflightTests(unittest.TestCase):
         with self.assertRaises(RUNTIME.PreflightError):
             RUNTIME.verify_runtime_snapshot(snapshot)
 
-    def test_live_pages_sha_must_match_latest_successful_deployment_record(self):
+    def test_live_pages_sha_must_match_canonical_not_newest_deployment_record(self):
         snapshot = valid_runtime_snapshot()
+        newest_id = "99999999-9999-4999-8999-999999999999"
+        snapshot["pages_deployments"]["result"].insert(0, {
+            "id": newest_id,
+            "created_on": "2026-12-19T00:00:00Z",
+            "environment": "production",
+            "is_skipped": False,
+            "latest_stage": {"status": "success"},
+            "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": "c" * 40}},
+        })
         snapshot["pages_build_info"]["commit_sha"] = "c" * 40
-        with self.assertRaises(RUNTIME.PreflightError):
+        with self.assertRaisesRegex(RUNTIME.PreflightError, "canonical deployment"):
             RUNTIME.verify_runtime_snapshot(snapshot)
+
+    def test_newest_pages_deployment_can_differ_from_live_canonical_after_rollback(self):
+        worker_sha = "f8ef9d9579f8a1ac9a898ca0305295ae04b584af"
+        rolled_back_sha = "9a91bfb3458121a3876e866b75a2110fb65ed9ec"
+        canonical_id = "3e1029e7-0e78-468a-ae66-406061165795"
+        latest_id = "0bd0f2c8-01af-4dc7-b2c3-9fcbf4cef83d"
+        snapshot = valid_runtime_snapshot()
+        bindings = snapshot["worker_version"]["result"]["resources"]["bindings"]
+        next(item for item in bindings if item["name"] == "BUILD_SHA")["text"] = worker_sha
+        snapshot["worker_health"]["commit_sha"] = worker_sha
+        snapshot["pages_project"]["result"]["canonical_deployment"]["id"] = canonical_id
+        snapshot["pages_deployments"]["result"] = [
+            {
+                "id": latest_id,
+                "created_on": "2026-12-19T00:00:00Z",
+                "environment": "production",
+                "is_skipped": False,
+                "latest_stage": {"status": "success"},
+                "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": rolled_back_sha}},
+            },
+            {
+                "id": canonical_id,
+                "created_on": "2026-12-17T00:00:00Z",
+                "environment": "production",
+                "is_skipped": False,
+                "latest_stage": {"status": "success"},
+                "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": worker_sha}},
+            },
+        ]
+        snapshot["pages_build_info"] = {"commit_sha": worker_sha}
+        result = RUNTIME.verify_runtime_snapshot(snapshot)
+        self.assertEqual(result["baseline_sha"], worker_sha)
+        self.assertEqual(result["current_pages_deployment_id"], canonical_id)
+        self.assertEqual(result["current_pages_sha"], worker_sha)
+        self.assertEqual(result["current_pair_status"], "MATCH")
+        self.assertEqual(result["pages_deployment_id"], canonical_id)
+
+    def test_missing_pages_canonical_deployment_fails_closed(self):
+        snapshot = valid_runtime_snapshot()
+        snapshot["pages_project"]["result"]["canonical_deployment"] = None
+        with self.assertRaisesRegex(RUNTIME.PreflightError, "canonical deployment is missing"):
+            RUNTIME.verify_runtime_snapshot(snapshot)
+
+    def test_worker_baseline_uses_first_active_deployment_listed(self):
+        snapshot = valid_runtime_snapshot()
+        snapshot["worker_deployments"]["result"]["deployments"].append({
+            "id": "66666666-6666-4666-8666-666666666666",
+            "created_on": "2026-12-15T00:00:00Z",
+            "versions": [{"version_id": "77777777-7777-4777-8777-777777777777", "percentage": 100}],
+        })
+        result = RUNTIME.verify_runtime_snapshot(snapshot)
+        self.assertEqual(result["worker_version_id"], "11111111-1111-4111-8111-111111111111")
 
     def test_non_healthy_worker_binding_fails_closed(self):
         snapshot = valid_runtime_snapshot()

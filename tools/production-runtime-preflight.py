@@ -147,6 +147,8 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
     deployments = worker_deployments.get("deployments") or []
     if not deployments:
         raise PreflightError("No active production Worker deployment was returned.")
+    # Cloudflare guarantees that the first deployment listed is the latest
+    # deployment actively serving production traffic.
     active_deployment = deployments[0]
     versions = active_deployment.get("versions") or []
     if len(versions) != 1 or versions[0].get("percentage") != 100:
@@ -205,11 +207,25 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
     if not successful:
         raise PreflightError("No successful main-branch production Pages deployment is available.")
 
-    current_pages_deployment = max(successful, key=lambda item: item.get("created_on", ""))
-    current_pages_deployment_id = current_pages_deployment.get("id", "")
+    pages_project_result = _result(snapshot["pages_project"], "Pages project")
+    canonical_deployment = pages_project_result.get("canonical_deployment")
+    if not isinstance(canonical_deployment, dict) or not canonical_deployment.get("id"):
+        raise PreflightError("Production Pages canonical deployment is missing.")
+    current_pages_deployment_id = str(canonical_deployment["id"])
+    current_pages_deployment = next(
+        (
+            deployment for deployment in successful
+            if deployment.get("id") == current_pages_deployment_id
+        ),
+        None,
+    )
+    if current_pages_deployment is None:
+        raise PreflightError(
+            "Active production Pages canonical deployment is not a successful main-branch production deployment."
+        )
     current_pages_sha = current_pages_deployment.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash", "")
-    if not current_pages_deployment_id or not SHA_PATTERN.fullmatch(str(current_pages_sha)):
-        raise PreflightError("Latest successful production Pages deployment identity is incomplete.")
+    if not SHA_PATTERN.fullmatch(str(current_pages_sha)):
+        raise PreflightError("Active production Pages canonical deployment identity is incomplete.")
 
     pages_info = snapshot["pages_build_info"]
     pages_sha = pages_info.get("commit_sha")
@@ -224,7 +240,7 @@ def verify_runtime_snapshot(snapshot: dict) -> dict:
     if not SHA_PATTERN.fullmatch(str(pages_sha or "")):
         raise PreflightError("Production Pages build-info SHA is invalid.")
     if pages_sha != current_pages_sha:
-        raise PreflightError("Live Pages build-info SHA does not match the latest successful Pages deployment record.")
+        raise PreflightError("Live Pages build-info SHA does not match the active production Pages canonical deployment.")
 
     # A live Page/Worker mismatch is recoverable only when the active Worker has
     # a known successful Pages deployment with the same SHA to use for rollback.
@@ -316,6 +332,10 @@ def perform_preflight(args) -> dict:
         f"/accounts/{account}/workers/scripts/{worker}/versions/{version_id}",
         args.token,
     )
+    pages_project_result = cloudflare_get(
+        f"/accounts/{account}/pages/projects/{pages_project}",
+        args.token,
+    )
     pages_deployments = fetch_pages_deployments(account, pages_project, args.token)
     worker_health = fetch_worker_health(args.worker_url.rstrip("/") + "/api/health")
     pages_build_info = fetch_pages_build_info(args.pages_url.rstrip("/") + "/build-info.json")
@@ -323,6 +343,7 @@ def perform_preflight(args) -> dict:
     snapshot = {
         "worker_deployments": worker_deployments,
         "worker_version": worker_version,
+        "pages_project": pages_project_result,
         "pages_deployments": pages_deployments,
         "worker_health": worker_health,
         "pages_build_info": pages_build_info,
