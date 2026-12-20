@@ -10,6 +10,7 @@ const root = new URL("../", import.meta.url);
 const pageHtml = '<!doctype html><html lang="mr"><head><title>MDS</title><script type="module" src="/js/app.mjs"></script></head><body>content</body></html>';
 const production = "https://" + ADSENSE_PRODUCTION_HOST;
 const publisher = "ca-pub-4183895966428727";
+const adsTxtLine = "google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0";
 const htmlResponse = () => new Response(pageHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
 const run = (url, method = "GET", response = htmlResponse()) => onRequest({
   request: new Request(url, { method }),
@@ -116,7 +117,7 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.ok(pagesFunctionRoutes.includes("/guides"));
   assert.ok(!pagesFunctionRoutes.includes("/index.html"));
   assert.ok(!pagesFunctionRoutes.includes("/guides.html"));
-  assert.equal(ads.trim(), "google.com, " + publisher + ", DIRECT, f08c47fec0942fa0");
+  assert.equal(ads, adsTxtLine + "\n");
   assert.match(robotsText, /Sitemap: https:\/\/marathi-design-studio-full\.pages\.dev\/sitemap\.xml/);
   assert.doesNotMatch(robotsText, /Disallow:\s*\/ads\.txt/);
   for (const path of ["/", "/guides", "/posters", "/privacy", "/terms", "/about"]) {
@@ -131,5 +132,5 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.match(privacyText, /CMP|संमती मंच/);
   assert.match(termsText, /UTR/);
   assert.match(aboutText, /चार/);
-  assert.match(guidesText, /स्थानिक व्यवसायासाठी चांगले पोस्टर/);
+  assert.ok(guidesText.includes('href="/guides/local-business-poster"'), "guide index must link to the standalone business poster guide");
 });

@@ -149,10 +149,10 @@ jobs:
           set -euo pipefail
           npm run build:full
           output="$GITHUB_WORKSPACE/dist-full"
-          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html guides.html about.html privacy.html terms.html ads.txt robots.txt sitemap.xml build-info.json functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js; do
+          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html guides.html about.html privacy.html terms.html ads.txt robots.txt sitemap.xml build-info.json functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js googlef5bfb174d29ebe89.html; do
             test -s "$output/$file"
           done
-          for directory in css js assets functions; do
+          for directory in css js assets functions guides; do
             test -d "$output/$directory"
           done
           grep -Fq '"mode": "production"' "$output/build-info.json"
@@ -165,7 +165,15 @@ jobs:
           ! grep -Fq 'adsbygoogle.js' "$output/index.html"
           ! grep -Fq 'adsbygoogle.js' "$output/posters.html"
           ! grep -Fq 'adsbygoogle.js' "$output/guides.html"
-          grep -Fx 'google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0' "$output/ads.txt"
+
+          for file in guides/local-business-poster.html guides/kirana-offer-poster.html guides/hotel-tiffin-poster.html guides/salon-beauty-poster.html guides/festival-suvichar-cards.html guides/marathi-wedding-biodata.html guides/invitation-card.html guides/whatsapp-hd-poster-download.html; do
+            test -s "$output/$file"
+            grep -Fq 'name="robots" content="index, follow"' "$output/$file"
+            ! grep -Fq 'name="mds-build" content="preview"' "$output/$file"
+            ! grep -Fq 'adsbygoogle.js' "$output/$file"
+          done
+          grep -Fx 'google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0' "$output/ads.txt"
+          grep -Fx 'google-site-verification: googlef5bfb174d29ebe89.html' "$output/googlef5bfb174d29ebe89.html"
           for forbidden in docs tools worker evidence release legacy; do
             test ! -e "$output/$forbidden"
           done

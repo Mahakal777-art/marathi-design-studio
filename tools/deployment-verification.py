@@ -24,8 +24,8 @@ RUNTIME_PATHS = [
     "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
     "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
     "/js/studios/business.mjs", "/js/studios/registry.mjs",
-    "/posters", "/guides", "/about", "/privacy", "/terms",
-    "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html",
+    "/posters", "/guides", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download", "/about", "/privacy", "/terms",
+    "/posters.html", "/guides.html", "/guides/local-business-poster.html", "/guides/kirana-offer-poster.html", "/guides/hotel-tiffin-poster.html", "/guides/salon-beauty-poster.html", "/guides/festival-suvichar-cards.html", "/guides/marathi-wedding-biodata.html", "/guides/invitation-card.html", "/guides/whatsapp-hd-poster-download.html", "/about.html", "/privacy.html", "/terms.html",
     "/css/poster-gallery.css", "/css/content-pages.css", "/js/poster-gallery.mjs",
     "/js/core/poster-templates.mjs", "/ads.txt", "/robots.txt", "/sitemap.xml", "/build-info.json",
 ]
@@ -39,10 +39,27 @@ CANONICAL_HTML_ALIASES = {
     "/404.html": "/404",
     "/posters.html": "/posters",
     "/guides.html": "/guides",
+    "/guides/local-business-poster.html": "/guides/local-business-poster",
+    "/guides/kirana-offer-poster.html": "/guides/kirana-offer-poster",
+    "/guides/hotel-tiffin-poster.html": "/guides/hotel-tiffin-poster",
+    "/guides/salon-beauty-poster.html": "/guides/salon-beauty-poster",
+    "/guides/festival-suvichar-cards.html": "/guides/festival-suvichar-cards",
+    "/guides/marathi-wedding-biodata.html": "/guides/marathi-wedding-biodata",
+    "/guides/invitation-card.html": "/guides/invitation-card",
+    "/guides/whatsapp-hd-poster-download.html": "/guides/whatsapp-hd-poster-download",
     "/about.html": "/about",
     "/privacy.html": "/privacy",
     "/terms.html": "/terms",
 }
+
+
+ADS_TXT_CONTENT = b"google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0\n"
+
+
+def ads_txt_response_valid(path: str, content_type: str, body: bytes) -> bool:
+    """Require the exact plain-text publisher record at the root ads.txt path."""
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    return path == "/ads.txt" and media_type == "text/plain" and body == ADS_TXT_CONTENT
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -268,8 +285,8 @@ def main() -> int:
             actual_canonical = match.group(1).decode("utf-8", "replace") if match else ""
             if actual_canonical != canonical_paths[path]:
                 failures.append(f"{path} has incorrect canonical URL: {actual_canonical!r}")
-        if path == "/ads.txt" and body.strip() != b"google.com, ca-pub-4183895966428727, DIRECT, f08c47fec0942fa0":
-            failures.append("/ads.txt does not match the configured AdSense publisher")
+        if path == "/ads.txt" and not ads_txt_response_valid(path, item.get("content_type", ""), body):
+            failures.append("/ads.txt must be the exact plain-text publisher record at the root path")
         if path == "/sitemap.xml" and canonical_paths and canonical_paths["/"].encode("utf-8") not in body:
             failures.append("/sitemap.xml must use the canonical origin resolved for this deployment")
         if path == "/build-info.json":

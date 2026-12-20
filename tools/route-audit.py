@@ -18,11 +18,19 @@ CANONICAL_HTML_ALIASES = {
     "/404.html": "/404",
     "/posters.html": "/posters",
     "/guides.html": "/guides",
+    "/guides/local-business-poster.html": "/guides/local-business-poster",
+    "/guides/kirana-offer-poster.html": "/guides/kirana-offer-poster",
+    "/guides/hotel-tiffin-poster.html": "/guides/hotel-tiffin-poster",
+    "/guides/salon-beauty-poster.html": "/guides/salon-beauty-poster",
+    "/guides/festival-suvichar-cards.html": "/guides/festival-suvichar-cards",
+    "/guides/marathi-wedding-biodata.html": "/guides/marathi-wedding-biodata",
+    "/guides/invitation-card.html": "/guides/invitation-card",
+    "/guides/whatsapp-hd-poster-download.html": "/guides/whatsapp-hd-poster-download",
     "/about.html": "/about",
     "/privacy.html": "/privacy",
     "/terms.html": "/terms",
 }
-CANONICAL_CONTENT_PATHS = ("/posters", "/guides", "/about", "/privacy", "/terms")
+CANONICAL_CONTENT_PATHS = ("/posters", "/guides", "/about", "/privacy", "/terms", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download")
 
 
 class NoRedirect(HTTPRedirectHandler):

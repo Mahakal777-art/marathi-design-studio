@@ -14,9 +14,12 @@
 !assets/**
 !posters.html
 !guides.html
+!guides/
+!guides/**
 !about.html
 !privacy.html
 !terms.html
 !ads.txt
 !robots.txt
 !sitemap.xml
+!googlef5bfb174d29ebe89.html
