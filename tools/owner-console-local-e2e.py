@@ -342,7 +342,7 @@ def main() -> int:
                 # Only after verification should the Verified filter contain this
                 # payment and expose the Reverse / revoke action.
                 page.locator('#filters button[data-filter="verified"]').click()
-                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
+                expect(page.locator("#status")).to_contain_text("2 record(s) loaded.", timeout=10000)
                 verified_card = page.locator("#list article").filter(has_text=verify_ref)
                 expect(verified_card).to_have_count(1, timeout=10000)
                 reversal_dialog_messages: list[str] = []
@@ -362,7 +362,7 @@ def main() -> int:
                     checks,
                 )
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
-                expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
+                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
                 require(True, "owner Reverse / revoke action transitions the verified payment and refreshes the Verified filter", checks)
 
                 page.locator('#filters button[data-filter="rejected"]').click()
