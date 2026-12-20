@@ -30,7 +30,7 @@ class SecretPatternScanTests(unittest.TestCase):
 
     def test_allowlist_applies_to_tracked_files_only(self):
         number = "98765" + "43210"
-        allow = {("tools/fixture.py", number): "synthetic"}
+        allow = {("tools/fixture.py", "phone10", SCAN.allow_digest("tools/fixture.py", "phone10", number)): "synthetic"}
         self.assertEqual(SCAN.scan_text("tools/fixture.py", number, allow, built=False), [])
         built_findings = SCAN.scan_text("dist-full/index.html", number, allow, built=True)
         self.assertEqual(len(built_findings), 1)
@@ -38,6 +38,14 @@ class SecretPatternScanTests(unittest.TestCase):
 
     def test_longer_numbers_are_not_ten_digit_findings(self):
         self.assertEqual(SCAN.scan_text("x.js", "919876543210", {}, built=False), [])
+
+    def test_allowlist_stores_no_raw_matches_and_scanner_is_self_clean(self):
+        allowlist = (ROOT / "tools" / "secret-pattern-allowlist.json").read_text(encoding="utf-8")
+        self.assertNotIn("92847" + "69061", allowlist)
+        self.assertNotIn("98765" + "43210", allowlist)
+        allow = SCAN.load_allowlist()
+        self.assertEqual(SCAN.scan_file("tools/secret-pattern-scan.py", allow), [])
+        self.assertEqual(SCAN.scan_file("tools/secret-pattern-allowlist.json", allow), [])
 
 
 if __name__ == "__main__":

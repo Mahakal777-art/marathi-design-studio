@@ -3,17 +3,19 @@
 
 Scans tracked text files (git ls-files) plus the built Pages artifact directories
 (dist-full by default) for:
-  * UPI VPA-like tokens: local-part@handle (excludes common file/asset extensions
-    by matching the UPI handle shape and the VPA grammar used by the Worker)
+  * UPI VPA-like tokens: a payment address with an alphabetic bank handle
+    (excluding common file/asset extensions and e-mail domains)
   * any standalone 10-digit number (Indian mobile shape or any 10-digit run)
 
 Pre-existing, reviewed synthetic fixture / public support contact lines are
-listed in tools/secret-pattern-allowlist.json by file + exact match + reason.
+listed in tools/secret-pattern-allowlist.json by file, kind, reason and a
+SHA-256 digest of the match. Raw matched values are not stored in the allowlist.
 Any new hit fails the scan. Built assets are never allowlisted by line: they are
 generated from source, so a leak there must be fixed at the source.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -74,17 +76,24 @@ def built_files() -> list[str]:
     return found
 
 
-def load_allowlist() -> dict[tuple[str, str], str]:
+def allow_digest(rel_path: str, kind: str, value: str) -> str:
+    return hashlib.sha256(f"{rel_path}|{kind}|{value}".encode("utf-8")).hexdigest()
+
+
+def load_allowlist() -> dict[tuple[str, str, str], str]:
     if not ALLOWLIST_PATH.exists():
         return {}
     data = json.loads(ALLOWLIST_PATH.read_text(encoding="utf-8"))
     entries = {}
     for item in data.get("entries", []):
-        entries[(item["file"], item["match"])] = item.get("reason", "")
+        digest = item.get("match_sha256", "")
+        if not re.fullmatch(r"[a-f0-9]{64}", digest):
+            continue
+        entries[(item["file"], item["kind"], digest)] = item.get("reason", "")
     return entries
 
 
-def scan_text(rel_path: str, text: str, allow: dict[tuple[str, str], str], built: bool) -> list[dict]:
+def scan_text(rel_path: str, text: str, allow: dict[tuple[str, str, str], str], built: bool) -> list[dict]:
     findings: list[dict] = []
     for number, line in enumerate(text.splitlines(), 1):
         for kind, regex in (("phone10", PHONE_RE), ("vpa", VPA_RE)):
@@ -92,7 +101,7 @@ def scan_text(rel_path: str, text: str, allow: dict[tuple[str, str], str], built
                 value = match.group(0)
                 if kind == "vpa" and not is_vpa(value):
                     continue
-                allowed = (not built) and ((rel_path, value) in allow)
+                allowed = (not built) and ((rel_path, kind, allow_digest(rel_path, kind, value)) in allow)
                 if allowed:
                     continue
                 findings.append({
@@ -105,7 +114,7 @@ def scan_text(rel_path: str, text: str, allow: dict[tuple[str, str], str], built
     return findings
 
 
-def scan_file(rel_path: str, allow: dict[tuple[str, str], str], built: bool = False) -> list[dict]:
+def scan_file(rel_path: str, allow: dict[tuple[str, str, str], str], built: bool = False) -> list[dict]:
     path = ROOT / rel_path
     if not path.is_file():
         return []
