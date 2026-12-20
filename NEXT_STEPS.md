@@ -1,35 +1,51 @@
 # NEXT_STEPS
 
 ## Scope note (2026-12-20)
-The handover brief named `Mahakal777-art/KaamSetu` and KaamSetu-only concepts
-(paise-suffix pool, 48h suffix reservation, UPI_VPA/UPI_PAYEE_NAME, Google OAuth,
-Marathi Design Studio i18n redesign). This workspace is `Mahakal777-art/marathi-design-studio`.
-The five mandatory ADDITIONS were applied to this repository's existing manual-UPI
-order flow. Everything below is NOT done.
+The handover brief named `Mahakal777-art/KaamSetu`; this workspace is
+`Mahakal777-art/marathi-design-studio`. The checkout improvement was applied to
+the existing manual-UPI order flow. Production (`main`, production Worker/Pages/D1,
+production secrets) was not changed.
 
 ## Done in this change
-- Idempotent payment start: one open order per business + offer + plan; refresh/back/double-tap
-  returns the existing pending order (200, `reused: true`); conditional INSERT closes the race.
-- Abuse limits: per-IP and per-business order rate limits; max 3 open orders per business.
-- Late payment: 48h order window; admin list shows `EXPIRED, UTR submitted`; explicit
-  `approve-late` action (audit action `payment.late_approved`).
-- Telegram notification on every UTR submission; missing config or network failure logs and
-  never blocks the order.
-- Health never echoes config values; lists missing config binding NAME. Checkout fails closed
-  with Marathi + English message. CI scanner fails on VPA-like and 10-digit patterns in tracked
-  files and `dist-full` built assets.
+- Canonical payee config: `UPI_VPA` + `UPI_PAYEE_NAME`, with legacy fallback
+  `PAYMENT_UPI_VPA` / `PAYMENT_PAYEE_NAME`. Missing config fails closed in Marathi +
+  English; `/api/health` reports binding NAMES only.
+- Order-specific UPI QR (`checkout.html`, mr default + en) linked from editor payment
+  actions. QR encodes `pa`, `pn`, `am`, `cu=INR`, `tr`, `tn`; decoded in tests.
+- 24-hour order TTL for new orders; unique paise suffix 1–99 per base amount; pending
+  orders reserve suffix until expiry + 48 hours; pool exhaustion returns bilingual 503.
+- UTR submission requires exactly 12 digits and never activates entitlement. Public
+  status endpoint `/api/payments/{ref}` exposes pending/submitted/expired/approved/
+  rejected/reversed states without claiming settlement.
+- Owner console: oldest-first submitted list, expiry badge, duplicate-payment warning,
+  `Approve payment · Verify bank credit`, explicit `Approve late payment` with audit
+  `payment.late_approved`, and `Reversed / refund review` wording (refund is outside app).
+- Additive migration `0007_payment_order_unique_paise_suffix.sql` added.
+- Local browser walk-through PASS: 13 checks, 390/1280 screenshots in `docs/screens/`.
+  `npm test` 44/44, `npm run test:model3` 62/62, route tests 12/12, QR decode PASS,
+  additive migration checker PASS (7), secret-pattern scan PASS.
+- Staging preview release SUCCESS on commit `b8b71b2` (run 50592424573): Worker and
+  Pages deployed, preview D1 migrations `0006` and `0007` applied, route audit
+  89 assets / 13 method routes / 0 failures.
+  Pages: https://1f01b071.marathi-design-studio-preview.pages.dev
+  Worker: https://marathi-design-studio-platform.patilhemantt.workers.dev
 
-## Unfinished / not started
-1. KaamSetu-specific paise-suffix pool and 48h suffix reservation do not exist here: this app uses
-   fixed plan amounts (₹99 / ₹499), not unique paise suffixes.
-2. Payee name binding (`UPI_PAYEE_NAME` / `PAYMENT_PAYEE_NAME`) is not implemented; only
-   `PAYMENT_UPI_VPA` is used. If a payee name is required, add the binding, include it in
-   `PAYMENT_CONFIG_KEYS`, pass `pn` in the UPI URI, and update `/api/health` missing-name output.
-3. Phase 1 design foundation (token system, self-hosted fonts, component library, new checkout,
-   3-tap flow, i18n default mr + en) was not started: it belongs to the KaamSetu brief and would
-   be a full UI redesign of this editor product.
-4. No staging deploy was run. New migration `0006` and Worker code are committed only.
-5. Owner must set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` on the Worker for notifications;
-   optional `APP_ORIGIN` overrides the admin link base.
-6. Scanner allowlist (`tools/secret-pattern-allowlist.json`) covers reviewed pre-existing public
-   support contact in docs and synthetic test fixtures. Review it when those files change.
+## Not finished / blockers
+1. **REAL owner blocker (staging payments):** staging health reports
+   `payments_configured:false`, `payments_config_missing:["UPI_PAYEE_NAME"]`
+   (`UPI_VPA` resolves via legacy `PAYMENT_UPI_VPA`). Set secret `UPI_PAYEE_NAME`
+   (and optionally canonical `UPI_VPA`) on the preview Worker. Until then checkout
+   fails closed as designed and a live staging QR/payment walk-through cannot run.
+2. Staging Telegram notifications are not configured (`telegram_configured:false`).
+   Owner must set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` if alerts are wanted.
+3. Production promotion was not authorized or attempted. `main`, production Worker,
+   Pages and D1 remain untouched.
+4. Live bank-credit verification, real UPI transfer, physical-phone scanning,
+   recurring mandates and manual refunds remain outside automated verification.
+5. Automatic `pull_request` CI checks did not start for the last pushes; CI and
+   Security Audit were run via `workflow_dispatch` on the exact tested SHA
+   `b8b71b2` (runs 50591632554 and 50591635727, both SUCCESS). Re-run PR checks
+   after the branch head update if GitHub requires them.
+6. Scanner allowlist (`tools/secret-pattern-allowlist.json`) covers reviewed
+   pre-existing public support contact in docs and synthetic test fixtures. Review
+   it when those files change.
