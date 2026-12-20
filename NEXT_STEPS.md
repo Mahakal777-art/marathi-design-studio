@@ -4,15 +4,15 @@
 - CI has an unfiltered pull_request trigger; Security Audit also targets PRs to main. Both include tools/secret-pattern-scan.py; CI runs it after dist-full is built. PR checks must be inspected after each push.
 - Staging /api/health filtered read: status_ok, assets, db, analytics, payments_enabled, payments_configured and telegram_configured all true. Only booleans were surfaced.
 - Current main uses two merchant-facing plan codes. A hidden, admin-session-only ₹1-base plan creation route does not exist yet. PROD_CUTOVER.md records this gap and the fail-closed implementation requirements; it does not claim that the route already exists.
-- PR #24 is a draft from latest main, branch docs/owner-payment-ops-cutover. The first commit intentionally adds doc regression tests before the docs; CI should demonstrate the expected missing-doc failure, then rerun after the documentation commit.
+- PR #24 is a draft from latest main, branch docs/owner-payment-ops-cutover. The first test-first CI run failed on the expected missing-doc assertion; the wording was corrected and the latest required CI + Security Audit both passed on SHA `83e5b6c376fb896abc88c64c2226ede2834058c3`.
 
 ## Not completed in this session
 
 1. **Staging deploy + Lighthouse:** the existing preview release workflow only auto-deploys pushes to go/launch-readiness. That branch is 16 commits behind and diverged from main by one commit, so it cannot be safely advanced without a merge/rewrite. No manual deployment was used. BrowserPair had zero task credits; no Lighthouse run/median or screenshot evidence is claimed. Previous baseline values remain unverified in this session.
 2. **Live checkout QR:** no browser task was available, so no final-SHA live QR decode/field assertion was performed. The repository CI QR test uses fake values only and is not equivalent to live staging verification.
-3. **Synthetic-order cleanup:** the exact-marker cleanup tool requires its run-state artifact, which is not present in this working session. It also reads a phone-like field from that state; the no-PII-read rule prevents using that unmodified flow here. No D1 delete was attempted; synthetic order counts remain unknown.
+3. **Synthetic-order cleanup:** the exact-marker state artifact is not available in this session and its existing workflow reads a phone-like state field, which this task forbids. Read-only count against staging DB namespace `MDS QA E2E %` found 0 businesses/orders in the cleanup namespace; no D1 delete was attempted. Broader checkout-performance test orders remain unclassified without their exact state.
 4. **Secret scan:** not run locally because the repository checkout/build tree is not mounted in this session. CI secret scan must pass with zero hits on the PR head and dist-full; do not infer a pass.
-5. **Performance:** no code-level performance change was committed without browser measurements. Inspect the status page TBT and font/QR CLS on the deployed SHA before selecting a code change.
+5. **Performance:** no code-level performance change was committed without three-run Lighthouse evidence. The handover baseline remains unverified in this session; status TBT and font/QR CLS must be re-measured against the newly deployed staging SHA before selecting a code change.
 
 ## Owner actions / real blockers
 
@@ -38,3 +38,11 @@ Repo: `Mahakal777-art/marathi-design-studio`. Branch: `feat/checkout-visible-qr`
 2. Production workflow trigger audit: `.github/workflows/production-release.yml` auto-runs CI + Security Audit on push/PR to `main`, but production deploy jobs are guarded by `github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'` plus explicit `authorize_production_deploy` + `DEPLOY <main-sha>` confirmation; it cannot auto-deploy on merge. GitHub environment `production` exists but currently has **no protection rules / required reviewer**; owner should add required reviewer protection for a true approval gate.
 3. Production promotion is not executed. Follow `PROD_CUTOVER.md` only after explicit approval; production `PAYMENTS_ENABLED` stays `false` until separately approved.
 4. Staging final-SHA deploy and auto PR checks are triggered after final push; confirm their run links in the final report/PR.
+
+## Final required checks and non-required integration
+
+- CI run: `https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50653115495` — SUCCESS. Route audit 12; Python regression 89; Model 3 62; Worker ASSETS 3; Node 50; Playwright 89 PASS / 0 FAIL / 0 BLOCKED; QR unit test PASS; owner-console local E2E PASS.
+- Security Audit run: `https://github.com/Mahakal777-art/marathi-design-studio/actions/runs/50653115390` — SUCCESS. Gitleaks working-tree/full-history exit 0; secret-pattern scan zero unallowed hits on tracked files and `dist-full`.
+- Production Release orchestration completed successfully on the PR, but both production authorization and production deploy checks were SKIPPED for the `pull_request` event. No production action was taken.
+- Optional Amplify Gen 3 preview check failed with `BRANCH_LIMIT_EXCEEDED`; it is separate from the required GitHub CI and Security Audit checks.
+- The staging Worker's configured D1 binding was confirmed as `mds-model3-preview`. Its `/api/health` booleans all returned true; no health values beyond booleans were inspected.
