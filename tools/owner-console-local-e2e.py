@@ -32,6 +32,8 @@ OFFER_ID = "a" * 32
 OFFER_SLUG = "c" * 32
 REJECT_ORDER_ID = "d" * 32
 VERIFY_ORDER_ID = "e" * 32
+LATE_ORDER_ID = "f" * 32
+LATE_ORDER_REF = "MDS-" + "C" * 24
 
 
 def require(condition: bool, message: str, checks: list[str]) -> None:
@@ -127,7 +129,7 @@ def wait_for_worker(process: subprocess.Popen, base_url: str, log_path: Path) ->
     raise RuntimeError(f"Local Worker failed readiness: {last_error}\nWrangler log tail:\n{tail}")
 
 
-def seed_sql(now: int, reject_utr: str, verify_utr: str, owner_token_hash: str) -> str:
+def seed_sql(now: int, reject_utr: str, verify_utr: str, owner_token_hash: str, late_utr: str) -> str:
     return f"""
 INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at)
 VALUES('{BUSINESS_ID}','MDS Local QA Merchant','Synthetic QA','+919876543210','','',1,1);
@@ -143,11 +145,17 @@ INSERT INTO payment_orders(id,payment_ref,business_id,offer_id,plan_code,amount_
  utr,utr_normalized,description,validity_days,created_at,utr_submitted_at)
 VALUES('{VERIFY_ORDER_ID}','MDS-{'B' * 24}','{BUSINESS_ID}','{OFFER_ID}','pro_monthly',9900,'INR','pending',
  '{verify_utr}','{verify_utr}','QA verify order',30,{now},{now});
+INSERT INTO payment_orders(id,payment_ref,business_id,offer_id,plan_code,amount_paise,currency,status,
+ utr,utr_normalized,description,validity_days,created_at,utr_submitted_at,expires_at)
+VALUES('{LATE_ORDER_ID}','{LATE_ORDER_REF}','{BUSINESS_ID}','{OFFER_ID}','pro_monthly',9903,'INR','pending',
+ '{late_utr}','{late_utr}','QA late order',30,{now - 3 * 86400000},{now - 7200000},{now - 3600000});
 INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at)
 VALUES('1' || substr('{REJECT_ORDER_ID}',2),'{REJECT_ORDER_ID}','created','merchant','Synthetic QA order',1),
        ('2' || substr('{REJECT_ORDER_ID}',2),'{REJECT_ORDER_ID}','utr_submitted','merchant','Synthetic UTR',1),
        ('3' || substr('{VERIFY_ORDER_ID}',2),'{VERIFY_ORDER_ID}','created','merchant','Synthetic QA order',1),
-       ('4' || substr('{VERIFY_ORDER_ID}',2),'{VERIFY_ORDER_ID}','utr_submitted','merchant','Synthetic UTR',1);
+       ('4' || substr('{VERIFY_ORDER_ID}',2),'{VERIFY_ORDER_ID}','utr_submitted','merchant','Synthetic UTR',1),
+       ('5' || substr('{LATE_ORDER_ID}',2),'{LATE_ORDER_ID}','created','merchant','Synthetic QA late order',1),
+       ('6' || substr('{LATE_ORDER_ID}',2),'{LATE_ORDER_ID}','utr_submitted','merchant','Synthetic late UTR',1);
 """
 
 
@@ -176,6 +184,7 @@ def main() -> int:
     offer_owner_hash = hashlib.sha256(offer_owner_token.encode("utf-8")).hexdigest()
     reject_utr = "QA" + secrets.token_hex(8).upper()
     verify_utr = "QB" + secrets.token_hex(8).upper()
+    late_utr = "QC" + secrets.token_hex(8).upper()
     reject_ref = "MDS-" + "A" * 24
     verify_ref = "MDS-" + "B" * 24
     now = int(time.time() * 1000)
@@ -203,7 +212,7 @@ def main() -> int:
             persist = Path(temporary) / "d1-state"
             persist.mkdir(parents=True, exist_ok=True)
             seed_path = Path(temporary) / "seed-owner-qa.sql"
-            seed_path.write_text(seed_sql(now, reject_utr, verify_utr, offer_owner_hash), encoding="utf-8")
+            seed_path.write_text(seed_sql(now, reject_utr, verify_utr, offer_owner_hash, late_utr), encoding="utf-8")
 
             # Apply only local migrations. No --remote argument is constructed anywhere.
             command(
@@ -213,14 +222,14 @@ def main() -> int:
             )
             d1_command(persist, "--file", str(seed_path))
             require(
-                d1_scalar(persist, "SELECT COUNT(*) AS value FROM payment_orders") == "2",
-                "two synthetic pending payment orders seeded in disposable local D1",
+                d1_scalar(persist, "SELECT COUNT(*) AS value FROM payment_orders") == "3",
+                "three synthetic pending payment orders seeded in disposable local D1",
                 checks,
             )
 
             DEV_VARS.write_text(
                 f"ADMIN_VERIFICATION_TOKEN={admin_token}\nRATE_LIMIT_SALT={rate_salt}\n"
-                "PAYMENT_UPI_VPA=merchant@example\nPAYMENTS_ENABLED=true\n",
+                "UPI_VPA=merchant@example\nUPI_PAYEE_NAME=MDS Local QA\nPAYMENTS_ENABLED=true\n",
                 encoding="utf-8",
             )
             dev_vars_created = True
@@ -275,10 +284,10 @@ def main() -> int:
                 page.locator("#token").fill(admin_token)
                 page.locator("#loginButton").click()
                 expect(page.locator("#dashboard")).to_be_visible(timeout=10000)
-                expect(page.locator("#list article")).to_have_count(2, timeout=10000)
+                expect(page.locator("#list article")).to_have_count(3, timeout=10000)
                 require(
-                    page.locator("#list").inner_text().count("MDS-") >= 2,
-                    "authenticated owner session loads both pending payment records",
+                    page.locator("#list").inner_text().count("MDS-") >= 3,
+                    "authenticated owner session loads all pending payment records",
                     checks,
                 )
                 session_token = page.evaluate("sessionStorage.getItem('mds_owner_session_token')")
@@ -297,7 +306,7 @@ def main() -> int:
                 page.once("dialog", lambda dialog: dialog.accept("Synthetic QA rejection: UTR did not match"))
                 reject_card.get_by_role("button", name="Reject").click()
                 expect(page.locator("#list article").filter(has_text=reject_ref)).to_have_count(0, timeout=10000)
-                expect(page.locator("#list article")).to_have_count(1, timeout=10000)
+                expect(page.locator("#list article")).to_have_count(2, timeout=10000)
                 require(True, "owner Reject action updates the pending row and refreshes the list", checks)
 
                 # Keep the Pending filter active while verifying: the action is
@@ -308,13 +317,32 @@ def main() -> int:
                 page.once("dialog", lambda dialog: dialog.accept())
                 verify_card.get_by_role("button", name="Verify bank credit").click()
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
-                expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
+                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
                 require(True, "owner Verify bank credit action transitions the pending UTR and refreshes the Pending filter", checks)
+
+                late_card = page.locator("#list article").filter(has_text=LATE_ORDER_REF)
+                expect(late_card).to_have_count(1, timeout=10000)
+                expect(late_card).to_contain_text("EXPIRED, UTR submitted")
+                late_prompts: list[str] = []
+
+                def accept_late_dialog(dialog) -> None:
+                    late_prompts.append(dialog.message)
+                    dialog.accept()
+
+                page.once("dialog", accept_late_dialog)
+                late_card.get_by_role("button", name="Approve late payment").click()
+                expect(page.locator("#list article").filter(has_text=LATE_ORDER_REF)).to_have_count(0, timeout=10000)
+                expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
+                require(
+                    len(late_prompts) == 1 and "independently checked the exact credit" in late_prompts[0],
+                    "owner Approve late payment clearly asks for independent bank-credit verification",
+                    checks,
+                )
 
                 # Only after verification should the Verified filter contain this
                 # payment and expose the Reverse / revoke action.
                 page.locator('#filters button[data-filter="verified"]').click()
-                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
+                expect(page.locator("#status")).to_contain_text("2 record(s) loaded.", timeout=10000)
                 verified_card = page.locator("#list article").filter(has_text=verify_ref)
                 expect(verified_card).to_have_count(1, timeout=10000)
                 reversal_dialog_messages: list[str] = []
@@ -334,7 +362,7 @@ def main() -> int:
                     checks,
                 )
                 expect(page.locator("#list article").filter(has_text=verify_ref)).to_have_count(0, timeout=10000)
-                expect(page.locator("#status")).to_contain_text("0 record(s) loaded.", timeout=10000)
+                expect(page.locator("#status")).to_contain_text("1 record(s) loaded.", timeout=10000)
                 require(True, "owner Reverse / revoke action transitions the verified payment and refreshes the Verified filter", checks)
 
                 page.locator('#filters button[data-filter="rejected"]').click()
@@ -346,8 +374,8 @@ def main() -> int:
                 require(True, "Reversed filter returns the reversed synthetic payment", checks)
 
                 page.locator('#filters button[data-filter="all"]').click()
-                expect(page.locator("#list article")).to_have_count(2, timeout=10000)
-                require(True, "All filter returns both final payment records", checks)
+                expect(page.locator("#list article")).to_have_count(3, timeout=10000)
+                require(True, "All filter returns all final payment records", checks)
                 page.screenshot(path=str(SCREENSHOT_PATH), full_page=True)
 
                 page.locator("#logout").click()
@@ -402,17 +430,20 @@ def main() -> int:
                 checks,
             )
 
-            for plan_code, item, amount, amount_text, days in (
-                ("pro_monthly", monthly, 9900, "99.00", 30),
-                ("pro_yearly", annual, 49900, "499.00", 365),
+            for plan_code, item, base_amount, amount, amount_text, days in (
+                ("pro_monthly", monthly, 9900, 9901, "99.01", 30),
+                ("pro_yearly", annual, 49900, 49901, "499.01", 365),
             ):
                 require(
                     item["amount_paise"] == amount
+                    and item["base_amount_paise"] == base_amount
+                    and item["paise_suffix"] == 1
                     and item["currency"] == "INR"
                     and item["status"] == "pending"
                     and item["validity_days"] == days
-                    and item["upi_vpa"] == "merchant@example",
-                    f"{plan_code} order has exact INR amount, validity and pending state",
+                    and item["upi_vpa"] == "merchant@example"
+                    and item["payee_name"] == "MDS Local QA",
+                    f"{plan_code} order has exact INR amount, unique paise suffix, payee name, validity and pending state",
                     checks,
                 )
                 uri = item["upi_uri"]
@@ -421,10 +452,11 @@ def main() -> int:
                     uri.startswith("upi://pay?")
                     and "+" not in uri
                     and params.get("pa") == ["merchant@example"]
+                    and params.get("pn") == ["MDS Local QA"]
                     and params.get("am") == [amount_text]
                     and params.get("cu") == ["INR"]
                     and params.get("tr") == [item["payment_ref"]],
-                    f"{plan_code} UPI intent contains exact VPA, amount, INR and payment reference",
+                    f"{plan_code} UPI intent contains exact VPA, payee name, amount, INR and payment reference",
                     checks,
                 )
                 qr_request = urllib.request.Request(
@@ -459,11 +491,11 @@ def main() -> int:
                     (row["plan_code"], int(row["amount_paise"]), row["currency"], row["status"], int(row["validity_days"]))
                     for row in d1_checkout_rows
                 ] == [
-                    ("pro_monthly", 9900, "INR", "pending", 30),
-                    ("pro_yearly", 49900, "INR", "pending", 365),
+                    ("pro_monthly", 9901, "INR", "pending", 30),
+                    ("pro_yearly", 49901, "INR", "pending", 365),
                 ]
                 and all(row["utr"] is None and row["verified_at"] is None for row in d1_checkout_rows),
-                "local D1 independently stores the monthly ₹99 and annual ₹499 orders as pending and unverified",
+                "local D1 independently stores monthly and annual orders with unique paise suffix as pending and unverified",
                 checks,
             )
             require(
@@ -502,9 +534,19 @@ def main() -> int:
                 checks,
             )
             require(
-                d1_scalar(persist, f"SELECT status AS value FROM payment_orders WHERE payment_ref='{verify_ref}'")
-                == "reversed",
+                d1_scalar(persist, f"SELECT status AS value FROM payment_orders WHERE payment_ref='{verify_ref}'") == "reversed",
                 "local D1 records the reversed payment state",
+                checks,
+            )
+            require(
+                d1_scalar(persist, f"SELECT status AS value FROM payment_orders WHERE payment_ref='{LATE_ORDER_REF}'") == "verified"
+                and d1_scalar(persist, f"SELECT COUNT(*) AS value FROM payment_orders WHERE payment_ref='{LATE_ORDER_REF}' AND late_approved_at IS NOT NULL") == "1",
+                "local D1 records explicit late approval with a late_approved_at timestamp",
+                checks,
+            )
+            require(
+                d1_scalar(persist, f"SELECT COUNT(*) AS value FROM audit_events WHERE entity_type='payment_order' AND entity_id='{LATE_ORDER_REF}' AND action='payment.late_approved'") == "1",
+                "late approval writes payment.late_approved audit evidence",
                 checks,
             )
             require(

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v30-guides-clean-url-offline`;
+const CACHE_VERSION = `${CACHE_PREFIX}v30-guides-clean-url-offline-checkout`;
 const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
@@ -22,7 +22,9 @@ const CORE_ASSETS = [
   "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
   "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
   "/js/studios/business.mjs", "/js/studios/registry.mjs",
-  "/js/business-template-packs.mjs", "/js/offer-page.mjs"
+  "/js/business-template-packs.mjs", "/js/offer-page.mjs",
+  "/checkout.html", "/css/checkout.css", "/assets/fonts/inter.css",
+  "/js/checkout.mjs", "/js/i18n.mjs"
 ];
 
 function cleanDocumentPath(pathname) {

@@ -1,10 +1,42 @@
 import qrcode from "./qrcode.mjs";
 const PLANS=Object.freeze({pro_monthly:{amount:9900,days:30,label:"Pro monthly"},pro_yearly:{amount:49900,days:365,label:"Pro yearly"}});
+const PAYMENT_ORDER_TTL_MS=24*3600000;
+const LEGACY_PAYMENT_ORDER_TTL_MS=48*3600000;
+const PAYMENT_SUFFIX_RESERVATION_MS=48*3600000;
+const PAISE_SUFFIX_MAX=99;
+const MAX_OPEN_PAYMENT_ORDERS=3;
+const PAYMENT_CONFIG_KEYS=Object.freeze(["UPI_VPA","UPI_PAYEE_NAME"]);
+const PAYMENT_UPI_MISSING_MR="पेमेंट सेटिंग अपूर्ण आहे. UPI आयडी किंवा प्राप्तकर्त्याचे नाव सेट केलेले नाही. कृपया नंतर प्रयत्न करा. / Payment receiving UPI is not configured (VPA or payee name missing).";
+const PAYMENT_UPI_MISSING_EN="Payment receiving UPI is not configured (VPA or payee name missing).";
+const PAYMENT_POOL_EXHAUSTED_MR="सध्या सर्व पेमेंट स्लॉट व्यस्त आहेत. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. / All payment slots are busy right now. Please try again shortly.";
 const EVENTS=new Set(["page_view","whatsapp_click","share","qr_scan"]);
 function validEventDay(value){const s=String(value||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00.000Z");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;}
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","permissions-policy":"camera=(), microphone=(), geolocation=()","x-frame-options":"DENY","strict-transport-security":"max-age=31536000; includeSubDomains; preload"};
 function httpError(message,status=400){const error=new Error(message);error.status=status;return error;}
 export function paymentsEnabled(env){return String(env?.PAYMENTS_ENABLED??"true").trim().toLowerCase()!=="false";}
+export function paymentConfig(env){
+ const vpa=String(env?.UPI_VPA||env?.PAYMENT_UPI_VPA||"").trim();
+ const payeeName=String(env?.UPI_PAYEE_NAME||env?.PAYMENT_PAYEE_NAME||"").replace(/\s+/g," ").trim();
+ const missing=[];
+ if(!vpa)missing.push("UPI_VPA");
+ if(!payeeName)missing.push("UPI_PAYEE_NAME");
+ return {vpa,payeeName,missing};
+}
+export function missingPaymentConfig(env){return paymentConfig(env).missing;}
+export function orderExpiresAt(order){const explicit=Number(order?.expires_at);if(Number.isFinite(explicit)&&explicit>0)return explicit;const created=Number(order?.created_at);return Number.isFinite(created)&&created>0?created+LEGACY_PAYMENT_ORDER_TTL_MS:0;}
+export function isOrderExpired(order,now=Date.now()){return order?.status==="pending"&&orderExpiresAt(order)>0&&orderExpiresAt(order)<=now;}
+export function orderPublicState(order,now=Date.now()){
+ if(!order)return "pending";
+ if(order.status==="verified")return "approved";
+ if(order.status==="rejected")return "rejected";
+ if(order.status==="reversed")return "reversed";
+ if(order.status==="pending"){
+  if(isOrderExpired(order,now))return order.utr?"late_payable":"expired";
+  return order.utr?"submitted":"pending";
+ }
+ return String(order.status||"pending");
+}
+function paymentConfigError(env){return missingPaymentConfig(env).length?httpError(PAYMENT_UPI_MISSING_MR,503):null;}
 const PAYMENTS_DISABLED_MR="UPI पेमेंट सध्या बंद आहे. कृपया नंतर प्रयत्न करा.";
 export function randomHex(bytes=16,api=globalThis.crypto){const a=new Uint8Array(bytes);api.getRandomValues(a);return [...a].map(v=>v.toString(16).padStart(2,"0")).join("");}
 export async function sha256Hex(value,api=globalThis.crypto){const d=await api.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));return [...new Uint8Array(d)].map(v=>v.toString(16).padStart(2,"0")).join("");}
@@ -23,13 +55,19 @@ export function validateOfferInput(input,now=Date.now()){
  const template=/^[a-z0-9-]{2,64}$/.test(String(o.template_id||""))?String(o.template_id):"retail-new-stock";
  return {business:{name,owner,phone_e164:"+"+phone,address,hours},offer:{headline,description,price,discount,validity,expires_at:expires,template_id:template,template_version:1}};
 }
-export function createUpiPaymentUri(vpa,amount,reference,description){
+export function normalizePayeeName(value){
+ const name=String(value||"").replace(/\s+/g," ").trim();
+ if(name.length<2||name.length>80||/[\u0000-\u001f\u007f]/.test(name))throw httpError("Payment payee name is not configured correctly.",503);
+ return name;
+}
+export function createUpiPaymentUri(vpa,payeeName,amount,reference,description){
  if(!/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$/.test(String(vpa||"")))throw httpError("Payment UPI VPA is not configured correctly.",503);
+ const payee=normalizePayeeName(payeeName);
  if(!Number.isSafeInteger(amount)||amount<=0)throw httpError("Invalid INR amount.");
  if(!/^MDS-[A-F0-9]{24}$/.test(String(reference||"")))throw httpError("Invalid payment reference.");
- return "upi://pay?"+new URLSearchParams({pa:vpa,am:(amount/100).toFixed(2),cu:"INR",tr:reference,tn:String(description||"Marathi Design Studio").slice(0,80)}).toString().replace(/\+/g,"%20");
+ return "upi://pay?"+new URLSearchParams({pa:vpa,pn:payee,am:(amount/100).toFixed(2),cu:"INR",tr:reference,tn:String(description||"Marathi Design Studio").slice(0,80)}).toString().replace(/\+/g,"%20");
 }
-export function validateUtr(v){const n=String(v||"").trim().toUpperCase().replace(/\s+/g,"");if(!/^[A-Z0-9]{6,40}$/.test(n))throw httpError("Enter a valid UTR/reference number (6–40 letters or digits).");return n;}
+export function validateUtr(v){const n=String(v||"").trim().replace(/\s+/g,"");if(!/^\d{12}$/.test(n))throw httpError("Enter a valid 12-digit UTR/reference number.");return n;}
 function json(d,s=200,h={}){return new Response(JSON.stringify(d),{status:s,headers:{...HEADERS,...h}});}
 function page(body,type="text/html; charset=utf-8",extra={}){return new Response(body,{status:200,headers:{...HEADERS,"content-type":type,"cache-control":"public, max-age=30, s-maxage=30",...extra}});}
 function fail(m,s=400,h={}){return json({error:m},s,h);}
@@ -56,11 +94,28 @@ function bearer(req){const h=req.headers.get("Authorization")||"";return h.start
 function equal(a,b){const x=new TextEncoder().encode(String(a||"")),y=new TextEncoder().encode(String(b||""));let diff=x.length^y.length;for(let i=0;i<Math.max(x.length,y.length);i++)diff|=(x[i]||0)^(y[i]||0);return diff===0;}
 async function ownerHash(req){const token=(req.headers.get("X-Offer-Edit-Token")||bearer(req)).toLowerCase();if(!/^[a-f0-9]{64}$/.test(token))throw httpError("Owner token is missing or invalid.",403);return sha256Hex(token);}
 async function audit(env,actor,action,type,id,details={}){await env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),actor,action,type,id,JSON.stringify(details),Date.now()).run();}
-async function limit(req,env,scope,max,span=60000){
+async function limitIdentity(env,identity,scope,max,span=60000){
  if(!env.RATE_LIMIT_SALT)throw new Error("Rate limiting is not configured.");
- const ip=req.headers.get("CF-Connecting-IP")||"unknown",key=await sha256Hex(env.RATE_LIMIT_SALT+":"+ip+":"+scope),now=Date.now(),window=Math.floor(now/span)*span;
+ const key=await sha256Hex(env.RATE_LIMIT_SALT+":"+identity+":"+scope),now=Date.now(),window=Math.floor(now/span)*span;
  const hit=await env.DB.prepare("INSERT INTO rate_limit_buckets(key_hash,window_start,hits,expires_at) VALUES(?,?,1,?) ON CONFLICT(key_hash,window_start) DO UPDATE SET hits=hits+1 RETURNING hits").bind(key,window,now+span*2).first();
  await env.DB.prepare("DELETE FROM rate_limit_buckets WHERE expires_at<?").bind(now).run();if(Number(hit?.hits||0)>max)throw httpError("Too many requests. Please try again shortly.",429);
+}
+async function limit(req,env,scope,max,span=60000){
+ const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+ await limitIdentity(env,"ip:"+ip,scope,max,span);
+}
+async function notifyTelegram(env,text){
+ const token=String(env?.TELEGRAM_BOT_TOKEN||"").trim(),chat=String(env?.TELEGRAM_CHAT_ID||"").trim();
+ if(!token||!chat){try{console.log(JSON.stringify({event:"telegram.skipped",reason:"config_missing"}));}catch{}return false;}
+ try{
+  const response=await fetch("https://api.telegram.org/bot"+encodeURIComponent(token)+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true})});
+  if(!response.ok){try{console.log(JSON.stringify({event:"telegram.failed",status:response.status}));}catch{}return false;}
+  return true;
+ }catch(error){try{console.log(JSON.stringify({event:"telegram.failed",name:String(error?.name||"Error")}));}catch{}return false;}
+}
+function paymentIntent(order,cfg,reused){
+ const amount=Number(order.amount_paise),uri=createUpiPaymentUri(cfg.vpa,cfg.payeeName,amount,order.payment_ref,order.description||"Marathi Design Studio");
+ return {payment_ref:order.payment_ref,amount_paise:amount,base_amount_paise:Number(order.amount_base_paise||Math.max(0,amount-Number(order.paise_suffix||0))),paise_suffix:Number(order.paise_suffix||0),currency:"INR",upi_uri:uri,upi_vpa:cfg.vpa,payee_name:cfg.payeeName,status:"pending",utr_submitted:Boolean(order.utr),validity_days:Number(order.validity_days),expires_at:orderExpiresAt(order),...(reused?{reused:true}:{})};
 }
 async function getOffer(env,slug){return env.DB.prepare("SELECT o.*,b.name AS business_name,b.owner_name,b.phone_e164,b.address,b.operating_hours FROM offers o JOIN businesses b ON b.id=o.business_id WHERE o.slug=?").bind(slug).first();}
 async function isActive(env,row){if(!row||row.state!=="published")return false;if(Number(row.expires_at)<=Date.now()){await env.DB.prepare("UPDATE offers SET state='expired',updated_at=? WHERE id=? AND state='published'").bind(Date.now(),row.id).run();return false;}return true;}
@@ -194,24 +249,49 @@ async function recordEvent(req,env,slug){
  await env.ANALYTICS_QUEUE.send({event_id:randomHex(),offer_id:row.id,event_type:item.event_type,event_day:new Date().toISOString().slice(0,10)});
  return json({accepted:true},202);
 }
+async function allocatePaiseSuffix(env,base,now){
+ const stmt=env.DB.prepare("SELECT paise_suffix FROM payment_orders WHERE COALESCE(amount_base_paise,amount_paise)=? AND paise_suffix BETWEEN 1 AND ? AND status='pending' AND COALESCE(expires_at,created_at+?)+?>?").bind(base,PAISE_SUFFIX_MAX,LEGACY_PAYMENT_ORDER_TTL_MS,PAYMENT_SUFFIX_RESERVATION_MS,now);
+ const result=typeof stmt.all==="function"?await stmt.all():{results:[]};
+ const used=new Set((result.results||[]).map(r=>Number(r.paise_suffix)));
+ for(let suffix=1;suffix<=PAISE_SUFFIX_MAX;suffix++)if(!used.has(suffix))return suffix;
+ return null;
+}
 async function createPayment(req,env,slug){
  const row=await getOffer(env,slug);if(!row)return fail("Offer not found.",404);
  if(!equal(await ownerHash(req),row.edit_token_hash))return fail("Owner token is invalid.",403);
  if(!paymentsEnabled(env))return fail(PAYMENTS_DISABLED_MR,503);
+ const cfgError=paymentConfigError(env);if(cfgError)return fail(cfgError.message,503);
+ const cfg=paymentConfig(env);
  const input=await readBody(req,2048),plan=PLANS[input.plan_code];if(!plan)throw httpError("Unknown plan.");
- if(!env.PAYMENT_UPI_VPA)return fail("Direct UPI receiving VPA is not configured.",503);
- await limit(req,env,"payment-create:"+slug,4,3600000);
- const now=Date.now(),reference="MDS-"+randomHex(12).toUpperCase(),description="Marathi Design Studio "+plan.label,uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,plan.amount,reference,description);
- await env.DB.batch([
-  env.DB.prepare("INSERT INTO payment_orders(id,payment_ref,business_id,offer_id,plan_code,amount_paise,currency,status,description,validity_days,created_at) VALUES(?,?,?,?,?,?,'INR','pending',?,?,?)").bind(randomHex(),reference,row.business_id,row.id,input.plan_code,plan.amount,description,plan.days,now),
-  env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'created','merchant','UPI intent created; awaiting customer payment and owner verification',? FROM payment_orders WHERE payment_ref=?").bind(randomHex(),now,reference),
-  env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(randomHex(),"merchant","payment.created","payment_order",reference,JSON.stringify({plan_code:input.plan_code,amount_paise:plan.amount}),now)
- ]);
- return json({payment_ref:reference,amount_paise:plan.amount,currency:"INR",upi_uri:uri,upi_vpa:env.PAYMENT_UPI_VPA,status:"pending",validity_days:plan.days},201);
+ await limit(req,env,"payment-create:"+slug,6,3600000);
+ await limitIdentity(env,"business:"+row.business_id,"payment-create-business",8,3600000);
+ const now=Date.now();
+ const existing=await env.DB.prepare("SELECT id,payment_ref,business_id,offer_id,plan_code,amount_paise,amount_base_paise,paise_suffix,description,validity_days,status,created_at,expires_at,utr FROM payment_orders WHERE business_id=? AND offer_id=? AND plan_code=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(row.business_id,row.id,input.plan_code).first();
+ if(existing&&!isOrderExpired(existing,now))return json(paymentIntent(existing,cfg,true),200);
+ const open=await env.DB.prepare("SELECT COUNT(*) AS count FROM payment_orders WHERE business_id=? AND status='pending' AND COALESCE(expires_at,created_at+?)>?").bind(row.business_id,LEGACY_PAYMENT_ORDER_TTL_MS,now).first();
+ if(Number(open?.count||0)>=MAX_OPEN_PAYMENT_ORDERS)throw httpError("Too many open payment orders. Complete an existing payment or wait for it to expire.",429);
+ for(let attempt=0;attempt<3;attempt++){
+  const suffix=await allocatePaiseSuffix(env,plan.amount,now);
+  if(suffix===null)return fail(PAYMENT_POOL_EXHAUSTED_MR,503);
+  const total=plan.amount+suffix,reference="MDS-"+randomHex(12).toUpperCase(),description="Marathi Design Studio "+plan.label,expiresAt=now+PAYMENT_ORDER_TTL_MS;
+  const uri=createUpiPaymentUri(cfg.vpa,cfg.payeeName,total,reference,description);
+  const written=await env.DB.batch([
+   env.DB.prepare("INSERT INTO payment_orders(id,payment_ref,business_id,offer_id,plan_code,amount_paise,currency,status,description,validity_days,created_at,expires_at,amount_base_paise,paise_suffix) SELECT ?,?,?,?,?,?,'INR','pending',?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM payment_orders WHERE business_id=? AND offer_id=? AND plan_code=? AND status='pending' AND COALESCE(expires_at,created_at+?)>?) AND NOT EXISTS(SELECT 1 FROM payment_orders WHERE COALESCE(amount_base_paise,amount_paise)=? AND paise_suffix=? AND status='pending' AND COALESCE(expires_at,created_at+?)+?>?)").bind(randomHex(),reference,row.business_id,row.id,input.plan_code,total,description,plan.days,now,expiresAt,plan.amount,suffix,row.business_id,row.id,input.plan_code,LEGACY_PAYMENT_ORDER_TTL_MS,now,plan.amount,suffix,LEGACY_PAYMENT_ORDER_TTL_MS,PAYMENT_SUFFIX_RESERVATION_MS,now),
+   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'created','merchant','UPI intent created; awaiting customer payment and owner verification',? FROM payment_orders WHERE payment_ref=?").bind(randomHex(),now,reference),
+   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE payment_ref=?)").bind(randomHex(),"merchant","payment.created","payment_order",reference,JSON.stringify({plan_code:input.plan_code,amount_paise:total,amount_base_paise:plan.amount,paise_suffix:suffix}),now,reference)
+  ]);
+  if(Number(written[0]?.meta?.changes||0)!==1){
+   const raced=await env.DB.prepare("SELECT id,payment_ref,business_id,offer_id,plan_code,amount_paise,amount_base_paise,paise_suffix,description,validity_days,status,created_at,expires_at,utr FROM payment_orders WHERE business_id=? AND offer_id=? AND plan_code=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(row.business_id,row.id,input.plan_code).first();
+   if(raced&&!isOrderExpired(raced,now))return json(paymentIntent(raced,cfg,true),200);
+   continue;
+  }
+  return json({payment_ref:reference,amount_paise:total,base_amount_paise:plan.amount,paise_suffix:suffix,currency:"INR",upi_uri:uri,upi_vpa:cfg.vpa,payee_name:cfg.payeeName,status:"pending",utr_submitted:false,validity_days:plan.days,created_at:now,expires_at:expiresAt},201);
+ }
+ return fail("Payment order could not be created. Please retry.",409);
 }
 async function submitUtr(req,env,ref){
  await limit(req,env,"utr-submit:"+ref,5,3600000);
- const input=await readBody(req,2048),utr=validateUtr(input.utr),now=Date.now(),order=await env.DB.prepare("SELECT id,status,utr FROM payment_orders WHERE payment_ref=?").bind(ref).first();
+ const input=await readBody(req,2048),utr=validateUtr(input.utr),now=Date.now(),url=new URL(req.url),order=await env.DB.prepare("SELECT id,payment_ref,status,utr,amount_paise,business_id,created_at,expires_at FROM payment_orders WHERE payment_ref=?").bind(ref).first();
  if(!order)return fail("Payment reference not found.",404);
  if(order.status!=="pending"||order.utr)return fail("UTR already submitted or order is not pending.",409);
  const reused=await env.DB.prepare("SELECT 1 AS used FROM payment_orders WHERE utr_normalized=? AND payment_ref<>? LIMIT 1").bind(utr,ref).first();
@@ -222,7 +302,24 @@ async function submitUtr(req,env,ref){
   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'merchant','payment.utr_submitted','payment_order',?,'{}',? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE payment_ref=? AND utr_normalized=? AND status='pending' AND utr_submitted_at=?)").bind(randomHex(),ref,now,ref,utr,now)
  ]);
  if(Number(changed[0]?.meta?.changes||0)!==1)return fail("Payment order has already changed or this UTR was already used.",409);
+ try{
+  const expired=isOrderExpired(order,now),base=String(env.APP_ORIGIN||url.origin).replace(/\/$/,""),amount=Number(order.amount_paise||0);
+  const message=["New UPI payment UTR submitted","Order: "+ref,"Amount: INR "+(amount/100).toFixed(2),"UTR: "+utr,"Order state: "+(expired?"EXPIRED, UTR submitted":"PENDING, UTR submitted"),"Admin: "+base+"/owner"].join("\n");
+  await notifyTelegram(env,message);
+ }catch(error){try{console.log(JSON.stringify({event:"telegram.failed",name:String(error?.name||"Error")}));}catch{}}
  return json({payment_ref:ref,status:"pending",message:"UTR submitted. Payment remains pending until the account owner verifies the credit independently."},202);
+}
+async function paymentStatus(req,env,ref){
+ await limit(req,env,"payment-status:"+ref,60,60000);
+ const order=await env.DB.prepare("SELECT id,payment_ref,business_id,offer_id,plan_code,amount_paise,amount_base_paise,paise_suffix,currency,status,description,validity_days,utr,utr_submitted_at,created_at,expires_at,verified_at,verified_by,late_approved_at,reversed_at,reversal_note FROM payment_orders WHERE payment_ref=?").bind(ref).first();
+ if(!order)return fail("Payment reference not found.",404);
+ const now=Date.now(),state=orderPublicState(order,now);
+ let rejectionReason=null;
+ if(order.status==="rejected"){
+  const event=await env.DB.prepare("SELECT note FROM payment_events WHERE payment_order_id=? AND event_type='rejected' ORDER BY created_at DESC LIMIT 1").bind(order.id).first();
+  rejectionReason=event?.note||null;
+ }
+ return json({payment_ref:order.payment_ref,status:order.status,state,status_label:state.replaceAll("_"," ").toUpperCase(),amount_paise:Number(order.amount_paise),base_amount_paise:Number(order.amount_base_paise||0)||null,paise_suffix:Number(order.paise_suffix||0)||null,currency:order.currency,plan_code:order.plan_code,description:order.description,validity_days:Number(order.validity_days),created_at:Number(order.created_at),expires_at:orderExpiresAt(order),utr_submitted:Boolean(order.utr),utr_submitted_at:order.utr_submitted_at||null,verified_at:order.verified_at||null,late_approved_at:order.late_approved_at||null,reversed_at:order.reversed_at||null,reversal_note:order.reversal_note||null,rejection_reason:rejectionReason,support_url:String(env.PAYMENT_SUPPORT_URL||"").trim()||null});
 }
 const ADMIN_SESSION_TTL_MS=15*60*1000;
 async function adminSessionLogin(req,env){
@@ -254,8 +351,9 @@ async function adminPayments(req,env,url){
  await limit(req,env,"admin-payments",120,60000);
  const status=String(url.searchParams.get("status")||"pending");
  if(!["pending","verified","rejected","reversed","all"].includes(status))return fail("Invalid payment status filter.",400);
- const result=await env.DB.prepare("SELECT p.payment_ref,p.plan_code,p.amount_paise,p.currency,p.status,p.description,p.utr,p.utr_submitted_at,p.created_at,p.verified_at,p.reversed_at,p.reversal_note,p.validity_days,b.name AS business_name,b.phone_e164,o.slug,o.headline FROM payment_orders p LEFT JOIN businesses b ON b.id=p.business_id LEFT JOIN offers o ON o.id=p.offer_id WHERE (?='all' OR p.status=?) ORDER BY p.created_at DESC LIMIT 100").bind(status,status).all();
- return json({payments:result.results||[],filter:status});
+ const result=await env.DB.prepare("SELECT p.payment_ref,p.plan_code,p.amount_paise,p.currency,p.status,p.description,p.utr,p.utr_submitted_at,p.created_at,p.expires_at,p.late_approved_at,p.verified_at,p.reversed_at,p.reversal_note,p.validity_days,b.name AS business_name,b.phone_e164,o.slug,o.headline FROM payment_orders p LEFT JOIN businesses b ON b.id=p.business_id LEFT JOIN offers o ON o.id=p.offer_id WHERE (?='all' OR p.status=?) ORDER BY CASE WHEN p.status='pending' AND p.utr IS NOT NULL THEN 0 WHEN p.status='pending' THEN 1 ELSE 2 END, CASE WHEN p.status='pending' AND p.utr IS NOT NULL THEN COALESCE(p.utr_submitted_at,p.created_at) ELSE -p.created_at END ASC LIMIT 100").bind(status,status).all();
+ const now=Date.now(),payments=(result.results||[]).map(p=>{const expired=isOrderExpired(p,now);return {...p,expired,status_label:p.status==="pending"?(expired?(p.utr?"EXPIRED, UTR submitted":"EXPIRED"):p.utr?"PENDING, UTR submitted":"PENDING"):String(p.status).toUpperCase()};});
+ return json({payments,filter:status});
 }
 async function adminPayment(req,env,ref,action){
  const denied=await requireAdminSession(req,env);if(denied)return denied;
@@ -264,6 +362,7 @@ async function adminPayment(req,env,ref,action){
  const now=Date.now(),input=await readBody(req,2048);
  if(action==="verify"){
   if(order.status!=="pending"||!order.utr)return fail("Only pending orders with a submitted UTR can be verified.",409);
+  if(isOrderExpired(order,now))return fail("This order has expired. Use Approve late payment.",409);
   const expiry=now+Number(order.validity_days)*86400000;
   const note=String(input.note||"Owner independently confirmed bank credit.").trim().slice(0,240);
   const result=await env.DB.batch([
@@ -274,6 +373,20 @@ async function adminPayment(req,env,ref,action){
   ]);
   if(Number(result[0]?.meta?.changes||0)!==1)return fail("Payment could not be verified; it may already have changed.",409);
   return json({payment_ref:ref,status:"verified",entitlement_expires_at:expiry});
+ }
+ if(action==="approve-late"){
+  if(order.status!=="pending"||!order.utr)return fail("Only pending orders with a submitted UTR can be approved as a late payment.",409);
+  if(!isOrderExpired(order,now))return fail("This order has not expired. Use normal verification instead.",409);
+  const expiry=now+Number(order.validity_days)*86400000;
+  const note=String(input.note||"Owner independently confirmed bank credit after order expiry.").trim().slice(0,240);
+  const result=await env.DB.batch([
+   env.DB.prepare("UPDATE payment_orders SET status='verified',verified_at=?,verified_by='owner',late_approved_at=? WHERE id=? AND status='pending' AND utr IS NOT NULL").bind(now,now,order.id),
+   env.DB.prepare("INSERT OR IGNORE INTO payment_entitlements(id,business_id,payment_order_id,plan_code,status,starts_at,expires_at,created_at,updated_at) SELECT ?,business_id,id,plan_code,'active',?,?,?,? FROM payment_orders WHERE id=? AND status='verified' AND verified_at=?").bind(randomHex(),now,expiry,now,now,order.id,now),
+   env.DB.prepare("INSERT INTO payment_events(id,payment_order_id,event_type,actor,note,created_at) SELECT ?,id,'verified','owner',?,? FROM payment_orders WHERE id=? AND status='verified' AND verified_at=?").bind(randomHex(),"Late payment approved. "+note,now,order.id,now),
+   env.DB.prepare("INSERT INTO audit_events(id,actor,action,entity_type,entity_id,details_json,created_at) SELECT ?,'owner','payment.late_approved','payment_order',?,?,? WHERE EXISTS(SELECT 1 FROM payment_orders WHERE id=? AND status='verified' AND verified_at=? AND late_approved_at=?)").bind(randomHex(),ref,JSON.stringify({utr:order.utr,amount_paise:order.amount_paise,late:true}),now,order.id,now,now)
+  ]);
+  if(Number(result[0]?.meta?.changes||0)!==1)return fail("Late payment could not be approved; it may already have changed.",409);
+  return json({payment_ref:ref,status:"verified",late_approved:true,entitlement_expires_at:expiry});
  }
  if(action==="reject"){
   if(order.status!=="pending")return fail("Only pending orders can be rejected.",409);
@@ -329,8 +442,9 @@ async function paymentQr(env,ref){
  const order=await env.DB.prepare("SELECT payment_ref,amount_paise,description,status FROM payment_orders WHERE payment_ref=?").bind(ref).first();
  if(!order)return fail("Payment reference not found.",404);
  if(order.status!=="pending")return fail("Payment QR is available only while the order is pending.",410);
- if(!env.PAYMENT_UPI_VPA)return fail("Direct UPI receiving VPA is not configured.",503);
- const uri=createUpiPaymentUri(env.PAYMENT_UPI_VPA,Number(order.amount_paise),order.payment_ref,order.description);
+ const cfgError=paymentConfigError(env);if(cfgError)return fail(cfgError.message,503);
+ const cfg=paymentConfig(env);
+ const uri=createUpiPaymentUri(cfg.vpa,cfg.payeeName,Number(order.amount_paise),order.payment_ref,order.description);
  return page(createOfferQrSvg(uri),"image/svg+xml; charset=utf-8",{"cache-control":"no-store","content-disposition":'inline; filename="upi-payment-qr.svg"'});
 }
 function ownerConsolePage(){
@@ -348,7 +462,7 @@ function ownerConsolePage(){
   return {response,data};
  }
  function addField(dl,label,value){const box=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";box.append(dt,dd);dl.append(box);}
- function action(parent,label,cls,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls;b.addEventListener("click",fn);parent.append(b);}
+ function action(parent,label,cls,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls;b.addEventListener("click",async()=>{if(busy||b.disabled)return;b.disabled=true;try{await fn();}finally{b.disabled=false;}});parent.append(b);}
  async function transition(ref,kind,note){
   if(busy)return;busy=true;status("Applying owner action…");
   const result=await api("/api/admin/payments/"+encodeURIComponent(ref)+"/"+kind,{method:"POST",body:JSON.stringify({note})});
@@ -361,18 +475,24 @@ function ownerConsolePage(){
   const result=await api("/api/admin/payments?status="+encodeURIComponent(filter));busy=false;
   if(!result.response.ok){if(result.response.status===403){sessionStorage.removeItem(key);token="";$("dashboard").hidden=true;$("login").hidden=false;}status(result.data.error||"Unable to load records.",true,result.response.status===403?"loginStatus":"status");return;}
   const list=$("list");list.replaceChildren();const rows=Array.isArray(result.data.payments)?result.data.payments:[];
+  const utrCounts={};for(const row of rows){const u=String(row.utr||"").trim().toUpperCase();if(u)utrCounts[u]=(utrCounts[u]||0)+1;}
   if(!rows.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="या filter मध्ये नोंदी नाहीत.";list.append(empty);}
   for(const p of rows){
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("h3");title.textContent=p.business_name||"Business deleted";
    const ref=document.createElement("p");ref.className="ref";ref.textContent=p.payment_ref;
    const amount=document.createElement("strong");amount.className="amount";amount.textContent=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(p.amount_paise||0)/100);
-   const badge=document.createElement("span");badge.className="badge";badge.textContent=p.status;
-   const dl=document.createElement("dl");addField(dl,"Plan",p.plan_code);addField(dl,"Offer",p.headline);addField(dl,"UTR",p.utr);addField(dl,"Merchant",p.phone_e164);addField(dl,"Created",p.created_at?new Date(Number(p.created_at)).toLocaleString("en-IN"):"—");addField(dl,"UTR submitted",p.utr_submitted_at?new Date(Number(p.utr_submitted_at)).toLocaleString("en-IN"):"—");addField(dl,"Reversal note",p.reversal_note);
+   const dup=Boolean(p.utr)&&Number(utrCounts[String(p.utr).trim().toUpperCase()]||0)>1;
+   const badge=document.createElement("span");badge.className="badge"+(p.expired?" expired":"")+(dup?" warn":"");badge.textContent=(p.status_label||p.status)+(dup?" · DUPLICATE UTR WARNING":"");
+   const dl=document.createElement("dl");addField(dl,"Plan",p.plan_code);addField(dl,"Offer",p.headline);addField(dl,"UTR",p.utr?p.utr+(dup?" (duplicate in list)":""):"");addField(dl,"Merchant",p.phone_e164);addField(dl,"Created",p.created_at?new Date(Number(p.created_at)).toLocaleString("en-IN"):"—");addField(dl,"UTR submitted",p.utr_submitted_at?new Date(Number(p.utr_submitted_at)).toLocaleString("en-IN"):"—");addField(dl,"Order expires",p.expires_at||p.created_at?new Date(Number(p.expires_at||(Number(p.created_at)+172800000))).toLocaleString("en-IN"):"—");addField(dl,"State",p.status_label||p.status);addField(dl,"Reversal note",p.reversal_note);
    const top=document.createElement("div");top.className="top";const left=document.createElement("div");left.append(title,ref,badge);top.append(left,amount);card.append(top,dl);
    const actions=document.createElement("div");actions.className="actions";
    if(p.status==="pending"){
-    action(actions,"Verify bank credit","verify",async()=>{if(!window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Continue only after checking the bank statement."))return;await transition(p.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");});
+    if(p.expired){
+     if(p.utr)action(actions,"Approve late payment","verify",async()=>{if(!window.confirm("This order expired before the UTR was submitted. Confirm you independently checked the exact credit in the receiving bank/UPI account before approving this late payment."))return;await transition(p.payment_ref,"approve-late","Owner approved late payment after order expiry.");});
+    }else{
+     action(actions,"Approve payment · Verify bank credit","verify",async()=>{if(!window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Continue only after checking the bank statement."))return;await transition(p.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");});
+    }
     action(actions,"Reject","reject",async()=>{const note=window.prompt("Reason for rejecting this submitted UTR:");if(note&&note.trim())await transition(p.payment_ref,"reject",note.trim());});
    }else if(p.status==="verified"){
     action(actions,"Reverse / revoke","reverse",async()=>{const note=window.prompt("Enter the reason for revoking this entitlement. This action only revokes access; it does not refund money. Process any approved refund separately outside the app and confirm the actual bank/UPI transfer before recording it as refunded:");if(note&&note.trim())await transition(p.payment_ref,"reverse",note.trim());});
@@ -395,23 +515,26 @@ function ownerConsolePage(){
  if(token){$("login").hidden=true;$("dashboard").hidden=false;load();}
  `;
  const style=`
- :root{color-scheme:light;--ink:#26372E;--muted:#6C746B;--line:#DCE3D8;--brand:#B94D35;--wash:#F7F0E4;--good:#287B57;--bad:#A63E35}
- *{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.5 'Noto Sans Devanagari','Nirmala UI',system-ui,sans-serif}
- header{background:var(--ink);color:#FFFAF1;padding:22px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;gap:16px;align-items:center;border-bottom:3px solid #E7B85B}
- h1{margin:0;font-size:30px}header p{margin:3px 0;color:#E7DCC9}header a{color:#FFFAF1}
- main{max-width:1000px;margin:28px auto;padding:0 18px 50px}.panel,.card{background:#FFFAF1;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 24px #26372e10}
- #login{max-width:560px;margin:50px auto}label{display:block;font-weight:700;margin:18px 0 7px}input{width:100%;padding:12px;border:1px solid #D8D4C9;border-radius:10px;font:inherit;background:#FFFDF8;color:var(--ink)}
- button{border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;font:inherit;font-weight:750;cursor:pointer}
- #loginButton{width:100%;margin-top:14px}.muted,.ref{color:var(--muted)}.error{color:var(--bad)}#status{min-height:24px;color:var(--muted)}
+ :root{color-scheme:light;--font-sans:'Inter','Noto Sans Devanagari',system-ui,-apple-system,'Segoe UI',sans-serif;--fs-xs:.75rem;--fs-sm:.875rem;--fs-md:1rem;--fs-lg:1.125rem;--fs-xl:1.75rem;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--radius-sm:10px;--radius-md:14px;--radius-lg:20px;--radius-pill:999px;--motion-fast:160ms;--ease:cubic-bezier(.2,.7,.2,1);--bg:#F7F0E4;--surface:#FFFDF8;--surface-soft:#F2EADB;--ink:#203028;--ink-soft:#44554B;--muted:#5F6D64;--line:#D9DFD2;--line-strong:#BFC9BA;--accent:#A8422B;--accent-hover:#8E3421;--accent-ink:#FFF9EF;--accent-soft:#F7E3DA;--success:#1F6B4A;--success-soft:#DDEFE5;--warning:#8A5A08;--warning-soft:#FBEBC8;--danger:#9B332C;--danger-soft:#F9E1DD;--focus-ring:0 0 0 3px rgba(31,95,139,.35);--shadow-sm:0 1px 2px rgba(38,55,46,.06),0 4px 12px rgba(38,55,46,.05);--shadow-lg:0 18px 48px rgba(38,55,46,.12)}
+ @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121A16;--surface:#1B2821;--surface-soft:#223128;--ink:#F1F4EE;--ink-soft:#D3DBD3;--muted:#A7B5AA;--line:#33443A;--line-strong:#4A5E51;--accent:#F08B6F;--accent-hover:#FFA188;--accent-ink:#23140F;--accent-soft:#3A241D;--success:#8AD6AE;--success-soft:#173527;--warning:#F2C66D;--warning-soft:#3B2D12;--danger:#F2A39B;--danger-soft:#3E1E1B;--focus-ring:0 0 0 3px rgba(155,201,235,.38);--shadow-sm:0 1px 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.22);--shadow-lg:0 20px 56px rgba(0,0,0,.42)}}
+ *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:var(--fs-md);line-height:1.65;overflow-x:hidden}
+ header{background:var(--ink);color:var(--bg);padding:22px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;gap:16px;align-items:center;border-bottom:3px solid var(--accent)}
+ h1{margin:0;font-size:var(--fs-xl);line-height:1.2;letter-spacing:-.02em}header p{margin:3px 0;color:var(--line)}header a{color:var(--bg);text-underline-offset:3px}
+ main{max-width:1000px;margin:28px auto;padding:0 18px 50px}.panel,.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow-lg)}
+ #login{max-width:560px;margin:50px auto}label{display:block;font-weight:700;font-size:var(--fs-sm);margin:18px 0 7px}input{width:100%;min-height:48px;padding:11px 13px;border:1px solid var(--line-strong);border-radius:var(--radius-md);font:inherit;background:var(--surface);color:var(--ink)}
+ input:focus-visible,button:focus-visible,a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+ button{border:1px solid transparent;border-radius:var(--radius-md);padding:10px 14px;min-height:44px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:750;cursor:pointer;transition:background var(--motion-fast) var(--ease),border-color var(--motion-fast) var(--ease)}button:hover{background:var(--accent-hover)}
+ #loginButton{width:100%;margin-top:14px}.muted,.ref{color:var(--muted)}.error{color:var(--danger)}#status{min-height:24px;color:var(--muted)}
  .head,.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.head p{max-width:650px;color:var(--muted)}
- .filters,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters button{background:#F1EADD;color:var(--ink)}.filters button[aria-pressed=true]{background:var(--brand);color:#fff}
- .list{display:grid;gap:12px}.card h3{margin:0 0 3px}.ref{margin:0 0 8px;font-size:13px}.amount{font-size:20px;white-space:nowrap}.badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#EFE7D8;font-size:12px;text-transform:uppercase;font-weight:800}
+ .filters,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters button{background:var(--surface-soft);color:var(--ink)}.filters button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+ .list{display:grid;gap:12px}.card h3{margin:0 0 3px}.ref{margin:0 0 8px;font-size:13px}.amount{font-size:20px;white-space:nowrap}.badge{display:inline-block;padding:4px 9px;border-radius:var(--radius-pill);background:var(--surface-soft);font-size:12px;text-transform:uppercase;font-weight:800}.badge.expired{background:var(--danger-soft);color:var(--danger)}.badge.warn{background:var(--warning-soft);color:var(--warning)}
  dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:16px 0}dt{font-size:12px;color:var(--muted)}dd{margin:2px 0 0;overflow-wrap:anywhere;font-weight:650}
- .verify{background:var(--good)}.reject{background:#F7E9E4;color:var(--bad)}.reverse{background:#936B32}.empty{padding:24px;text-align:center;color:var(--muted)}
+ .verify{background:var(--success);color:#fff}.reject{background:var(--danger-soft);color:var(--danger)}.reverse{background:var(--warning-soft);color:var(--warning)}.empty{padding:24px;text-align:center;color:var(--muted)}
  @media(max-width:600px){.head,.top{display:block}.amount{display:block;margin-top:8px}dl{grid-template-columns:1fr}}
+ @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}}
  `;
- const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. A 15-minute session is stored in this browser tab; the admin token is not stored.</p><form id="loginForm" novalidate><label for="token">Admin verification token</label><input id="token" name="token" type="password" autocomplete="current-password" spellcheck="false" required><button id="loginButton" type="submit">Unlock owner console</button></form><p id="loginStatus" role="status" aria-live="polite"></p></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement. Owner sessions expire after 15 minutes.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
- return page(html,"text/html; charset=utf-8",{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-frame-options":"DENY","content-security-policy":"default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
+ const html=`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Owner Console | Marathi Design Studio</title><link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/fonts/inter.css"><style nonce="${nonce}">${style}</style></head><body><header><div><h1>Owner Console</h1><p>Manual payment review · no automatic confirmations</p></div><a href="/">← Editor</a></header><main><section id="login" class="panel"><h2>Owner authentication</h2><p>Enter the private admin verification token. A 15-minute session is stored in this browser tab; the admin token is not stored.</p><form id="loginForm" novalidate><label for="token">Admin verification token</label><input id="token" name="token" type="password" autocomplete="current-password" spellcheck="false" required><button id="loginButton" type="submit">Unlock owner console</button></form><p id="loginStatus" role="status" aria-live="polite"></p></section><section id="dashboard" hidden><div class="panel head"><div><h2>Payment review</h2><p>Verify only after independently confirming the exact credit in the receiving bank/UPI account. UTR submission alone never activates an entitlement. Owner sessions expire after 15 minutes.</p></div><div><button id="refresh" type="button">Refresh</button> <button id="logout" type="button">Log out</button></div></div><nav id="filters" class="filters"><button data-filter="pending" aria-pressed="true">Pending</button><button data-filter="verified" aria-pressed="false">Verified</button><button data-filter="rejected" aria-pressed="false">Rejected</button><button data-filter="reversed" aria-pressed="false">Reversed</button><button data-filter="all" aria-pressed="false">All</button></nav><p id="status" role="status" aria-live="polite"></p><div id="list" class="list"></div></section></main><script nonce="${nonce}">${script}</script></body></html>`;
+ return page(html,"text/html; charset=utf-8",{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-frame-options":"DENY","content-security-policy":"default-src 'none'; style-src 'self' 'nonce-"+nonce+"'; font-src 'self'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
 }
 const API_ROUTE_METHODS=Object.freeze([
  ["/api/health","GET"],
@@ -423,13 +546,14 @@ const API_ROUTE_METHODS=Object.freeze([
  ["/api/offers/{slug}","PUT"],
  ["/api/offers/{slug}/{offer_action}","POST"],
  ["/api/offers/{slug}/payments","POST"],
+ ["/api/payments/{payment_ref}","GET"],
  ["/api/payments/{payment_ref}/qr.svg","GET"],
  ["/api/payments/{payment_ref}/utr","POST"],
  ["/api/admin/payments/{payment_ref}/{action}","POST"]
 ]);
 function apiRouteMethods(path){
  for(const [route,methods] of API_ROUTE_METHODS){
-  const pattern=route.replaceAll("{slug}","[a-f0-9]{32}").replaceAll("{payment_ref}","MDS-[A-F0-9]{24}").replaceAll("{action}","(?:verify|reject|reverse)").replaceAll("{offer_action}","(?:disable|delete)");
+  const pattern=route.replaceAll("{slug}","[a-f0-9]{32}").replaceAll("{payment_ref}","MDS-[A-F0-9]{24}").replaceAll("{action}","(?:verify|reject|reverse|approve-late)").replaceAll("{offer_action}","(?:disable|delete)");
   if(new RegExp("^"+pattern+"$").test(path))return methods.split("|");
  }
  return null;
@@ -439,7 +563,10 @@ async function routeApi(req,env,url){
  if(!allowed)return fail("API route not found.",404);
  if(!allowed.includes(req.method))return fail("Method not allowed.",405,{allow:allowed.join(", ")});
  if(req.method!=="GET")sameOrigin(req,url);
- if(p==="/api/health"&&req.method==="GET")return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE,payments_enabled:paymentsEnabled(env)});
+ if(p==="/api/health"&&req.method==="GET"){
+  const missing=missingPaymentConfig(env);
+  return json({status:"ok",service:"marathi-design-studio-platform",commit_sha:env.BUILD_SHA||null,assets:typeof env.ASSETS?.fetch==="function",db:!!env.DB,analytics:!!env.ANALYTICS_QUEUE,payments_enabled:paymentsEnabled(env),payments_configured:missing.length===0,payments_config_missing:missing,telegram_configured:Boolean(String(env.TELEGRAM_BOT_TOKEN||"").trim()&&String(env.TELEGRAM_CHAT_ID||"").trim())});
+ }
  if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
  if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
@@ -456,9 +583,10 @@ async function routeApi(req,env,url){
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})$/);if(m&&req.method==="PUT")return updateOffer(req,env,m[1]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/(disable|delete)$/);if(m&&req.method==="POST")return ownerAction(req,env,m[1],m[2]);
  m=p.match(/^\/api\/offers\/([a-f0-9]{32})\/payments$/);if(m&&req.method==="POST")return createPayment(req,env,m[1]);
+ m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})$/);if(m&&req.method==="GET")return paymentStatus(req,env,m[1]);
  m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})\/qr\.svg$/);if(m&&req.method==="GET")return paymentQr(env,m[1]);
  m=p.match(/^\/api\/payments\/(MDS-[A-F0-9]{24})\/utr$/);if(m&&req.method==="POST")return submitUtr(req,env,m[1]);
- m=p.match(/^\/api\/admin\/payments\/(MDS-[A-F0-9]{24})\/(verify|reject|reverse)$/);if(m&&req.method==="POST")return adminPayment(req,env,m[1],m[2]);
+ m=p.match(/^\/api\/admin\/payments\/(MDS-[A-F0-9]{24})\/(verify|reject|reverse|approve-late)$/);if(m&&req.method==="POST")return adminPayment(req,env,m[1],m[2]);
  return fail("API route not found.",404);
 }
 export default{

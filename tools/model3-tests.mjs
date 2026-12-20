@@ -4,6 +4,7 @@ import { createStudioProject } from "../js/core/studio-content.mjs";
 import assert from "node:assert/strict";
 import { BUSINESS_TEMPLATE_PACKS, applyBusinessTemplate } from "../js/business-template-packs.mjs";
 import worker, { validateOfferInput, escapeHtml, normalizeIndianWhatsApp, createUpiPaymentUri, validateUtr, createOfferQrSvg, sha256Hex, paymentsEnabled } from "../worker/src/index.mjs";
+import { MESSAGES } from "../js/i18n.mjs";
 
 test("six business template packs preserve business identity fields",()=>{
  assert.equal(BUSINESS_TEMPLATE_PACKS.length,6);
@@ -23,17 +24,18 @@ test("HTML escapes merchant-controlled text",()=>{
  assert.equal(escapeHtml("<tag>&"),"&lt;tag&gt;&amp;");
  assert.equal(normalizeIndianWhatsApp("+91 98765-43210"),"919876543210");
 });
-test("UPI intent encodes test VPA, INR amount and unique reference without payee name",()=>{
- const uri=createUpiPaymentUri("merchant@example",9900,"MDS-0123456789ABCDEF01234567","Pro monthly");
+test("UPI intent encodes test VPA, payee name, INR amount and unique reference",()=>{
+ const uri=createUpiPaymentUri("merchant@example","QA Payee",9900,"MDS-0123456789ABCDEF01234567","Pro monthly");
  const params=new URL(uri.replace("upi://pay","https://upi.invalid")).searchParams;
- assert.equal(params.get("pa"),"merchant@example");assert.equal(params.get("am"),"99.00");
+ assert.equal(params.get("pa"),"merchant@example");assert.equal(params.get("pn"),"QA Payee");assert.equal(params.get("am"),"99.00");
  assert.equal(params.get("cu"),"INR");assert.equal(params.get("tr"),"MDS-0123456789ABCDEF01234567");
  assert.ok(!uri.includes("+"),"UPI intent must encode spaces as %20, not plus");
  assert.match(uri,/tn=Pro%20monthly/);
- assert.equal(params.get("pn"),null);
 });
-test("UTR validation normalizes and rejects invalid references",()=>{
- assert.equal(validateUtr(" ab 123456 "),"AB123456");assert.throws(()=>validateUtr("123"),/UTR/);
+test("UTR validation requires exactly 12 digits",()=>{
+ assert.equal(validateUtr(" 123456789012 "),"123456789012");
+ assert.throws(()=>validateUtr("123"),/12-digit/);
+ assert.throws(()=>validateUtr("12345678901A"),/12-digit/);
 });
 
 import { readFileSync } from "node:fs";
@@ -45,9 +47,13 @@ const serviceWorker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const registerSource=readFileSync(new URL("../js/register-sw.js",import.meta.url),"utf8");
 const ownerHtml=readFileSync(new URL("../owner.html",import.meta.url),"utf8");
 const ownerSource=readFileSync(new URL("../js/owner.mjs",import.meta.url),"utf8");
+const checkoutHtml=readFileSync(new URL("../checkout.html",import.meta.url),"utf8");
+const checkoutSource=readFileSync(new URL("../js/checkout.mjs",import.meta.url),"utf8");
+const i18nSource=readFileSync(new URL("../js/i18n.mjs",import.meta.url),"utf8");
 const migration=readFileSync(new URL("../worker/migrations/0001_model3.sql",import.meta.url),"utf8");
 const adminSessionMigration=readFileSync(new URL("../worker/migrations/0003_admin_sessions.sql",import.meta.url),"utf8");
 const idempotencyMigration=readFileSync(new URL("../worker/migrations/0004_idempotency_request_fingerprint.sql",import.meta.url),"utf8");
+const suffixMigration=readFileSync(new URL("../worker/migrations/0007_payment_order_unique_paise_suffix.sql",import.meta.url),"utf8");
 
 test("offer INSERT placeholder count matches its 15 bound values",()=>{
  const sql=workerSource.match(/INSERT INTO offers[^"]+VALUES\(([^"]+)\)/)?.[1];
@@ -75,12 +81,16 @@ test("offer management code is revealed once with a copy control and recovery gu
  assert.ok(htmlSource.includes("कोड हरवल्यास पुनर्प्राप्ती उपलब्ध नाही; या ब्राउझरमधून ऑफर व्यवस्थापित करता येणार नाही"));
 });
 
-test("UPI checkout displays and copies the configured receiving VPA",()=>{
- assert.match(workerSource,/upi_vpa:env\.PAYMENT_UPI_VPA/);
- assert.match(htmlSource,/id="paymentVpa"/);
- assert.match(htmlSource,/id="btnCopyPaymentVpa"/);
- assert.match(editorSource,/navigator\.clipboard\.writeText\(\$\("#paymentVpa"\)\.textContent\)/);
- assert.doesNotMatch(workerSource,/9284769061@ptaxis/);
+test("UPI checkout reads VPA and payee name from env config and copies the receiving VPA",()=>{
+ assert.match(workerSource,/env\?\.UPI_VPA\|\|env\?\.PAYMENT_UPI_VPA/);
+ assert.match(workerSource,/env\?\.UPI_PAYEE_NAME\|\|env\?\.PAYMENT_PAYEE_NAME/);
+ assert.match(checkoutHtml,/id="upiId"/);
+ assert.match(checkoutHtml,/id="payeeName"/);
+ assert.match(checkoutHtml,/id="copyUpiButton"/);
+ assert.match(checkoutHtml,/id="exactAmount"/);
+ assert.match(checkoutSource,/navigator\.clipboard\.writeText/);
+ assert.match(editorSource,/location\.href="\/checkout\.html\?plan="/);
+ assert.doesNotMatch(workerSource,/ptaxis/);
 });
 
 test("service worker excludes API and offer pages from every cache strategy",()=>{
@@ -139,8 +149,9 @@ test("offer and UPI checkout expose QR links and record QR-origin visits",()=>{
  assert.ok(workerSource.includes("poster\\.svg|qr\\.svg"));
  assert.ok(workerSource.includes('if(m[2]==="qr.svg")return page(createOfferQrSvg(url.origin+"/o/"+row.slug+"?src=qr")'));
  assert.ok(workerSource.includes("paymentQr(env,m[1])"));
- assert.match(htmlSource,/id="paymentQrImage"/);
- assert.match(editorSource,/paymentQrImage/);
+ assert.match(checkoutHtml,/id="qrImage"/);
+ assert.match(checkoutSource,/\/qr\.svg/);
+ assert.match(workerSource,/\/api\/payments\/\{payment_ref\}\\\.svg|qr\\.svg/);
  assert.ok(offerPageSource.includes('track("qr_scan")'));
 });
 
@@ -265,7 +276,7 @@ test("manual verification rejects a concurrent state change without reporting su
       return {
        sql,
        values,
-       first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:1}:({id:"22222222222222222222222222222222",status:"pending",utr:"SYNTHETICUTR123456",validity_days:30,amount_paise:9900}),
+       first:async()=>sql.includes("INSERT INTO rate_limit_buckets")?{hits:1}:({id:"22222222222222222222222222222222",status:"pending",utr:"123456789012",validity_days:30,amount_paise:9900}),
        run:async()=>({meta:{changes:1}})
       };
      }
@@ -369,7 +380,7 @@ test("UPI order creation and UTR submission never activate an entitlement",async
   prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
    if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
-   if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
+   if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
    return null;
   },run:async()=>({meta:{changes:1}})};}};},
   batch:async statements=>{
@@ -382,13 +393,13 @@ test("UPI order creation and UTR submission never activate an entitlement",async
    return statements.map(()=>({meta:{changes:1}}));
   }
  };
- const env={DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",PAYMENT_UPI_VPA:"qa@example"};
+ const env={DB:db,RATE_LIMIT_SALT:"qa-only-rate-limit-salt",UPI_VPA:"qa@example",UPI_PAYEE_NAME:"QA Merchant"};
  const make=(path,body,headers={})=>new Request("https://studio.test"+path,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...headers},body:JSON.stringify(body)});
  const created=await worker.fetch(make("/api/offers/"+slug+"/payments",{plan_code:"pro_monthly"},{"X-Offer-Edit-Token":ownerToken}),env);
- assert.equal(created.status,201);const intent=await created.json();assert.equal(intent.status,"pending");assert.equal(intent.amount_paise,9900);assert.ok(intent.upi_uri.startsWith("upi://pay?"));assert.equal(order.status,"pending");
- const submitted=await worker.fetch(make("/api/payments/"+ref+"/utr",{utr:"SYNTHETICUTR123456"}),env);
- assert.equal(submitted.status,202);const result=await submitted.json();assert.equal(result.status,"pending");assert.equal(order.status,"pending");assert.equal(order.utr_normalized,"SYNTHETICUTR123456");
- const duplicate=await worker.fetch(make("/api/payments/"+ref+"/utr",{utr:"SYNTHETICUTR123456"}),env);
+ assert.equal(created.status,201);const intent=await created.json();assert.equal(intent.status,"pending");assert.equal(intent.amount_paise,9901);assert.ok(intent.upi_uri.startsWith("upi://pay?"));assert.equal(order.status,"pending");
+ const submitted=await worker.fetch(make("/api/payments/"+ref+"/utr",{utr:"123456789012"}),env);
+ assert.equal(submitted.status,202);const result=await submitted.json();assert.equal(result.status,"pending");assert.equal(order.status,"pending");assert.equal(order.utr_normalized,"123456789012");
+ const duplicate=await worker.fetch(make("/api/payments/"+ref+"/utr",{utr:"123456789012"}),env);
  assert.equal(duplicate.status,409);assert.ok(!batchSql.some(sql=>sql.includes("payment_entitlements")));
  assert.ok(batchSql.some(sql=>sql.includes("utr_submitted")));
 });
@@ -404,7 +415,7 @@ test("manual owner verification activates entitlement only after pending UTR and
  const request=(action,auth,body)=>new Request("https://studio.test/api/admin/payments/"+order.payment_ref+"/"+action,{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(body||{})});
  const denied=await worker.fetch(request("verify","",{}),env);assert.equal(denied.status,403);assert.equal(sqlBatches.length,0);
  const missingUtr=await worker.fetch(request("verify",session,{}),env);assert.equal(missingUtr.status,409);assert.equal(sqlBatches.length,0);
- order.utr="SYNTHETICUTR123456";
+ order.utr="123456789012";
  const verified=await worker.fetch(request("verify",session,{note:"Synthetic unit-test bank-credit attestation"}),env);
  assert.equal(verified.status,200);assert.equal((await verified.json()).status,"verified");
  assert.ok(sqlBatches[0][1].includes("INSERT OR IGNORE INTO payment_entitlements"));
@@ -483,7 +494,7 @@ test("disabled offer route and poster/QR assets never expose disabled merchant c
 
 test("API method inventory is declared once in Worker source",()=>{
  assert.ok(workerSource.includes("const API_ROUTE_METHODS=Object.freeze(["));
- assert.equal(workerSource.split("\n").filter(line=>line.trim().startsWith('["/api/')).length,12);
+ assert.equal(workerSource.split("\n").filter(line=>line.trim().startsWith('["/api/')).length,13);
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
@@ -618,7 +629,7 @@ test("payments honor PAYMENTS_ENABLED=false while preview defaults to enabled",a
  assert.equal(paymentsEnabled({PAYMENTS_ENABLED:"true"}),true);
  const ownerToken="e".repeat(64),slug="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
  const offer={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug,state:"published",edit_token_hash:await sha256Hex(ownerToken),business_name:"QA Merchant",phone_e164:"+919876543210",version:1};
- const env={RATE_LIMIT_SALT:"payments-gate-salt",PAYMENT_UPI_VPA:"qa@example",PAYMENTS_ENABLED:"false",DB:{prepare(sql){return{sql,bind(){return{
+ const env={RATE_LIMIT_SALT:"payments-gate-salt",UPI_VPA:"qa@example",UPI_PAYEE_NAME:"QA Merchant",PAYMENTS_ENABLED:"false",DB:{prepare(sql){return{sql,bind(){return{
   first:async()=>sql.includes("SELECT o.*")?offer:{hits:1},
   run:async()=>({meta:{changes:1}}),
   all:async()=>({results:[]})
@@ -734,17 +745,19 @@ test("monthly and annual UPI plans use exact INR amounts and unique server refer
    return statements.map(()=>({meta:{changes:1}}));
   }
  };
- const env={DB,RATE_LIMIT_SALT:"plan-amount-test-salt",PAYMENT_UPI_VPA:"merchant@example"};
+ const env={DB,RATE_LIMIT_SALT:"plan-amount-test-salt",UPI_VPA:"merchant@example",UPI_PAYEE_NAME:"QA Merchant"};
  const make=plan=>new Request("https://studio.test/api/offers/"+slug+"/payments",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json","X-Offer-Edit-Token":ownerToken},body:JSON.stringify({plan_code:plan})});
  const monthly=await worker.fetch(make("pro_monthly"),env),annual=await worker.fetch(make("pro_yearly"),env);
  assert.equal(monthly.status,201);assert.equal(annual.status,201);
  const m=await monthly.json(),a=await annual.json();
- assert.equal(m.amount_paise,9900);assert.equal(a.amount_paise,49900);
+ assert.equal(m.amount_paise,9901);assert.equal(a.amount_paise,49901);
+ assert.equal(m.paise_suffix,1);assert.equal(a.paise_suffix,1);assert.equal(m.base_amount_paise,9900);assert.equal(a.base_amount_paise,49900);
  assert.equal(m.currency,"INR");assert.equal(a.currency,"INR");
  assert.notEqual(m.payment_ref,a.payment_ref);
- for(const [item,amount] of [[m,"99.00"],[a,"499.00"]]){
+ for(const [item,amount] of [[m,"99.01"],[a,"499.01"]]){
   const params=new URL(item.upi_uri.replace("upi://pay","https://upi.invalid")).searchParams;
   assert.equal(params.get("pa"),"merchant@example");
+  assert.equal(params.get("pn"),"QA Merchant");
   assert.equal(params.get("am"),amount);
   assert.equal(params.get("cu"),"INR");
   assert.equal(params.get("tr"),item.payment_ref);
@@ -752,8 +765,9 @@ test("monthly and annual UPI plans use exact INR amounts and unique server refer
   assert.equal(item.status,"pending");
  }
  assert.equal(created.length,2);
- assert.equal(created[0][4],"pro_monthly");assert.equal(created[0][5],9900);
- assert.equal(created[1][4],"pro_yearly");assert.equal(created[1][5],49900);
+ assert.equal(created[0][4],"pro_monthly");assert.equal(created[0][5],9901);
+ assert.equal(created[1][4],"pro_yearly");assert.equal(created[1][5],49901);
+ assert.equal(created[0][10],9900);assert.equal(created[0][11],1);
  assert.match(migration,/payment_ref TEXT NOT NULL UNIQUE/);
  assert.match(migration,/payment_order_id TEXT NOT NULL UNIQUE REFERENCES payment_orders/);
 });
@@ -773,7 +787,7 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
       run:async()=>({meta:{changes:1}}),
       first:async()=>{
        if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
-       if(sql.includes("SELECT id,status,utr FROM payment_orders"))return order;
+       if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
        if(sql.includes("SELECT 1 AS used FROM payment_orders"))return null;
        return null;
       }
@@ -786,10 +800,10 @@ test("UTR uniqueness is enforced in the conditional write to close concurrent su
    return statements.map(()=>({meta:{changes:0}}));
   }
  };
- const response=await worker.fetch(new Request("https://studio.test/api/payments/"+ref+"/utr",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:JSON.stringify({utr:"SYNTHETICUTR123456"})}),{DB,RATE_LIMIT_SALT:"utr-race-test-salt"});
+ const response=await worker.fetch(new Request("https://studio.test/api/payments/"+ref+"/utr",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:JSON.stringify({utr:"123456789012"})}),{DB,RATE_LIMIT_SALT:"utr-race-test-salt"});
  assert.equal(response.status,409);
  assert.match(updateSql,/AND NOT EXISTS\(SELECT 1 FROM payment_orders WHERE utr_normalized=\? AND payment_ref<>\?\)/);
- assert.deepEqual(updateValues.slice(-2),["SYNTHETICUTR123456",ref]);
+ assert.deepEqual(updateValues.slice(-2),["123456789012",ref]);
  assert.match(migration,/utr_normalized TEXT UNIQUE/);
 });
 
@@ -805,7 +819,7 @@ test("deployed owner console template exposes all payment filters and actions",a
 
 test("owner reject transition records payment/audit events and refuses a second transition",async()=>{
  const session="e".repeat(64),sqlBatches=[];
- const order={id:"44444444444444444444444444444444",payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",utr:"SYNTHETICUTR123456",amount_paise:9900};
+ const order={id:"44444444444444444444444444444444",payment_ref:"MDS-0123456789ABCDEF01234567",status:"pending",utr:"123456789012",amount_paise:9900};
  const env={
   RATE_LIMIT_SALT:"owner-reject-unit-test-salt",
   DB:{
@@ -841,4 +855,264 @@ test("owner reject transition records payment/audit events and refuses a second 
  const repeated=await submit();
  assert.equal(repeated.status,409);
  assert.equal(sqlBatches.length,1,"a repeated reject must not write payment or audit events");
+});
+
+const PAYMENT_OFFER={id:"11111111111111111111111111111111",business_id:"22222222222222222222222222222222",slug:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",state:"published",business_name:"QA Merchant"};
+async function paymentOffer(ownerToken){return {...PAYMENT_OFFER,edit_token_hash:await sha256Hex(ownerToken)};}
+function paymentRequest(slug,ownerToken,plan="pro_monthly"){return new Request("https://studio.test/api/offers/"+slug+"/payments",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json","X-Offer-Edit-Token":ownerToken},body:JSON.stringify({plan_code:plan})});}
+
+test("repeated payment start reuses the existing open order for the same offer and plan",async()=>{
+ const ownerToken="a".repeat(64),slug=PAYMENT_OFFER.slug,offer=await paymentOffer(ownerToken);
+ let existing=null,batches=0,simulateRace=false,hideExistingOnce=false;
+ const DB={
+  prepare(sql){return{sql,bind(...values){return{sql,values,first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   if(sql.includes("SELECT id,payment_ref,business_id,offer_id,plan_code,amount_paise")){
+    if(hideExistingOnce){hideExistingOnce=false;return null;}
+    return existing;
+   }
+   if(sql.includes("SELECT COUNT(*) AS count FROM payment_orders"))return{count:0};
+   return null;
+  },run:async()=>({meta:{changes:1}})};}};},
+  batch:async statements=>{
+   batches++;
+   if(statements[0].sql.startsWith("INSERT INTO payment_orders")){
+    const v=statements[0].values;
+    if(simulateRace){simulateRace=false;existing={id:v[0],payment_ref:"MDS-ABABABABABABABABABABABAB",business_id:v[2],offer_id:v[3],plan_code:v[4],amount_paise:v[5],description:v[6],validity_days:v[7],created_at:v[8],expires_at:v[9],status:"pending",utr:null};return statements.map(()=>({meta:{changes:0}}));}
+    existing={id:v[0],payment_ref:v[1],business_id:v[2],offer_id:v[3],plan_code:v[4],amount_paise:v[5],description:v[6],validity_days:v[7],created_at:v[8],expires_at:v[9],status:"pending",utr:null};
+   }
+   return statements.map(()=>({meta:{changes:1}}));
+  }
+ };
+ const env={DB,RATE_LIMIT_SALT:"payment-reuse-salt",UPI_VPA:"merchant@example",UPI_PAYEE_NAME:"QA Merchant"};
+ const first=await worker.fetch(paymentRequest(slug,ownerToken),env);assert.equal(first.status,201);const intent=await first.json();
+ const second=await worker.fetch(paymentRequest(slug,ownerToken),env);assert.equal(second.status,200);const reused=await second.json();
+ assert.equal(reused.payment_ref,intent.payment_ref);assert.equal(reused.reused,true);assert.equal(reused.upi_vpa,"merchant@example");assert.equal(batches,1);
+ hideExistingOnce=true;simulateRace=true;
+ const raced=await worker.fetch(paymentRequest(slug,ownerToken),env);assert.equal(raced.status,200);const raceBody=await raced.json();
+ assert.equal(raceBody.reused,true);assert.equal(raceBody.payment_ref,"MDS-ABABABABABABABABABABABAB");
+ assert.match(workerSource,/WHERE NOT EXISTS\(SELECT 1 FROM payment_orders WHERE business_id=\? AND offer_id=\? AND plan_code=\? AND status='pending'/);
+ assert.match(workerSource,/limitIdentity\(env,"business:"\+row\.business_id,"payment-create-business",8,3600000\)/);
+});
+
+test("open payment order cap blocks new orders per business",async()=>{
+ const ownerToken="a".repeat(64),slug=PAYMENT_OFFER.slug,offer=await paymentOffer(ownerToken);
+ let batches=0;
+ const DB={prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   if(sql.includes("SELECT COUNT(*) AS count FROM payment_orders"))return{count:3};
+   return null;
+  },
+  run:async()=>({meta:{changes:1}})
+ };}};},batch:async()=>{batches++;return[];}};
+ const env={DB,RATE_LIMIT_SALT:"payment-cap-salt",UPI_VPA:"merchant@example",UPI_PAYEE_NAME:"QA Merchant"};
+ const response=await worker.fetch(paymentRequest(slug,ownerToken),env);
+ assert.equal(response.status,429);assert.match((await response.json()).error,/Too many open payment orders/);assert.equal(batches,0);
+ assert.match(workerSource,/const MAX_OPEN_PAYMENT_ORDERS=3;/);
+});
+
+function utrEnv(order,extra={}){
+ const DB={prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
+   if(sql.includes("SELECT 1 AS used FROM payment_orders"))return null;
+   return null;
+  },
+  run:async()=>({meta:{changes:1}})
+ };}};},batch:async statements=>statements.map(()=>({meta:{changes:1}}))};
+ return {DB,RATE_LIMIT_SALT:"telegram-test-salt",...extra};
+}
+function utrRequest(ref,utr="123456789012"){return new Request("https://studio.test/api/payments/"+ref+"/utr",{method:"POST",headers:{Origin:"https://studio.test","Content-Type":"application/json"},body:JSON.stringify({utr})});}
+
+test("Telegram notification is sent on UTR submission and never blocks when config is missing",async()=>{
+ const ref="MDS-0123456789ABCDEF01234567";
+ const order=()=>({id:"33333333333333333333333333333333",payment_ref:ref,status:"pending",utr:null,amount_paise:9900,business_id:"22222222222222222222222222222222",created_at:Date.now(),expires_at:Date.now()+3600000});
+ const originalFetch=globalThis.fetch,originalLog=console.log;const logs=[];let calls=[];console.log=(...args)=>logs.push(args.join(" "));
+ try{
+  globalThis.fetch=async()=>{calls.push("unexpected");return new Response("{}",{status:200});};
+  const missing=await worker.fetch(utrRequest(ref),utrEnv(order()));
+  assert.equal(missing.status,202);assert.equal(calls.length,0);
+  assert.ok(logs.some(line=>line.includes("telegram.skipped")),"missing config must be logged and continue");
+  globalThis.fetch=async(url,options)=>{calls.push({url:String(url),body:JSON.parse(options.body)});return new Response("{\"ok\":true}",{status:200});};
+  const sent=await worker.fetch(utrRequest(ref),utrEnv(order(),{TELEGRAM_BOT_TOKEN:"synthetic-bot-token",TELEGRAM_CHAT_ID:"synthetic-chat"}));
+  assert.equal(sent.status,202);assert.equal(calls.length,1);
+  assert.match(calls[0].url,/^https:\/\/api\.telegram\.org\/bot.+\/sendMessage$/);
+  assert.equal(calls[0].body.chat_id,"synthetic-chat");
+  for(const part of [ref,"INR 99.00","123456789012","https://studio.test/owner"])assert.ok(calls[0].body.text.includes(part),"Telegram text must include "+part);
+  globalThis.fetch=async()=>{throw new Error("network down");};
+  const failedSend=await worker.fetch(utrRequest(ref,"123456789013"),utrEnv({...order(),utr:null},{TELEGRAM_BOT_TOKEN:"synthetic-bot-token",TELEGRAM_CHAT_ID:"synthetic-chat"}));
+  assert.equal(failedSend.status,202);assert.ok(logs.some(line=>line.includes("telegram.failed")));
+ }finally{globalThis.fetch=originalFetch;console.log=originalLog;}
+});
+
+test("expired order with UTR shows as EXPIRED, UTR submitted and needs explicit late approval",async()=>{
+ const token="f".repeat(64),session="e".repeat(64),sqlBatches=[];
+ const ref="MDS-0123456789ABCDEF01234567";
+ const expiredOrder=()=>({id:"33333333333333333333333333333333",payment_ref:ref,status:"pending",utr:"123456789012",amount_paise:9900,validity_days:30,created_at:Date.now()-3*86400000,expires_at:Date.now()-3600000});
+ let order=expiredOrder(),listRows=[];
+ const env={ADMIN_VERIFICATION_TOKEN:token,RATE_LIMIT_SALT:"late-approval-salt",DB:{
+  prepare(sql){return{sql,bind(){return{
+   sql,
+   first:async()=>{
+    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+    if(sql.includes("FROM admin_sessions"))return{active:1};
+    if(sql.includes("FROM payment_orders WHERE payment_ref"))return order;
+    return null;
+   },
+   run:async()=>({meta:{changes:1}}),
+   all:async()=>({results:listRows})
+  };}};},
+  batch:async statements=>{sqlBatches.push(statements.map(x=>x.sql));return statements.map(()=>({meta:{changes:1}}));}
+ }};
+ const call=(action)=>new Request("https://studio.test/api/admin/payments/"+ref+"/"+action,{method:"POST",headers:{Origin:"https://studio.test",Authorization:"Bearer "+session,"Content-Type":"application/json"},body:JSON.stringify({note:"Synthetic late approval"})});
+ const normal=await worker.fetch(call("verify"),env);assert.equal(normal.status,409);assert.match((await normal.json()).error,/expired/);
+ const late=await worker.fetch(call("approve-late"),env);assert.equal(late.status,200);const result=await late.json();assert.equal(result.status,"verified");assert.equal(result.late_approved,true);
+ assert.ok(sqlBatches[0][0].includes("late_approved_at=?"));
+ assert.ok(sqlBatches[0][1].includes("INSERT OR IGNORE INTO payment_entitlements"));
+ assert.ok(sqlBatches[0][3].includes("payment.late_approved"));
+ order={...expiredOrder(),expires_at:Date.now()+3600000};
+ const notExpired=await worker.fetch(call("approve-late"),env);assert.equal(notExpired.status,409);assert.match((await notExpired.json()).error,/not expired/);
+ listRows=[{payment_ref:ref,status:"pending",utr:"123456789012",amount_paise:9900,created_at:Date.now()-3*86400000,expires_at:Date.now()-3600000},{payment_ref:"MDS-FFFFFFFFFFFFFFFFFFFFFFFF",status:"pending",utr:null,amount_paise:9900,created_at:Date.now(),expires_at:Date.now()+3600000}];
+ const listed=await worker.fetch(new Request("https://studio.test/api/admin/payments?status=pending",{headers:{Authorization:"Bearer "+session}}),env);
+ assert.equal(listed.status,200);const payments=(await listed.json()).payments;
+ assert.equal(payments[0].expired,true);assert.equal(payments[0].status_label,"EXPIRED, UTR submitted");
+ assert.equal(payments[1].expired,false);assert.equal(payments[1].status_label,"PENDING");
+ const pageResponse=await worker.fetch(new Request("https://studio.test/owner"),{});const html=await pageResponse.text();
+ assert.ok(html.includes("Approve late payment"));assert.ok(html.includes("p.status_label||p.status"));
+});
+
+test("health lists missing config names only and checkout fails closed with Marathi and English",async()=>{
+ const secrets={UPI_VPA:"secret-vpa"+"@"+"okaxis",UPI_PAYEE_NAME:"Secret Payee Name",ADMIN_VERIFICATION_TOKEN:"synthetic-admin-token",TELEGRAM_BOT_TOKEN:"synthetic-bot-token",TELEGRAM_CHAT_ID:"synthetic-chat-id",RATE_LIMIT_SALT:"synthetic-rate-limit-salt"};
+ const env={...secrets,BUILD_SHA:"b".repeat(40),ASSETS:{fetch:async()=>new Response("ok")},DB:{},ANALYTICS_QUEUE:{}};
+ const response=await worker.fetch(new Request("https://studio.test/api/health"),env);const text=await response.text();
+ assert.equal(response.status,200);
+ for(const value of Object.values(secrets))assert.equal(text.includes(value),false,"health must never echo secret or config values");
+ const health=JSON.parse(text);assert.equal(health.payments_configured,true);assert.deepEqual(health.payments_config_missing,[]);assert.equal(health.telegram_configured,true);
+ const missingEnv={...env,UPI_VPA:""};
+ const missingResponse=await worker.fetch(new Request("https://studio.test/api/health"),missingEnv);const missingText=await missingResponse.text();
+ const missingHealth=JSON.parse(missingText);assert.equal(missingHealth.payments_configured,false);assert.deepEqual(missingHealth.payments_config_missing,["UPI_VPA"]);
+ const missingPayee={...env,UPI_PAYEE_NAME:""};
+ const missingPayeeHealth=await (await worker.fetch(new Request("https://studio.test/api/health"),missingPayee)).json();
+ assert.equal(missingPayeeHealth.payments_configured,false);assert.deepEqual(missingPayeeHealth.payments_config_missing,["UPI_PAYEE_NAME"]);
+ const ownerToken="a".repeat(64),offer=await paymentOffer(ownerToken);
+ const DB={prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+   return null;
+  },run:async()=>({meta:{changes:1}})
+ };}};}};
+ const blocked=await worker.fetch(paymentRequest(PAYMENT_OFFER.slug,ownerToken),{DB,RATE_LIMIT_SALT:"missing-config-salt"});
+ assert.equal(blocked.status,503);const error=(await blocked.json()).error;
+ assert.match(error,/पेमेंट सेटिंग अपूर्ण आहे/);assert.match(error,/Payment receiving UPI is not configured/);
+});
+
+function suffixEnv(offerToken, usedSuffixes, insertResponse=1){
+ const offer={...PAYMENT_OFFER,edit_token_hash:offerToken};
+ let captured=null;
+ const env={RATE_LIMIT_SALT:"suffix-test-salt",UPI_VPA:"merchant@example",UPI_PAYEE_NAME:"QA Merchant",DB:{
+  prepare(sql){return{sql,bind(...values){return{sql,values,
+   first:async()=>{
+    if(sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+    if(sql.includes("SELECT o.*,b.name AS business_name"))return offer;
+    if(sql.includes("SELECT COUNT(*) AS count FROM payment_orders"))return{count:0};
+    return null;
+   },
+   run:async()=>({meta:{changes:1}}),
+   all:async()=>sql.includes("SELECT paise_suffix")?{results:usedSuffixes.map(n=>({paise_suffix:n}))}:{results:[]}
+  };}}},
+  batch:async statements=>{
+   if(statements[0].sql.startsWith("INSERT INTO payment_orders"))captured=statements[0].values;
+   return statements.map(()=>({meta:{changes:insertResponse}}));
+  }
+ }};
+ return {env,get captured(){return captured;}};
+}
+
+test("open payment orders get a unique 1-99 paise suffix and a 24h order window",async()=>{
+ const ownerToken=await sha256Hex("a".repeat(64)),fixture=suffixEnv(ownerToken,[1,2,3]);
+ const response=await worker.fetch(paymentRequest(PAYMENT_OFFER.slug,"a".repeat(64)),fixture.env);
+ assert.equal(response.status,201);const data=await response.json();
+ assert.equal(data.base_amount_paise,9900);assert.equal(data.paise_suffix,4);assert.equal(data.amount_paise,9904);
+ assert.equal(data.expires_at-data.created_at,24*3600000);
+ const params=new URL(data.upi_uri.replace("upi://pay","https://upi.invalid")).searchParams;
+ assert.equal(params.get("am"),"99.04");assert.equal(params.get("pn"),"QA Merchant");
+ assert.equal(data.upi_uri.includes("+"),false);
+ assert.equal(fixture.captured[5],9904);assert.equal(fixture.captured[10],9900);assert.equal(fixture.captured[11],4);
+ assert.match(workerSource,/PAYMENT_SUFFIX_RESERVATION_MS=48\*3600000/);
+ assert.ok(workerSource.includes("COALESCE(expires_at,created_at+?)+?>?"));
+ assert.match(workerSource,/paise_suffix BETWEEN 1 AND \? AND status='pending'/);
+ assert.match(suffixMigration,/ALTER TABLE payment_orders ADD COLUMN paise_suffix INTEGER/);
+ assert.match(suffixMigration,/VALUES\(7,'payment-order-unique-paise-suffix'/);
+});
+
+test("exhausted paise suffix pool fails closed with a friendly bilingual message",async()=>{
+ const ownerToken=await sha256Hex("a".repeat(64)),fixture=suffixEnv(ownerToken,Array.from({length:99},(_,i)=>i+1));
+ const response=await worker.fetch(paymentRequest(PAYMENT_OFFER.slug,"a".repeat(64)),fixture.env);
+ assert.equal(response.status,503);const error=(await response.json()).error;
+ assert.match(error,/सध्या सर्व पेमेंट स्लॉट व्यस्त आहेत/);assert.match(error,/All payment slots are busy right now/);
+ assert.equal(fixture.captured,null,"no order may be inserted when the pool is exhausted");
+});
+
+test("public order status maps pending, submitted, late-payable, approved and rejected with reason",async()=>{
+ const ref="MDS-0123456789ABCDEF01234567",now=Date.now();
+ const base={id:"33333333333333333333333333333333",payment_ref:ref,plan_code:"pro_monthly",amount_paise:9904,amount_base_paise:9900,paise_suffix:4,currency:"INR",description:"QA order",validity_days:30,created_at:now-1000,expires_at:now+3600000,utr_submitted_at:null};
+ let current=null,reason=null;
+ const env={RATE_LIMIT_SALT:"status-test-salt",PAYMENT_SUPPORT_URL:"https://support.invalid/help",DB:{prepare(sql){return{sql,bind(){return{
+  first:async()=>{
+   if(sql.includes("FROM rate_limit_buckets")||sql.includes("INSERT INTO rate_limit_buckets"))return{hits:1};
+   if(sql.includes("FROM payment_orders WHERE payment_ref"))return current;
+   if(sql.includes("FROM payment_events WHERE payment_order_id"))return{note:reason};
+   return null;
+  },
+  run:async()=>({meta:{changes:1}})
+ };}};}}};
+ const check=async(expected,override,expectedReason=null)=>{
+  current={...base,...override};reason=expectedReason;
+  const response=await worker.fetch(new Request("https://studio.test/api/payments/"+ref),env);
+  assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");
+  const data=await response.json();assert.equal(data.state,expected);assert.equal(data.amount_paise,9904);assert.equal(data.support_url,"https://support.invalid/help");
+  if(expectedReason)assert.equal(data.rejection_reason,expectedReason);
+ };
+ await check("pending",{status:"pending",utr:null});
+ await check("submitted",{status:"pending",utr:"123456789012",utr_submitted_at:now-500});
+ await check("late_payable",{status:"pending",utr:"123456789012",utr_submitted_at:now-500,expires_at:now-1000});
+ await check("expired",{status:"pending",utr:null,expires_at:now-1000});
+ await check("approved",{status:"verified",utr:"123456789012",utr_submitted_at:now-500,verified_at:now});
+ await check("rejected",{status:"rejected",utr:"123456789012",utr_submitted_at:now-500},"UTR did not match the bank credit");
+ await check("reversed",{status:"reversed",utr:"123456789012",reversal_note:"Refund handled outside app"});
+});
+
+test("admin queue is oldest-first for submitted orders and warns about duplicate UTRs",async()=>{
+ assert.ok(workerSource.includes("CASE WHEN p.status='pending' AND p.utr IS NOT NULL THEN COALESCE(p.utr_submitted_at,p.created_at)"));
+ assert.ok(workerSource.includes("DUPLICATE UTR WARNING"));
+ assert.ok(workerSource.includes("Approve late payment"));
+ assert.ok(workerSource.includes("payment.late_approved"));
+});
+
+test("checkout i18n dictionaries have key parity and every checkout key exists in mr and en",()=>{
+ assert.deepEqual(Object.keys(MESSAGES.mr).sort(),Object.keys(MESSAGES.en).sort());
+ const htmlKeys=[...checkoutHtml.matchAll(/data-i18n(?:-placeholder|-aria-label)?="([a-z0-9_]+)"/g)].map(match=>match[1]);
+ const jsKeys=[...checkoutSource.matchAll(/(?:\bt\(|"|')state_(?:pending|submitted|approved|rejected|expired|late_payable|reversed|note_)(?:[a-z_]+)?/g)].map(match=>match[0].replace(/^t\(["']/,"").replace(/^["']/,""));
+ for(const key of [...htmlKeys,...["state_pending","state_submitted","state_approved","state_rejected","state_expired","state_late_payable","state_reversed","state_note_pending","state_note_submitted","state_note_approved","state_note_rejected","state_note_expired","state_note_late_payable","state_note_reversed"]]){
+  assert.ok(key in MESSAGES.mr,"missing mr key "+key);assert.ok(key in MESSAGES.en,"missing en key "+key);
+ }
+ assert.equal(htmlKeys.length>20,true);assert.equal(jsKeys.length>0,true);
+});
+
+test("checkout page includes visible QR, 12-digit UTR form and status timeline",()=>{
+ for(const marker of ['id="qrImage"','id="exactAmount"','id="copyAmountButton"','id="upiPayLink"','id="countdown"','id="stepper"','id="utrInput"','id="utrError"','data-i18n="utr_help_summary"','id="statusTimeline"','id="supportLink"']){
+  assert.ok(checkoutHtml.includes(marker),"checkout must include "+marker);
+ }
+ assert.match(checkoutHtml,/maxlength="12" pattern="\[0-9\]\{12\}"/);
+ assert.match(checkoutSource,/\/\^\\d\{12\}\$\//);
+ assert.match(workerSource,/reused:true/);
+ assert.match(checkoutSource,/navigator\.clipboard\.writeText/);
+ assert.match(checkoutSource,/\/api\/payments\/" \+ encodeURIComponent\(ref\)/);
+ assert.ok(i18nSource.includes('normalizeLanguage'));
+ assert.ok(checkoutSource.includes('prefers-reduced-motion')===false,"motion media query belongs in CSS");
 });
