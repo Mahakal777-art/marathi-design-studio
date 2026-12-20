@@ -1,3 +1,26 @@
+## Continuation audit — 2026-12-20 (PR #24)
+
+- Latest main verified at a9b7fb6e42641ca905742eac8565f0963ee1fde6; PR #23 is merged. Checkout/QR source, root PROD_CUTOVER.md, root BRANCH_PROTECTION.md, CI and Security Audit workflows are present. No document restore was required.
+- CI has an unfiltered pull_request trigger; Security Audit also targets PRs to main. Both include tools/secret-pattern-scan.py; CI runs it after dist-full is built. PR checks must be inspected after each push.
+- Staging /api/health filtered read: status_ok, assets, db, analytics, payments_enabled, payments_configured and telegram_configured all true. Only booleans were surfaced.
+- Current main uses two merchant-facing plan codes. A hidden, admin-session-only ₹1-base plan creation route does not exist yet. PROD_CUTOVER.md records this gap and the fail-closed implementation requirements; it does not claim that the route already exists.
+- PR #24 is a draft from latest main, branch docs/owner-payment-ops-cutover. The first commit intentionally adds doc regression tests before the docs; CI should demonstrate the expected missing-doc failure, then rerun after the documentation commit.
+
+## Not completed in this session
+
+1. **Staging deploy + Lighthouse:** the existing preview release workflow only auto-deploys pushes to go/launch-readiness. That branch is 16 commits behind and diverged from main by one commit, so it cannot be safely advanced without a merge/rewrite. No manual deployment was used. BrowserPair had zero task credits; no Lighthouse run/median or screenshot evidence is claimed. Previous baseline values remain unverified in this session.
+2. **Live checkout QR:** no browser task was available, so no final-SHA live QR decode/field assertion was performed. The repository CI QR test uses fake values only and is not equivalent to live staging verification.
+3. **Synthetic-order cleanup:** the exact-marker cleanup tool requires its run-state artifact, which is not present in this working session. It also reads a phone-like field from that state; the no-PII-read rule prevents using that unmodified flow here. No D1 delete was attempted; synthetic order counts remain unknown.
+4. **Secret scan:** not run locally because the repository checkout/build tree is not mounted in this session. CI secret scan must pass with zero hits on the PR head and dist-full; do not infer a pass.
+5. **Performance:** no code-level performance change was committed without browser measurements. Inspect the status page TBT and font/QR CLS on the deployed SHA before selecting a code change.
+
+## Owner actions / real blockers
+
+- Restore BrowserPair task availability or run Lighthouse + live QR validation locally against the deployed staging SHA (three runs each; report medians).
+- Reconcile the staging release workflow target with current main via a reviewed, non-destructive workflow change before any future staging deploy. Do not force-update the diverged release branch.
+- Preserve/provide the exact cleanup state artifact locally and run the existing guarded cleanup without exposing its personal fields; verify deleted counts and zero residuals.
+- Before production's first real payment, arrange a separately reviewed admin-session-only temporary-plan implementation, enable it only for cutover, then disable/remove it after approval.
+
 # NEXT_STEPS
 
 ## Scope note (2026-12-20 continuation)
