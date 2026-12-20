@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -6,6 +7,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class OwnerOperationsDocumentationTests(unittest.TestCase):
+
+    def test_disposable_atomic_metrics_fixture_has_no_phone_like_personal_value(self):
+        text = (ROOT / "tools" / "test-offer-events-atomic.py").read_text(encoding="utf-8")
+        self.assertIsNone(
+            re.search(r"(?<![0-9A-Za-z])\\+[0-9]{1,3}[ -]?[0-9]{10}(?![0-9A-Za-z])", text),
+            "local-only fixture must not contain phone-like personal values",
+        )
+
     def test_cutover_documents_a_hidden_admin_only_rupee_test_plan(self):
         text = (ROOT / "PROD_CUTOVER.md").read_text(encoding="utf-8")
         self.assertIn("Owner-only temporary ₹1 plan", text)

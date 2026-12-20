@@ -84,7 +84,7 @@ def main() -> None:
             execute_file(MIGRATIONS / name)
         execute(
             "INSERT INTO businesses(id,name,owner_name,phone_e164,address,operating_hours,created_at,updated_at) "
-            "VALUES('biz1','QA Merchant','','+919876543210','','',1,1)"
+            "VALUES('biz1','QA Merchant','','','','',1,1)"
         )
         execute(
             "INSERT INTO offers(id,business_id,slug,state,headline,description,price_text,discount_text,"
