@@ -580,7 +580,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `worker/src/index.mjs:428` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:460` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
 | `worker/src/index.mjs:506` | `fetch(` | SAFE | Embedded owner-console login posts to fixed same-origin session endpoint; candidate token is format-checked and sent only as Authorization header. | Medium |
-| `worker/src/index.mjs:590` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
+| `worker/src/index.mjs:593` | `fetch(` | SAFE | Exported Worker request handler entry point, not a network call. | Info |
 | `worker/tests/assets-binding.test.mjs:6` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and mocked/empty bindings; no external request is made. | Info |
 | `worker/tests/assets-binding.test.mjs:22` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and mocked/empty bindings; no external request is made. | Info |
 | `worker/tests/assets-binding.test.mjs:32` | `fetch(` | SAFE | Invokes the in-process Worker with a synthetic root Request and mocked/empty bindings; no external request is made. | Info |
