@@ -214,11 +214,7 @@ export function getLanguage() {
     const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : "";
     if (saved) return normalizeLanguage(saved);
   } catch {}
-  try {
-    return normalizeLanguage(typeof navigator !== "undefined" ? navigator.language : "mr");
-  } catch {
-    return "mr";
-  }
+  return "mr";
 }
 
 export function setLanguage(lang) {
