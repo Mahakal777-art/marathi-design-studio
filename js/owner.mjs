@@ -20,6 +20,7 @@ async function loadPayments(){
  if(!response.ok){if(response.status===403){sessionStorage.removeItem(STORAGE_KEY);token="";showLogin();}setStatus("dashboardStatus",data.error||"Unable to load payments.","error");return;}
  const list=$("paymentList");list.replaceChildren();
  const payments=Array.isArray(data.payments)?data.payments:[];
+ const utrCounts={};for(const row of payments){const key=String(row.utr||"").trim().toUpperCase();if(key)utrCounts[key]=(utrCounts[key]||0)+1;}
  if(!payments.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="या filter मध्ये कोणतेही payment records नाहीत.";list.append(empty);}
  for(const payment of payments){
   const card=document.createElement("article");card.className="payment-card";
@@ -27,18 +28,27 @@ async function loadPayments(){
   const title=document.createElement("div"),heading=document.createElement("h3"),ref=document.createElement("div"),amount=document.createElement("div");
   heading.textContent=payment.business_name||"Business deleted";ref.textContent=payment.payment_ref;ref.className="muted";amount.textContent=money(payment.amount_paise);amount.className="amount";
   title.append(heading,ref);top.append(title,amount);card.append(top);
-  const status=document.createElement("span");status.className="status-pill";status.textContent=payment.status;card.append(status);
+  const dup=Boolean(payment.utr)&&Number(utrCounts[String(payment.utr).trim().toUpperCase()]||0)>1;
+  const status=document.createElement("span");status.className="status-pill"+(payment.expired?" expired":"")+(dup?" warn":"");status.textContent=(payment.status_label||payment.status)+(dup?" · DUPLICATE UTR WARNING":"");card.append(status);
   const meta=document.createElement("dl");meta.className="meta";
-  field(meta,"Plan",payment.plan_code);field(meta,"Offer",payment.headline);field(meta,"UTR / reference",payment.utr);field(meta,"Merchant phone",payment.phone_e164);field(meta,"Created",fmtDate(payment.created_at));field(meta,"UTR submitted",fmtDate(payment.utr_submitted_at));field(meta,"Verified",fmtDate(payment.verified_at));field(meta,"Reversed",fmtDate(payment.reversed_at));
+  field(meta,"Plan",payment.plan_code);field(meta,"Offer",payment.headline);field(meta,"UTR / reference",payment.utr?(payment.utr+(dup?" (duplicate in list)":"")):null);field(meta,"Merchant phone",payment.phone_e164);field(meta,"Created",fmtDate(payment.created_at));field(meta,"UTR submitted",fmtDate(payment.utr_submitted_at));field(meta,"Order expires",fmtDate(payment.expires_at));field(meta,"Verified",fmtDate(payment.verified_at));field(meta,"Late approved",fmtDate(payment.late_approved_at));field(meta,"Reversed",fmtDate(payment.reversed_at));
   if(payment.reversal_note)field(meta,"Reversal note",payment.reversal_note);
   card.append(meta);
   const actions=document.createElement("div");actions.className="actions";
   if(payment.status==="pending"){
-   addAction(actions,"Verify bank credit","verify",async()=>{
-    const confirmed=window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Choose OK only after checking the bank statement. This does not initiate a refund or payment.");
-    if(!confirmed)return;
-    await transition(payment.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");
-   });
+   if(payment.expired&&payment.utr){
+    addAction(actions,"Approve late payment","verify",async()=>{
+     const confirmed=window.confirm("This order expired before the UTR was submitted. Confirm you independently checked the exact credit in the receiving bank/UPI account before approving this late payment.");
+     if(!confirmed)return;
+     await transition(payment.payment_ref,"approve-late","Owner approved late payment after order expiry.");
+    });
+   }else if(!payment.expired){
+    addAction(actions,"Approve payment · Verify bank credit","verify",async()=>{
+     const confirmed=window.confirm("Did you independently confirm the exact credit in the receiving bank/UPI account and match the amount and UTR? Choose OK only after checking the bank statement. This does not initiate a refund or payment.");
+     if(!confirmed)return;
+     await transition(payment.payment_ref,"verify","Owner independently confirmed bank credit against the receiving account statement.");
+    });
+   }
    addAction(actions,"Reject","reject",async()=>{
     const note=window.prompt("Enter the reason for rejecting this submitted UTR:");if(!note||!note.trim())return;
     await transition(payment.payment_ref,"reject",note.trim());

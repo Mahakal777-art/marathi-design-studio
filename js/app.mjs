@@ -773,16 +773,9 @@ async function changeOfferState(action){
  if(action==="delete"){localStorage.removeItem(offerOwnerKey(slug));localStorage.removeItem("mds_active_offer_slug");$("#offerLinkResult").hidden=true;$("#btnCreateOffer").hidden=false;$("#btnUpdateOffer").hidden=true;$("#btnDisableOffer").hidden=true;$("#btnDeleteOffer").hidden=true;offerStatus("ऑफर हटवली. ती सार्वजनिकरित्या उपलब्ध नाही.");}
  else{$("#btnDisableOffer").hidden=true;offerStatus("ऑफर बंद केली. सार्वजनिक लिंक आता निष्क्रिय आहे.","disabled");}
 }
-async function startDirectUpiPayment(planCode){
- const slug=activePublishedOffer();if(!slug)throw new Error("पेमेंट सुरू करण्यापूर्वी व्यवसायाची ऑफर प्रकाशित करा.");
- const response=await fetch("/api/offers/"+slug+"/payments",{method:"POST",headers:{"Content-Type":"application/json","X-Offer-Edit-Token":localStorage.getItem(offerOwnerKey(slug))},body:JSON.stringify({plan_code:planCode})});
- const data=await offerResponseData(response);if(!response.ok){const error=new Error("पेमेंट सुरू करता आले नाही.");serverMessage(error,data);throw error;}
- $("#paymentResult").hidden=false;$("#upiPayLink").href=data.upi_uri;const qrUrl="/api/payments/"+data.payment_ref+"/qr.svg";$("#paymentQrImage").src=qrUrl;$("#downloadPaymentQr").href=qrUrl;$("#paymentQrPanel").hidden=false;$("#paymentVpa").textContent=data.upi_vpa;$("#paymentStatus").textContent="पेमेंट संदर्भ: "+data.payment_ref+" · ₹"+(data.amount_paise/100).toFixed(2)+" · पडताळणी बाकी";$("#btnCopyPaymentReference").dataset.reference=data.payment_ref;$("#paymentResult").dataset.reference=data.payment_ref;$("#btnSharePaymentInstructions").dataset.message="Marathi Design Studio पेमेंट सूचना\\nरक्कम: ₹"+(data.amount_paise/100).toFixed(2)+"\\nUPI ID: "+data.upi_vpa+"\\nरेफरन्स: "+data.payment_ref+"\\nपेमेंट पूर्ण केल्यानंतर बँक व्यवहार क्रमांक नोंदवा. पडताळणी पूर्ण झाल्यावर सदस्यता सुरू होईल.";
-}
-async function submitPaymentUtr(){
- const reference=$("#paymentResult").dataset.reference,utr=$("#paymentUtr").value.trim();if(!reference||!utr)throw new Error("पेमेंट संदर्भ आणि बँक व्यवहार क्रमांक भरा.");
- const response=await fetch("/api/payments/"+reference+"/utr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({utr})});
- const data=await offerResponseData(response);if(!response.ok){const error=new Error("बँक व्यवहार क्रमांक नोंदवता आला नाही.");serverMessage(error,data);throw error;}$("#paymentStatus").textContent="बँक व्यवहार क्रमांक नोंदवला. बँक खात्यातील रक्कम तपासल्यानंतरच पेमेंट मंजूर होईल.";
+function openCheckout(planCode){
+ const slug=activePublishedOffer();if(!slug){offerStatus("पेमेंटपूर्वी व्यवसायाची ऑफर प्रकाशित करा.","error");toast("आधी ऑफर प्रकाशित करा.");return;}
+ location.href="/checkout.html?plan="+encodeURIComponent(planCode)+"&offer="+encodeURIComponent(slug);
 }
 function bindOfferControls(){
  $("#bizApplyTemplatePack").addEventListener("click",()=>{const id=$("#bizTemplatePack").value;if(!id){toast("आधी टेम्पलेट पॅक निवडा.");return;}const updated=applyBusinessTemplate(activeForm(),id);mutateProject(()=>Object.assign(activeForm(),updated));hydrateForm();toast("मराठी टेम्पलेट मजकूर भरला.");});
@@ -793,12 +786,8 @@ function bindOfferControls(){
  $("#btnCopyOfferLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#offerPublicLink").href);toast("ऑफर लिंक कॉपी झाली.");}catch{appError("लिंक कॉपी करता आली नाही.");}});
  $("#btnCopyOfferOwnerToken").addEventListener("click",async()=>{const token=$("#offerOwnerTokenValue").textContent;if(!token)return;try{await navigator.clipboard.writeText(token);$("#offerOwnerTokenPanel").hidden=true;$("#offerOwnerTokenValue").textContent="";toast("व्यवस्थापन कोड कॉपी झाला. तो सुरक्षित ठेवा.");}catch{appError("व्यवस्थापन कोड कॉपी करता आला नाही.");}});
  $("#btnShareOfferLink").addEventListener("click",async()=>{const link=$("#offerPublicLink").href;try{if(navigator.share)await navigator.share({title:"व्यवसायाची ऑफर",url:link});else window.open("https://wa.me/?text="+encodeURIComponent(link),"_blank","noopener,noreferrer");}catch(error){if(error.name!=="AbortError")appError("लिंक शेअर करता आली नाही.",error);}});
- $("#btnPayMonthly").addEventListener("click",()=>void startDirectUpiPayment("pro_monthly").catch(error=>appError(errorText(error,"पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा."),error)));
- $("#btnPayYearly").addEventListener("click",()=>void startDirectUpiPayment("pro_yearly").catch(error=>appError(errorText(error,"पेमेंट सुरू करता आले नाही. आधी ऑफर प्रकाशित करा आणि पुन्हा प्रयत्न करा."),error)));
- $("#btnCopyPaymentReference").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#btnCopyPaymentReference").dataset.reference||"");toast("पेमेंट रेफरन्स कॉपी झाला.");}catch{appError("रेफरन्स कॉपी करता आला नाही.");}});
- $("#btnCopyPaymentVpa").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#paymentVpa").textContent);toast("UPI ID कॉपी झाला.");}catch{appError("UPI ID कॉपी करता आला नाही.");}});
- $("#btnSharePaymentInstructions").addEventListener("click",()=>{const message=$("#btnSharePaymentInstructions").dataset.message||"";if(!message)return;window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");});
- $("#btnSubmitUtr").addEventListener("click",()=>void submitPaymentUtr().catch(error=>appError(errorText(error,"बँक व्यवहार क्रमांक नोंदवता आला नाही. कृपया तपासून पुन्हा प्रयत्न करा."),error)));
+ $("#btnPayMonthly").addEventListener("click",()=>openCheckout("pro_monthly"));
+ $("#btnPayYearly").addEventListener("click",()=>openCheckout("pro_yearly"));
  const slug=activePublishedOffer();if(slug)showOfferLink(slug,location.origin+"/o/"+slug);
 }
 

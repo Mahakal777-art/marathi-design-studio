@@ -12,6 +12,7 @@ if (!["production", "preview"].includes(MODE)) throw new Error("MDS_BUILD_MODE m
 const ROOT_FILES = [
   "index.html",
   "owner.html",
+  "checkout.html",
   "404.html",
   "privacy.html",
   "terms.html",
@@ -72,7 +73,7 @@ for (const [from, to] of PUBLIC_FILES) {
 }
 
 const REQUIRED_OUTPUTS = [
-  "index.html", "owner.html", "404.html",
+  "index.html", "owner.html", "checkout.html", "404.html",
   "posters.html", "guides.html", "about.html", "privacy.html", "terms.html",
   "css/poster-gallery.css", "css/content-pages.css", "js/poster-gallery.mjs",
   "js/core/poster-templates.mjs", "js/app.mjs",

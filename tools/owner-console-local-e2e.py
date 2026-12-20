@@ -220,7 +220,7 @@ def main() -> int:
 
             DEV_VARS.write_text(
                 f"ADMIN_VERIFICATION_TOKEN={admin_token}\nRATE_LIMIT_SALT={rate_salt}\n"
-                "PAYMENT_UPI_VPA=merchant@example\nPAYMENTS_ENABLED=true\n",
+                "UPI_VPA=merchant@example\nUPI_PAYEE_NAME=MDS Local QA\nPAYMENTS_ENABLED=true\n",
                 encoding="utf-8",
             )
             dev_vars_created = True
@@ -402,17 +402,20 @@ def main() -> int:
                 checks,
             )
 
-            for plan_code, item, amount, amount_text, days in (
-                ("pro_monthly", monthly, 9900, "99.00", 30),
-                ("pro_yearly", annual, 49900, "499.00", 365),
+            for plan_code, item, base_amount, amount, amount_text, days in (
+                ("pro_monthly", monthly, 9900, 9901, "99.01", 30),
+                ("pro_yearly", annual, 49900, 49901, "499.01", 365),
             ):
                 require(
                     item["amount_paise"] == amount
+                    and item["base_amount_paise"] == base_amount
+                    and item["paise_suffix"] == 1
                     and item["currency"] == "INR"
                     and item["status"] == "pending"
                     and item["validity_days"] == days
-                    and item["upi_vpa"] == "merchant@example",
-                    f"{plan_code} order has exact INR amount, validity and pending state",
+                    and item["upi_vpa"] == "merchant@example"
+                    and item["payee_name"] == "MDS Local QA",
+                    f"{plan_code} order has exact INR amount, unique paise suffix, payee name, validity and pending state",
                     checks,
                 )
                 uri = item["upi_uri"]
@@ -421,10 +424,11 @@ def main() -> int:
                     uri.startswith("upi://pay?")
                     and "+" not in uri
                     and params.get("pa") == ["merchant@example"]
+                    and params.get("pn") == ["MDS Local QA"]
                     and params.get("am") == [amount_text]
                     and params.get("cu") == ["INR"]
                     and params.get("tr") == [item["payment_ref"]],
-                    f"{plan_code} UPI intent contains exact VPA, amount, INR and payment reference",
+                    f"{plan_code} UPI intent contains exact VPA, payee name, amount, INR and payment reference",
                     checks,
                 )
                 qr_request = urllib.request.Request(
@@ -459,11 +463,11 @@ def main() -> int:
                     (row["plan_code"], int(row["amount_paise"]), row["currency"], row["status"], int(row["validity_days"]))
                     for row in d1_checkout_rows
                 ] == [
-                    ("pro_monthly", 9900, "INR", "pending", 30),
-                    ("pro_yearly", 49900, "INR", "pending", 365),
+                    ("pro_monthly", 9901, "INR", "pending", 30),
+                    ("pro_yearly", 49901, "INR", "pending", 365),
                 ]
                 and all(row["utr"] is None and row["verified_at"] is None for row in d1_checkout_rows),
-                "local D1 independently stores the monthly ₹99 and annual ₹499 orders as pending and unverified",
+                "local D1 independently stores monthly and annual orders with unique paise suffix as pending and unverified",
                 checks,
             )
             require(

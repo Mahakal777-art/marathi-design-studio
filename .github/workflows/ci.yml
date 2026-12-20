@@ -99,6 +99,9 @@ jobs:
       - name: Run Model 3 worker and template unit tests
         run: npm run test:model3
 
+      - name: Decode generated checkout QR and verify payload fields
+        run: python tools/test-checkout-qr.py
+
       - name: Run authenticated owner console E2E against disposable Wrangler-local D1
         timeout-minutes: 4
         run: python tools/owner-console-local-e2e.py

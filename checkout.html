@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#F7F0E4">
+<title>UPI पेमेंट · मराठी डिझाइन स्टुडिओ</title>
+<link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/assets/fonts/inter.css">
+<link rel="stylesheet" href="/css/checkout.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="skip">मुख्य मजकुरावर जा</a>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">म</span><span data-i18n="brand">मराठी डिझाइन स्टुडिओ</span></a>
+    <div class="top-actions">
+      <div class="lang-switch" role="group" aria-label="भाषा" data-i18n-aria-label="lang_label">
+        <button type="button" data-lang="mr" aria-pressed="true" data-i18n="lang_mr">मराठी</button>
+        <button type="button" data-lang="en" aria-pressed="false" data-i18n="lang_en">English</button>
+      </div>
+      <a class="back-link" href="/" data-i18n="back_editor">← एडिटरवर परत</a>
+    </div>
+  </header>
+
+  <main id="main" aria-live="polite">
+    <section id="loadingState" class="card" aria-busy="true">
+      <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h1 data-i18n="loading_title">पेमेंट तयार होत आहे…</h1>
+      <p class="muted" data-i18n="loading_note">कृपया थांबा. QR लवकरच दिसेल.</p>
+    </section>
+
+    <section id="signInState" class="card empty-state" hidden>
+      <div class="empty-icon" aria-hidden="true">!</div>
+      <h1 data-i18n="signin_title">आधी ऑफर प्रकाशित करा</h1>
+      <p class="muted" data-i18n="signin_note">पेमेंट सुरू करण्यासाठी याच ब्राउझरमध्ये ऑफर प्रकाशित करा. व्यवस्थापन कोड या ब्राउझरमध्ये जतन केलेला असतो.</p>
+      <a class="btn btn-primary" href="/" data-i18n="back_editor">← एडिटरवर परत</a>
+    </section>
+
+    <section id="planState" class="card" hidden>
+      <p class="eyebrow" data-i18n="brand">मराठी डिझाइन स्टुडिओ</p>
+      <h1 data-i18n="plan_title">योजना निवडा</h1>
+      <p class="muted" data-i18n="plan_note">किंमतीत १–९९ पैशांचा युनिक फरक जोडला जातो, जेणेकरून तुमचे पेमेंट ओळखता येईल.</p>
+      <div class="plan-grid" style="margin-top:20px">
+        <article class="plan-card">
+          <span class="pill pill-accent" data-i18n="plan_monthly">मासिक</span>
+          <p class="plan-price" data-i18n="plan_price_monthly">₹९९ + ०.०१–०.९९</p>
+          <p class="muted" data-i18n="plan_monthly_desc">३० दिवसांसाठी व्यवसाय सदस्यता</p>
+          <button class="btn btn-primary btn-block" type="button" data-start-plan="pro_monthly" data-i18n="choose_monthly">मासिक योजना निवडा</button>
+        </article>
+        <article class="plan-card">
+          <span class="pill pill-accent" data-i18n="plan_yearly">वार्षिक</span>
+          <p class="plan-price" data-i18n="plan_price_yearly">₹४९९ + ०.०१–०.९९</p>
+          <p class="muted" data-i18n="plan_yearly_desc">३६५ दिवसांसाठी व्यवसाय सदस्यता</p>
+          <button class="btn btn-primary btn-block" type="button" data-start-plan="pro_yearly" data-i18n="choose_yearly">वार्षिक योजना निवडा</button>
+        </article>
+      </div>
+    </section>
+
+    <section id="errorState" class="card empty-state" hidden>
+      <div class="empty-icon" aria-hidden="true">!</div>
+      <h1 data-i18n="error_title">पेमेंट सुरू करता आले नाही</h1>
+      <p id="errorMessage" class="muted" role="alert"></p>
+      <p class="muted" data-i18n="error_retry_hint">जर समस्या राहिली तर काही वेळाने पुन्हा प्रयत्न करा.</p>
+      <button id="retryButton" class="btn btn-primary" type="button" data-i18n="retry">पुन्हा प्रयत्न करा</button>
+    </section>
+
+    <section id="checkoutState" aria-labelledby="checkoutTitle" hidden>
+      <ol class="stepper" id="stepper" aria-label="Payment steps">
+        <li data-step="pay" data-state="current"><span data-i18n="step_pay">पेमेंट</span></li>
+        <li data-step="utr" data-state="upcoming"><span data-i18n="step_utr">UTR नोंदवा</span></li>
+        <li data-step="pending" data-state="upcoming"><span data-i18n="step_pending">पडताळणी बाकी</span></li>
+      </ol>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom:12px">
+          <div>
+            <p class="eyebrow" style="margin-bottom:2px" data-i18n="brand">मराठी डिझाइन स्टुडिओ</p>
+            <h1 id="checkoutTitle" data-i18n="exact_amount_label">नेमकी रक्कम भरा</h1>
+          </div>
+          <span id="countdown" class="countdown" data-expired="false" role="timer" aria-live="off"></span>
+        </div>
+
+        <div class="checkout-grid">
+          <div class="stack">
+            <div class="amount-box">
+              <span class="amount-label" data-i18n="exact_amount_label">नेमकी रक्कम भरा</span>
+              <strong id="exactAmount" class="amount-value">—</strong>
+              <span class="amount-note" data-i18n="qr_note">कोणत्याही UPI अ‍ॅपने स्कॅन करा. रक्कम बदलू नका.</span>
+              <div class="row" style="margin-top:8px">
+                <button id="copyAmountButton" class="btn btn-secondary btn-sm" type="button" data-i18n="copy_amount">रक्कम कॉपी करा</button>
+              </div>
+            </div>
+
+            <dl class="detail-list">
+              <div><dt data-i18n="payee_label">प्राप्तकर्ता</dt><dd id="payeeName">—</dd></div>
+              <div><dt data-i18n="upi_id_label">UPI आयडी</dt><dd id="upiId">—</dd></div>
+              <div><dt data-i18n="order_ref_label">ऑर्डर संदर्भ</dt><dd id="orderRef">—</dd></div>
+            </dl>
+            <div class="row">
+              <button id="copyUpiButton" class="btn btn-secondary btn-sm" type="button" data-i18n="copy_upi">UPI आयडी कॉपी करा</button>
+              <button id="copyRefButton" class="btn btn-secondary btn-sm" type="button" data-i18n="copy_ref">संदर्भ कॉपी करा</button>
+            </div>
+
+            <div id="payActions" class="stack-sm">
+              <a id="upiPayLink" class="btn btn-primary btn-block pay-intent" href="#">UPI अ‍ॅपमध्ये पेमेंट करा</a>
+              <button id="paidButton" class="btn btn-primary btn-block" type="button" data-i18n="paid_cta">पेमेंट केले? UTR नोंदवा</button>
+            </div>
+
+            <div id="utrStep" class="stack" hidden>
+              <div>
+                <h2 data-i18n="utr_title">बँक व्यवहार क्रमांक नोंदवा (UTR)</h2>
+                <p class="hint" data-i18n="utr_hint">UTR तुमच्या UPI अ‍ॅपमधील पेमेंट तपशीलात दिसतो.</p>
+              </div>
+              <form id="utrForm" novalidate class="stack-sm">
+                <div class="field">
+                  <label for="utrInput" data-i18n="utr_label">१२ अंकी UTR क्रमांक</label>
+                  <input id="utrInput" name="utr" class="input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9]{12}" placeholder="उदा. १२३४५६७८९०१२" data-i18n-placeholder="utr_placeholder" aria-describedby="utrError utrHint">
+                  <span id="utrHint" class="hint" data-i18n="utr_hint">UTR तुमच्या UPI अ‍ॅपमधील पेमेंट तपशीलात दिसतो.</span>
+                  <span id="utrError" class="field-error" role="alert"></span>
+                </div>
+                <button id="utrSubmitButton" class="btn btn-primary btn-block" type="submit" data-i18n="utr_submit">UTR नोंदवा</button>
+              </form>
+              <details class="help-box">
+                <summary data-i18n="utr_help_summary">GPay, PhonePe किंवा Paytm मध्ये UTR कसा शोधायचा?</summary>
+                <svg class="illustration" viewBox="0 0 280 110" role="img" aria-hidden="true" focusable="false">
+                  <rect x="8" y="10" width="264" height="90" rx="14" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+                  <rect x="24" y="26" width="78" height="58" rx="10" fill="currentColor" opacity=".1"/>
+                  <rect x="40" y="40" width="46" height="7" rx="3.5" fill="currentColor" opacity=".45"/>
+                  <rect x="40" y="54" width="34" height="6" rx="3" fill="currentColor" opacity=".28"/>
+                  <rect x="40" y="66" width="42" height="6" rx="3" fill="currentColor" opacity=".28"/>
+                  <path d="M118 55h24m-8-8 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <rect x="158" y="26" width="98" height="58" rx="10" fill="currentColor" opacity=".1"/>
+                  <text x="176" y="49" font-size="12" font-weight="700" fill="currentColor" font-family="Inter,sans-serif">UTR</text>
+                  <rect x="176" y="58" width="62" height="7" rx="3.5" fill="currentColor" opacity=".45"/>
+                  <rect x="176" y="70" width="44" height="5" rx="2.5" fill="currentColor" opacity=".28"/>
+                </svg>
+                <ol>
+                  <li data-i18n="utr_help_gpay">GPay: पेमेंट झाल्यावर Payment details उघडा आणि UTR क्रमांक कॉपी करा.</li>
+                  <li data-i18n="utr_help_phonepe">PhonePe: Transactions मध्ये पेमेंट उघडा आणि Transaction ID मधील १२ अंक कॉपी करा.</li>
+                  <li data-i18n="utr_help_paytm">Paytm: Balance & History मध्ये पेमेंट उघडा आणि UPI Transaction ID कॉपी करा.</li>
+                  <li data-i18n="utr_help_alt">UTR न मिळाल्यास बँक SMS मधील १२ अंकी संदर्भ क्रमांक वापरा.</li>
+                </ol>
+              </details>
+            </div>
+
+            <div id="pendingStep" class="status-banner" data-tone="accent" hidden>
+              <span class="pill pill-warning" data-i18n="pending_title">पडताळणी बाकी</span>
+              <h2 data-i18n="pending_title">पडताळणी बाकी</h2>
+              <p id="pendingNote" data-i18n="pending_note">तुमचा UTR नोंदवला आहे. मालक बँक खात्यात रक्कम तपासल्यानंतरच पेमेंट मंजूर होईल.</p>
+              <a id="viewStatusLink" class="btn btn-secondary" href="#" data-i18n="view_status">ऑर्डर स्थिती पहा</a>
+            </div>
+          </div>
+
+          <div class="qr-column stack">
+            <div class="qr-card card-soft">
+              <p class="qr-caption" data-i18n="scan_qr">QR स्कॅन करून पेमेंट करा</p>
+              <div class="qr-frame">
+                <img id="qrImage" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" width="256" height="256" alt="UPI पेमेंट QR कोड" data-i18n-aria-label="qr_alt">
+              </div>
+              <p class="muted" data-i18n="qr_note">कोणत्याही UPI अ‍ॅपने स्कॅन करा. रक्कम बदलू नका.</p>
+              <a id="upiPayLinkMobile" class="btn btn-primary btn-block pay-intent" href="#" data-i18n="pay_with_upi">UPI अ‍ॅपमध्ये पेमेंट करा</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="statusState" class="card" aria-labelledby="statusTitle" hidden>
+      <p class="eyebrow" data-i18n="brand">मराठी डिझाइन स्टुडिओ</p>
+      <div class="row-between" style="margin-bottom:12px">
+        <h1 id="statusTitle" data-i18n="status_title">ऑर्डर स्थिती</h1>
+        <button id="statusRefreshButton" class="btn btn-secondary btn-sm" type="button" data-i18n="status_refresh">स्थिती रीफ्रेश करा</button>
+      </div>
+      <p id="statusLoading" class="muted" data-i18n="status_loading">स्थिती लोड होत आहे…</p>
+      <div id="statusContent" class="stack" hidden>
+        <div id="statusBanner" class="status-banner" data-tone="accent">
+          <span id="statusPill" class="pill pill-warning"></span>
+          <h2 id="statusHeading"></h2>
+          <p id="statusNote"></p>
+          <div id="statusReasonBox" class="reason-box" hidden><strong data-i18n="status_reason">कारण</strong> <span id="statusReason"></span></div>
+        </div>
+        <dl class="detail-list card-soft">
+          <div><dt data-i18n="status_amount">रक्कम</dt><dd id="statusAmount">—</dd></div>
+          <div><dt data-i18n="status_order">ऑर्डर संदर्भ</dt><dd id="statusRef">—</dd></div>
+          <div><dt data-i18n="status_created">तयार झाली</dt><dd id="statusCreated">—</dd></div>
+          <div><dt data-i18n="status_utr_time">UTR नोंदवला</dt><dd id="statusUtrTime">—</dd></div>
+          <div><dt data-i18n="status_expires">वैधता</dt><dd id="statusExpires">—</dd></div>
+        </dl>
+        <div class="card-soft">
+          <h2 data-i18n="status_timeline_title">पेमेंट प्रवास</h2>
+          <ol id="statusTimeline" class="timeline"></ol>
+        </div>
+        <div class="row">
+          <a id="supportLink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer" hidden data-i18n="status_support">मदत घ्या</a>
+          <a class="btn btn-secondary" href="/checkout.html" data-i18n="status_back">पेमेंट पेजवर परत</a>
+        </div>
+      </div>
+      <div id="statusError" class="empty-state" hidden>
+        <p id="statusErrorMessage" class="muted" role="alert"></p>
+        <a class="btn btn-secondary" href="/checkout.html" data-i18n="status_back">पेमेंट पेजवर परत</a>
+      </div>
+    </section>
+  </main>
+
+  <p class="footer-note" data-i18n="footer_note">सुरक्षित UPI पेमेंट · पडताळणी मॅन्युअल</p>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/js/checkout.mjs"></script>
+</body>
+</html>
