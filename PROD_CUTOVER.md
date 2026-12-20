@@ -145,7 +145,7 @@ This is a required owner-only cutover step, but **the admin-only creation route 
 
 Before the first real payment, the owner must arrange a separately reviewed implementation with all of these controls:
 
-1. Create one temporary plan with a base amount of **100 integer paise (₹1.00)** and an explicit temporary plan code such as **owner_test_1**. Creation must be exposed only through an **admin-session-only** operation that calls the existing admin-session verification; a merchant offer-edit token is not owner authorization.
+1. Create one temporary plan with a base amount of **100 paise (integer paise; ₹1.00)** and an explicit temporary plan code such as **owner_test_1**. Creation must be exposed only through an **admin-session-only** operation that calls the existing admin-session verification; a merchant offer-edit token is not owner authorization.
 2. Gate creation behind a Worker boolean variable named **OWNER_TEST_PLAN_ENABLED**, defaulting to disabled. The admin operation must validate one existing offer selected by the owner and create only one test order. It must not create or publish a new public offer.
 3. Keep the temporary plan **hidden from the public catalogue**: do not add it to the public checkout plan selector or accept it through POST /api/offers/{slug}/payments. An unauthenticated request, a merchant session, or a disabled flag must fail closed.
 4. Add automated tests proving admin-session enforcement, disabled-by-default behavior, public-catalogue absence, integer-paise storage, and that UTR submission leaves the order pending with no entitlement until explicit admin approval.
