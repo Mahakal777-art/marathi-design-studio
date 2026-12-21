@@ -17,6 +17,7 @@ CANONICAL_HTML_ALIASES = {
     "/owner.html": "/owner",
     "/404.html": "/404",
     "/posters.html": "/posters",
+    "/pdf-tools.html": "/pdf-tools",
     "/guides.html": "/guides",
     "/guides/local-business-poster.html": "/guides/local-business-poster",
     "/guides/kirana-offer-poster.html": "/guides/kirana-offer-poster",
@@ -30,7 +31,7 @@ CANONICAL_HTML_ALIASES = {
     "/privacy.html": "/privacy",
     "/terms.html": "/terms",
 }
-CANONICAL_CONTENT_PATHS = ("/posters", "/guides", "/about", "/privacy", "/terms", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download")
+CANONICAL_CONTENT_PATHS = ("/pdf-tools", "/posters", "/guides", "/about", "/privacy", "/terms", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -40,7 +41,7 @@ class NoRedirect(HTTPRedirectHandler):
 OPENER = build_opener(NoRedirect)
 
 def static_assets():
-    files = {"404.html", "manifest.webmanifest", "sw.js", "posters.html", "guides.html", "about.html", "privacy.html", "terms.html", "ads.txt", "robots.txt", "sitemap.xml"}
+    files = {"404.html", "manifest.webmanifest", "sw.js", "posters.html", "pdf-tools.html", "guides.html", "about.html", "privacy.html", "terms.html", "ads.txt", "robots.txt", "sitemap.xml", "vendor/pdf-lib.min.js", "vendor/PDF-LIB-LICENSE.md"}
     dirs = set()
     for line in ASSET_RULES:
         line = line.strip()

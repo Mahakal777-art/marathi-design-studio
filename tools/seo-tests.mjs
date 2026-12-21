@@ -20,6 +20,24 @@ const guides = [
 function markupText(value) {
   return value.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 }
+function extractTagContents(html, tagName) {
+  const results = [];
+  const openTag = "<" + tagName;
+  const closeTag = "</" + tagName + ">";
+  let cursor = 0;
+  while (cursor < html.length) {
+    const tagStart = html.indexOf(openTag, cursor);
+    if (tagStart < 0) break;
+    const contentStart = html.indexOf(">", tagStart);
+    if (contentStart < 0) break;
+    const contentEnd = html.indexOf(closeTag, contentStart + 1);
+    if (contentEnd < 0) break;
+    results.push(html.slice(contentStart + 1, contentEnd));
+    cursor = contentEnd + closeTag.length;
+  }
+  return results;
+}
+
 function meta(html, attribute, value) {
   return [...html.matchAll(/<meta\b[^>]*>/gi)]
     .map(match => match[0])
@@ -43,16 +61,16 @@ async function page(path) {
 
 test("homepage has a single descriptive Marathi H1 and truthful site/application metadata", async () => {
   const html = await page("index.html");
-  const title = markupText(html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
+  const title = markupText(extractTagContents(html, "title")[0] || "");
   const description = tagAttribute(meta(html, "name", "description"), "content");
-  const h1s = [...html.matchAll(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/gi)];
+  const h1s = extractTagContents(html, "h1");
   assert.equal(title, "मराठी डिझाईन स्टुडिओ | मोफत पोस्टर, निमंत्रण व बायोडाटा");
   assert.ok([...description].length >= 140 && [...description].length <= 160);
   assert.equal(description, "व्यवसाय ऑफर पोस्टर, सुविचार कार्ड, लग्न बायोडाटा आणि निमंत्रण पत्रिका मराठीत तयार करा. मजकूर बदला, HD PNG डाउनलोड करा आणि WhatsApp वर शेअर करा.");
-  assert.equal(html.match(/<html\\s+lang=["']([^"']+)["']/i)?.[1], "mr");
+  assert.ok(html.includes('lang="mr"') || html.includes("lang='mr'"));
   assert.equal(canonical(html), origin + "/");
   assert.equal(h1s.length, 1);
-  assert.equal(markupText(h1s[0][1]), "मराठी पोस्टर, निमंत्रण पत्रिका आणि लग्न बायोडाटा तयार करा मोफत डिझाईन स्टुडिओमध्ये.");
+  assert.equal(markupText(h1s[0]), "मराठी पोस्टर, निमंत्रण पत्रिका आणि लग्न बायोडाटा तयार करा मोफत डिझाईन स्टुडिओमध्ये.");
   assert.ok(html.includes('<meta name="robots" content="index, follow">'));
   assert.ok(html.includes('<meta property="og:title" content="' + title + '">'));
   assert.ok(html.includes('<meta property="og:description" content="' + description + '">'));
@@ -94,11 +112,11 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     const guide = guides[index];
     const path = "guides/" + guide.slug + ".html";
     const html = await page(path);
-    const title = markupText(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "");
+  const title = markupText(extractTagContents(html, "title")[0] || "");
     const descriptionTag = meta(html, "name", "description");
     const description = tagAttribute(descriptionTag, "content");
     const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
-    const h1 = markupText(h1s[0]?.[1] || "");
+    const h1 = markupText(h1s[0] || "");
     const url = origin + "/guides/" + guide.slug;
 
     assert.ok(title, guide.slug + " must have a title");
@@ -143,7 +161,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
 
 test("guide index has its own metadata, one H1, and BreadcrumbList only", async () => {
   const html = await page("guides.html");
-  const title = markupText(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "");
+  const title = markupText(extractTagContents(html, "title")[0] || "");
   const description = tagAttribute(meta(html, "name", "description"), "content");
   assert.ok(title);
   assert.ok([...description].length >= 140 && [...description].length <= 160);
@@ -159,8 +177,8 @@ test("guide index has its own metadata, one H1, and BreadcrumbList only", async 
 });
 
 test("sitemap contains exactly each page's canonical URL and a lastmod date", async () => {
-  const staticPaths = ["/", "/guides", ...guides.map(guide => "/guides/" + guide.slug), "/posters", "/about", "/privacy", "/terms"];
-  const canonicalPages = ["index.html", "guides.html", "posters.html", "about.html", "privacy.html", "terms.html",
+  const staticPaths = ["/", "/guides", ...guides.map(guide => "/guides/" + guide.slug), "/posters", "/about", "/privacy", "/terms", "/pdf-tools"];
+  const canonicalPages = ["index.html", "guides.html", "posters.html", "about.html", "privacy.html", "terms.html", "pdf-tools.html",
     ...guides.map(guide => "guides/" + guide.slug + ".html")];
   const canonicalUrls = [];
   for (const path of canonicalPages) {
@@ -190,6 +208,15 @@ test("sitemap contains exactly each page's canonical URL and a lastmod date", as
     const entry = entries.find(item => item.loc === origin + "/guides/" + guide.slug);
     assert.equal(entry?.lastmod, "2026-12-19");
   }
+});
+
+test("PDF tools page has Marathi metadata and a clean canonical route", async () => {
+  const html = await page("pdf-tools.html");
+  assert.equal(canonical(html), origin + "/pdf-tools");
+  assert.equal(html.split("<h1").length - 1, 1);
+  for (const feature of ["PDF Merge", "Photo to PDF", "Document Print"]) assert.ok(html.includes(feature));
+  assert.ok(html.includes("फाइल अपलोड नाही"));
+  assert.ok(!html.includes("fonts.googleapis.com") && !html.includes("adsbygoogle.js"));
 });
 
 test("all public pages use the site's one clean privacy and terms canonical form", async () => {

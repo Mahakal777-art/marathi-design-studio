@@ -501,8 +501,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
 | `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
 | `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
-| `sw.js:62` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
-| `sw.js:93` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
+| `sw.js:64` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
+| `sw.js:95` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
 | `tools/model3-tests.mjs:114` | `fetch(` | SAFE | String assertion against Worker source; no network request is used. | Info |
 | `tools/model3-tests.mjs:122` | `fetch(` | SAFE | Unit test "static asset dispatch maps root to index and assigns strict MIME types" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:130` | `fetch(` | SAFE | Unit test "static asset dispatch maps root to index and assigns strict MIME types" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
@@ -575,7 +575,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:1038` | `fetch(` | SAFE | Unit test "open payment orders get a unique 1-99 paise suffix and a 24h order window" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:1055` | `fetch(` | SAFE | Unit test "exhausted paise suffix pool fails closed with a friendly bilingual message" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:1076` | `fetch(` | SAFE | Unit test "public order status maps pending, submitted, late-payable, approved and rejected with reason" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
-| `tools/verify.mjs:299` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
+| `tools/verify.mjs:313` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:111` | `fetch(` | SAFE | Telegram notification posts only to the fixed api.telegram.org sendMessage endpoint with env-configured token/chat; failure is fail-open and never changes payment state. | Low |
 | `worker/src/index.mjs:428` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:460` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |

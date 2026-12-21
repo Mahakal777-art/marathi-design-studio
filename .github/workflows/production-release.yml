@@ -40,6 +40,66 @@ jobs:
     name: Required security audit
     uses: ./.github/workflows/security-audit.yml
 
+  deploy-pdf-tools-preview:
+    name: Deploy isolated PDF tools preview
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/pdf-document-utilities'
+    needs: [ci, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+      PREVIEW_URL: https://pdf-tools-preview.marathi-design-studio-preview.pages.dev
+    steps:
+      - name: Checkout the exact tested feature commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+
+      - name: Require preview credentials without displaying them
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test "$(git rev-parse HEAD)" = "$PREVIEW_SHA"
+          echo "PASS: isolated preview credentials and exact feature SHA are present."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies and build the Pages bundle
+        run: |
+          npm ci
+          npm run build:full
+          test -s dist-full/pdf-tools.html
+          test -s dist-full/vendor/pdf-lib.min.js
+          test -s dist-full/vendor/PDF-LIB-LICENSE.md
+
+      - name: Deploy only to the isolated preview branch alias
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler pages deploy dist-full \
+            --project-name marathi-design-studio-preview \
+            --branch pdf-tools-preview \
+            --commit-hash "$PREVIEW_SHA" \
+            --commit-message "MDS PDF tools preview"
+
+      - name: Verify the deployed PDF page and same-origin engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 12 --retry-all-errors --retry-delay 5 -fsS "$PREVIEW_URL/pdf-tools" -o /tmp/pdf-tools-preview.html
+          grep -q "PDF आणि Document टूल्स" /tmp/pdf-tools-preview.html
+          curl --retry 12 --retry-all-errors --retry-delay 5 -fsSI "$PREVIEW_URL/vendor/pdf-lib.min.js" >/dev/null
+          echo "PASS: isolated Pages preview serves the PDF tools page and local PDF engine."
+ 
   production-authorization:
     name: Explicit production deployment authorization
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -149,15 +209,15 @@ jobs:
           set -euo pipefail
           npm run build:full
           output="$GITHUB_WORKSPACE/dist-full"
-          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html guides.html about.html privacy.html terms.html ads.txt robots.txt sitemap.xml build-info.json functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js googlef5bfb174d29ebe89.html; do
+          for file in index.html owner.html 404.html manifest.webmanifest sw.js _headers _routes.json posters.html pdf-tools.html guides.html about.html privacy.html terms.html css/pdf-tools.css js/pdf-tools.mjs js/pdf-tools-core.mjs vendor/pdf-lib.min.js vendor/PDF-LIB-LICENSE.md ads.txt robots.txt sitemap.xml build-info.json functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js googlef5bfb174d29ebe89.html; do
             test -s "$output/$file"
           done
-          for directory in css js assets functions guides; do
+          for directory in css js assets functions guides vendor; do
             test -d "$output/$directory"
           done
           grep -Fq '"mode": "production"' "$output/build-info.json"
           grep -Fq "\"commit_sha\": \"$BUILD_SHA\"" "$output/build-info.json"
-          for file in index.html posters.html guides.html about.html privacy.html terms.html; do
+          for file in index.html posters.html pdf-tools.html guides.html about.html privacy.html terms.html; do
             grep -Fq 'name="robots" content="index, follow"' "$output/$file"
             ! grep -Fq 'name="mds-build" content="preview"' "$output/$file"
           done
@@ -165,6 +225,7 @@ jobs:
           ! grep -Fq 'adsbygoogle.js' "$output/index.html"
           ! grep -Fq 'adsbygoogle.js' "$output/posters.html"
           ! grep -Fq 'adsbygoogle.js' "$output/guides.html"
+          ! grep -Fq 'adsbygoogle.js' "$output/pdf-tools.html"
 
           for file in guides/local-business-poster.html guides/kirana-offer-poster.html guides/hotel-tiffin-poster.html guides/salon-beauty-poster.html guides/festival-suvichar-cards.html guides/marathi-wedding-biodata.html guides/invitation-card.html guides/whatsapp-hd-poster-download.html; do
             test -s "$output/$file"
@@ -304,6 +365,11 @@ jobs:
         env:
           LIVE_BASE_URL: ${{ env.WORKER_BASE_URL }}
         run: python tools/live-worker-smoke.py
+
+      - name: Run PDF and Document Studio browser checks against production
+        env:
+          BASE_URL: ${{ env.PAGES_BASE_URL }}
+        run: python tools/pdf-tools-browser-check.py
 
       - name: Run production browser smoke scenarios
         env:
