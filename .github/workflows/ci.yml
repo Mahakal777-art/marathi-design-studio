@@ -128,7 +128,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in index.html owner.html posters.html guides.html about.html privacy.html terms.html guides/local-business-poster.html guides/kirana-offer-poster.html guides/hotel-tiffin-poster.html guides/salon-beauty-poster.html guides/festival-suvichar-cards.html guides/marathi-wedding-biodata.html guides/invitation-card.html guides/whatsapp-hd-poster-download.html _headers _routes.json ads.txt robots.txt sitemap.xml functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js googlef5bfb174d29ebe89.html; do
+          for file in index.html owner.html posters.html pdf-tools.html guides.html about.html privacy.html terms.html css/pdf-tools.css js/pdf-tools.mjs js/pdf-tools-core.mjs vendor/pdf-lib.min.js vendor/PDF-LIB-LICENSE.md guides/local-business-poster.html guides/kirana-offer-poster.html guides/hotel-tiffin-poster.html guides/salon-beauty-poster.html guides/festival-suvichar-cards.html guides/marathi-wedding-biodata.html guides/invitation-card.html guides/whatsapp-hd-poster-download.html _headers _routes.json ads.txt robots.txt sitemap.xml functions/_middleware.js functions/api/[[path]].js functions/o/[[path]].js googlef5bfb174d29ebe89.html; do
             test -f "dist-full/$file"
           done
           grep -Fx 'google.com, pub-4183895966428727, DIRECT, f08c47fec0942fa0' dist-full/ads.txt
@@ -166,6 +166,11 @@ jobs:
         run: |
           set -o pipefail
           python tools/browser-tests.py 2>&1 | tee artifacts/browser-smoke.log
+
+      - name: Run PDF and Document Studio browser checks
+        env:
+          BASE_URL: http://127.0.0.1:8765/
+        run: python tools/pdf-tools-browser-check.py
 
       - name: Run deployed Worker API and asset smoke
         if: startsWith(github.ref, 'refs/heads/release/')

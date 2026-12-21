@@ -64,14 +64,15 @@ class RouteAuditTests(unittest.TestCase):
 
     def test_canonical_content_pages_and_html_aliases_are_both_audited(self):
         rows = set((path, method, expected) for path, method, expected, _ in MODULE.route_rows())
-        for clean_path in ("/posters", "/guides", "/about", "/privacy", "/terms", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download"):
+        for clean_path in ("/pdf-tools", "/posters", "/guides", "/about", "/privacy", "/terms", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download"):
             self.assertIn((clean_path, "GET", 200), rows)
-        for alias in ("/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"):
+        for alias in ("/pdf-tools.html", "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"):
             self.assertIn((alias, "GET", "200|307|308"), rows)
 
     def test_content_html_alias_redirects_are_exact_and_same_origin(self):
         base = "https://studio.example.pages.dev"
         for alias, target in (
+            ("/pdf-tools.html", "/pdf-tools"),
             ("/posters.html", "/posters"),
             ("/guides.html", "/guides"),
             ("/guides/local-business-poster.html", "/guides/local-business-poster"),
@@ -104,6 +105,11 @@ class RouteAuditTests(unittest.TestCase):
         self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 307, "/"))
         self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 301, "/owner"))
         self.assertFalse(MODULE.canonical_trailing_slash_redirect_ok(base, "/owner/", 308, "/owner?x=1"))
+
+    def test_pdf_tools_page_and_vendor_are_allowlisted_as_static_assets(self):
+        assets = MODULE.static_assets()
+        self.assertIn("pdf-tools.html", assets)
+        self.assertIn("vendor/pdf-lib.min.js", assets)
 
     def test_404_document_is_allowlisted_as_a_static_asset(self):
         self.assertIn("404.html", MODULE.static_assets())

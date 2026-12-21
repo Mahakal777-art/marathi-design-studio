@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { vendorPdfLib } from "./vendor-pdf-lib.mjs";
 
 // Build the full MDS Pages artifact from one checked-out Git SHA.
 // Preserve the main editor, all public product pages, the gallery and Pages Functions.
@@ -19,6 +20,7 @@ const ROOT_FILES = [
   "about.html",
   "guides.html",
   "posters.html",
+  "pdf-tools.html",
   "manifest.webmanifest",
   "sw.js",
   "_headers",
@@ -42,7 +44,7 @@ const PUBLIC_FILES = [
   ["googlef5bfb174d29ebe89.html", "googlef5bfb174d29ebe89.html"]
 ];
 const PUBLIC_HTML = new Set([
-  "index.html", "privacy.html", "terms.html", "about.html", "guides.html", "posters.html"
+  "index.html", "privacy.html", "terms.html", "about.html", "guides.html", "posters.html", "pdf-tools.html"
 ]);
 const FORBIDDEN_HTML_MARKER = /<meta\s+name=["']mds-build["']\s+content=["']preview["']/i;
 
@@ -79,6 +81,20 @@ for (const directory of DIRECTORIES) {
   await fs.cp(path.join(ROOT, directory), path.join(OUT, directory), { recursive: true });
 }
 
+const pdfLibInfo = await vendorPdfLib(path.join(OUT, "vendor"));
+console.log("Pinned browser PDF engine included: " + pdfLibInfo.package + " (" + pdfLibInfo.bytes + " bytes)");
+
+// The PDF engine is generated during this build, so add it to the built app-shell
+// cache only after its package integrity has been verified.
+const serviceWorkerPath = path.join(OUT, "sw.js");
+let serviceWorker = await fs.readFile(serviceWorkerPath, "utf8");
+const coreAssetsMarker = "const CORE_ASSETS = [";
+if (!serviceWorker.includes(coreAssetsMarker) || serviceWorker.includes('"/vendor/pdf-lib.min.js"')) {
+  throw new Error("Service worker PDF engine precache marker is missing or duplicated.");
+}
+serviceWorker = serviceWorker.replace(coreAssetsMarker, coreAssetsMarker + '\n  "/vendor/pdf-lib.min.js",');
+await fs.writeFile(serviceWorkerPath, serviceWorker, "utf8");
+
 
 for (const file of GUIDE_HTML_FILES) {
   const target = path.join(OUT, file);
@@ -97,7 +113,9 @@ for (const [from, to] of PUBLIC_FILES) {
 
 const REQUIRED_OUTPUTS = [
   "index.html", "owner.html", "checkout.html", "404.html",
-  "posters.html", "guides.html", "about.html", "privacy.html", "terms.html",
+  "posters.html", "guides.html", "about.html", "privacy.html", "terms.html", "pdf-tools.html",
+  "css/pdf-tools.css", "js/pdf-tools.mjs", "js/pdf-tools-core.mjs",
+  "vendor/pdf-lib.min.js", "vendor/PDF-LIB-LICENSE.md",
   "guides/local-business-poster.html",
   "guides/kirana-offer-poster.html",
   "guides/hotel-tiffin-poster.html",

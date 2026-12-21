@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PDF Merge, Photo to PDF आणि Document Print | मराठी डिझाईन स्टुडिओ</title>
+  <meta name="description" content="अनेक PDF एकत्र करा, मोबाईल फोटोचा PDF बनवा आणि मराठी किंवा इंग्रजी मजकूर A4 किंवा Letter वर प्रिंट करा. सर्व प्रक्रिया तुमच्या ब्राउझरमध्येच होते.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#f7f0e4">
+  <meta property="og:title" content="PDF आणि Document टूल्स | मराठी डिझाईन स्टुडिओ">
+  <meta property="og:description" content="PDF Merge, Photo to PDF आणि Document Print — फाइल तुमच्या डिव्हाइसवरच राहते.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://marathi-design-studio-full.pages.dev/pdf-tools">
+  <link rel="canonical" href="https://marathi-design-studio-full.pages.dev/pdf-tools">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/css/pdf-tools.css?v=1">
+  <style id="pagePrintStyle">@page { size: A4 portrait; margin: 12mm; }</style>
+</head>
+<body class="pdf-tools-page">
+  <header class="pdf-topbar" id="pdfAppHeader">
+    <a class="pdf-brand" href="/" aria-label="मराठी डिझाईन स्टुडिओ मुख्यपृष्ठ">
+      <span class="pdf-brand-mark" aria-hidden="true">म</span>
+      <span><strong>मराठी डिझाईन स्टुडिओ</strong><small>सोपे PDF आणि प्रिंट टूल्स</small></span>
+    </a>
+    <a class="pdf-home-link" href="/">मुख्य स्टुडिओकडे जा <span aria-hidden="true">→</span></a>
+  </header>
+  <main class="pdf-main">
+    <section class="pdf-intro" aria-labelledby="pdfTitle">
+      <p class="pdf-eyebrow">मोफत · लॉगिन नाही · फाइल अपलोड नाही</p>
+      <h1 id="pdfTitle">PDF आणि Document टूल्स</h1>
+      <p>PDF एकत्र करा, फोटोचा PDF तयार करा किंवा कागदपत्र प्रिंटसाठी मांडून घ्या. तुमच्या निवडलेल्या फाइल्स या डिव्हाइसवरच process होतात.</p>
+      <div class="pdf-trust"><span>✓ फाइल server वर पाठवली जात नाही</span><span>✓ मोबाईल आणि संगणक</span><span>✓ A4 / Letter</span></div>
+    </section>
+    <nav class="pdf-tabs" role="tablist" aria-label="PDF टूल निवडा">
+      <button class="pdf-tab active" id="tabMerge" type="button" role="tab" aria-selected="true" aria-controls="panelMerge" data-tool-tab="merge">PDF Merge</button>
+      <button class="pdf-tab" id="tabPhotos" type="button" role="tab" aria-selected="false" aria-controls="panelPhotos" data-tool-tab="photos">Photo to PDF</button>
+      <button class="pdf-tab" id="tabPrint" type="button" role="tab" aria-selected="false" aria-controls="panelPrint" data-tool-tab="print">Document Print</button>
+    </nav>
+    <section class="pdf-panel" id="panelMerge" role="tabpanel" aria-labelledby="tabMerge" data-tool-panel="merge">
+      <div class="pdf-panel-copy"><span class="pdf-step">01</span><div><h2>अनेक PDF एकाच फाइलमध्ये जोडा</h2><p>PDF निवडा, क्रम बदला आणि एकत्रित PDF डाउनलोड करा. पानांची मूळ गुणवत्ता आणि आकार जतन करण्याचा प्रयत्न केला जातो.</p></div></div>
+      <label class="pdf-drop" for="pdfFiles"><span class="pdf-drop-icon" aria-hidden="true">＋</span><strong>PDF फाइल्स निवडा</strong><span>एका वेळी अनेक फाइल्स निवडू शकता</span><span class="pdf-drop-formats">PDF · कमाल 20 फाइल्स · एकूण 50 MB</span><input id="pdfFiles" type="file" accept=".pdf,application/pdf" multiple></label>
+      <div class="pdf-file-head"><strong>निवडलेल्या फाइल्स</strong><span id="pdfFileCount">0 फाइल्स</span></div>
+      <ol class="pdf-file-list" id="pdfFileList" aria-label="PDF फाइल क्रम" aria-live="polite"><li class="pdf-empty">अजून PDF निवडलेला नाही.</li></ol>
+      <div class="pdf-actions"><button class="pdf-button pdf-button-primary" id="mergePdf" type="button" disabled>PDF एकत्र करा</button><button class="pdf-button pdf-button-quiet" id="clearPdf" type="button" disabled>सर्व काढा</button></div>
+      <p class="pdf-status" id="mergeStatus" role="status" aria-live="polite">किमान 2 PDF निवडा. क्रम बदलण्यासाठी वर / खाली वापरा.</p>
+    </section>
+    <section class="pdf-panel" id="panelPhotos" role="tabpanel" aria-labelledby="tabPhotos" data-tool-panel="photos" hidden>
+      <div class="pdf-panel-copy"><span class="pdf-step">02</span><div><h2>मोबाईल फोटोचा PDF तयार करा</h2><p>फोटो निवडा, क्रम लावा आणि प्रत्येक फोटो स्वतंत्र A4 किंवा Letter पानावर बसवा.</p></div></div>
+      <label class="pdf-drop" for="photoFiles"><span class="pdf-drop-icon" aria-hidden="true">▧</span><strong>फोटो निवडा</strong><span>JPG, PNG किंवा WebP · एकापेक्षा जास्त फोटो चालतील</span><span class="pdf-drop-formats">कमाल 20 फोटो · एकूण 50 MB</span><input id="photoFiles" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple></label>
+      <ol class="pdf-file-list" id="photoFileList" aria-label="फोटोचा क्रम" aria-live="polite"><li class="pdf-empty">अजून फोटो निवडलेला नाही.</li></ol>
+      <div class="pdf-settings">
+        <label class="pdf-field"><span>पानाचा आकार</span><select id="photoPaper"><option value="A4">A4</option><option value="Letter">Letter</option></select></label>
+        <label class="pdf-field"><span>पानाची दिशा</span><select id="photoOrientation"><option value="auto">फोटोप्रमाणे</option><option value="portrait">उभी</option><option value="landscape">आडवी</option></select></label>
+        <label class="pdf-field"><span>कडेचे अंतर</span><select id="photoMargin"><option value="5">5 mm</option><option value="10" selected>10 mm</option><option value="15">15 mm</option><option value="20">20 mm</option></select></label>
+      </div>
+      <div class="pdf-actions"><button class="pdf-button pdf-button-primary" id="makePhotoPdf" type="button" disabled>फोटोचा PDF बनवा</button><button class="pdf-button pdf-button-quiet" id="clearPhotos" type="button" disabled>सर्व काढा</button></div>
+      <p class="pdf-status" id="photoStatus" role="status" aria-live="polite">प्रत्येक फोटो स्वतंत्र पानावर बसेल. पारदर्शक भाग पांढरा केला जाईल.</p>
+    </section>
+    <section class="pdf-panel" id="panelPrint" role="tabpanel" aria-labelledby="tabPrint" data-tool-panel="print" hidden>
+      <div class="pdf-panel-copy"><span class="pdf-step">03</span><div><h2>Document तयार करा आणि प्रिंट करा</h2><p>मजकूर टाका, पानाचा आकार ठरवा आणि प्रिंट preview उघडा. प्रिंटर नसेल तर Print dialog मधून Save as PDF निवडा.</p></div></div>
+      <div class="pdf-print-layout">
+        <div class="pdf-print-form">
+          <label class="pdf-field"><span>दस्तऐवजाचे शीर्षक</span><input id="documentTitle" type="text" maxlength="120" placeholder="उदा. अर्ज / पावती / सूचना"></label>
+          <label class="pdf-field"><span>मजकूर</span><textarea id="documentBody" rows="12" maxlength="30000" placeholder="तुमचा मजकूर येथे टाका..."></textarea></label>
+          <div class="pdf-settings pdf-settings-print">
+            <label class="pdf-field"><span>पानाचा आकार</span><select id="printPaper"><option value="A4">A4</option><option value="Letter">Letter</option></select></label>
+            <label class="pdf-field"><span>दिशा</span><select id="printOrientation"><option value="portrait">उभी</option><option value="landscape">आडवी</option></select></label>
+            <label class="pdf-field"><span>कडेचे अंतर</span><select id="printMargin"><option value="8">8 mm</option><option value="12" selected>12 mm</option><option value="18">18 mm</option><option value="22">22 mm</option></select></label>
+            <label class="pdf-field"><span>अक्षरांचा आकार</span><select id="printFontSize"><option value="10">10 pt</option><option value="11">11 pt</option><option value="12" selected>12 pt</option><option value="14">14 pt</option><option value="16">16 pt</option><option value="18">18 pt</option></select></label>
+            <label class="pdf-field"><span>मजकूर मांडणी</span><select id="printAlign"><option value="left">डावीकडे</option><option value="center">मध्यभागी</option><option value="justify">दोन्ही बाजूंनी</option></select></label>
+          </div>
+          <p class="pdf-hint">मोठा मजकूर आपोआप पुढील पानावर जाईल. प्रिंटच्या वेळी browser मधील Marathi font उपलब्ध असणे आवश्यक आहे.</p>
+          <button class="pdf-button pdf-button-primary pdf-print-button" id="printDocument" type="button">प्रिंट / Save as PDF</button>
+          <p class="pdf-status" id="printStatus" role="status" aria-live="polite">प्रिव्ह्यूमध्ये बदल त्वरित दिसतील.</p>
+        </div>
+        <div class="pdf-print-preview-wrap"><div class="pdf-preview-label">प्रिंट preview</div><article class="print-sheet" id="printSheet" aria-label="दस्तऐवज प्रिव्ह्यू"><h2 id="printPreviewTitle">दस्तऐवजाचे शीर्षक</h2><div class="print-sheet-body" id="printPreviewBody">तुमचा मजकूर येथे दिसेल.</div></article></div>
+      </div>
+    </section>
+    <aside class="pdf-privacy"><strong>तुमच्या कागदपत्रांची गोपनीयता</strong><p>निवडलेल्या PDF आणि फोटोंचे processing या पानावर तुमच्या browser मध्ये होते. त्या फाइल्स MDS server, analytics किंवा इतर सेवेकडे पाठवल्या जात नाहीत. डाउनलोड झालेली फाइल तुम्ही स्वतः हटवू शकता.</p></aside>
+  </main>
+  <footer class="pdf-footer" id="pdfAppFooter"><a href="/">मराठी डिझाईन स्टुडिओ</a><span>PDF processing: या डिव्हाइसवरच</span><a href="/privacy">गोपनीयता धोरण</a></footer>
+  <script src="/js/register-sw.js"></script>
+  <script type="module" src="/js/pdf-tools.mjs?v=1"></script>
+</body>
+</html>
