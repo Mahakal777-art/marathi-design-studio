@@ -99,6 +99,12 @@ def main() -> int:
         page.locator("#printDocument").click()
         assert page.evaluate("window.__printCalls") == 1, "Document print should call the browser print dialog"
         assert "Letter landscape" in (page.locator("#pagePrintStyle").text_content() or "")
+        page.emulate_media(media="print")
+        print_layout = page.locator("#printSheet").evaluate("(node) => ({display:getComputedStyle(node).display,position:getComputedStyle(node).position,width:getComputedStyle(node).width,form:getComputedStyle(document.querySelector('.pdf-print-form')).display,header:getComputedStyle(document.querySelector('.pdf-topbar')).display})")
+        assert print_layout["display"] == "block", "Print sheet must be visible"
+        assert print_layout["position"] == "static", "Print sheet must remain in normal flow for multi-page output"
+        assert print_layout["form"] == "none" and print_layout["header"] == "none", "Print-only view must hide controls and navigation"
+        page.emulate_media(media="screen")
 
         assert not errors, "Browser console errors: " + "; ".join(errors)
         assert not external_requests, "PDF tool made cross-origin requests: " + ", ".join(external_requests)
