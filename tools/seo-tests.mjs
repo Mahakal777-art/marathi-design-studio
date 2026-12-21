@@ -43,13 +43,13 @@ async function page(path) {
 
 test("homepage has a single descriptive Marathi H1 and truthful site/application metadata", async () => {
   const html = await page("index.html");
-  const title = markupText(html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
+  const title = markupText(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "");
   const description = tagAttribute(meta(html, "name", "description"), "content");
-  const h1s = [...html.matchAll(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/gi)];
+  const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
   assert.equal(title, "मराठी डिझाईन स्टुडिओ | मोफत पोस्टर, निमंत्रण व बायोडाटा");
   assert.ok([...description].length >= 140 && [...description].length <= 160);
   assert.equal(description, "व्यवसाय ऑफर पोस्टर, सुविचार कार्ड, लग्न बायोडाटा आणि निमंत्रण पत्रिका मराठीत तयार करा. मजकूर बदला, HD PNG डाउनलोड करा आणि WhatsApp वर शेअर करा.");
-  assert.equal(html.match(/<html\\s+lang=["']([^"']+)["']/i)?.[1], "mr");
+  assert.equal(html.match(/<html\s+lang=["']([^"']+)["']/i)?.[1], "mr");
   assert.equal(canonical(html), origin + "/");
   assert.equal(h1s.length, 1);
   assert.equal(markupText(h1s[0][1]), "मराठी पोस्टर, निमंत्रण पत्रिका आणि लग्न बायोडाटा तयार करा मोफत डिझाईन स्टुडिओमध्ये.");
