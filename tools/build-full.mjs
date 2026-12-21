@@ -92,7 +92,7 @@ const coreAssetsMarker = "const CORE_ASSETS = [";
 if (!serviceWorker.includes(coreAssetsMarker) || serviceWorker.includes('"/vendor/pdf-lib.min.js"')) {
   throw new Error("Service worker PDF engine precache marker is missing or duplicated.");
 }
-serviceWorker = serviceWorker.replace(coreAssetsMarker, coreAssetsMarker + '\\n  "/vendor/pdf-lib.min.js",');
+serviceWorker = serviceWorker.replace(coreAssetsMarker, coreAssetsMarker + '\n  "/vendor/pdf-lib.min.js",');
 await fs.writeFile(serviceWorkerPath, serviceWorker, "utf8");
 
 

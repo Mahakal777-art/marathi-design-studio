@@ -501,8 +501,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
 | `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
 | `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
-| `sw.js:62` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
-| `sw.js:93` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
+| `sw.js:64` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
+| `sw.js:95` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
 | `tools/model3-tests.mjs:114` | `fetch(` | SAFE | String assertion against Worker source; no network request is used. | Info |
 | `tools/model3-tests.mjs:122` | `fetch(` | SAFE | Unit test "static asset dispatch maps root to index and assigns strict MIME types" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:130` | `fetch(` | SAFE | Unit test "static asset dispatch maps root to index and assigns strict MIME types" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
