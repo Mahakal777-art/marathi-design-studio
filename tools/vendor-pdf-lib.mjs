@@ -37,10 +37,12 @@ export async function vendorPdfLib(destination) {
     if (library.length < 100000 || !library.includes(Buffer.from("PDFDocument"))) {
       throw new Error("The pinned pdf-lib browser distribution is missing or unexpectedly small.");
     }
+    const assetSha256 = createHash("sha256").update(library).digest("hex");
+    console.log("Verified pinned pdf-lib browser asset SHA-256: " + assetSha256);
     await mkdir(destination, { recursive: true });
     await writeFile(join(destination, "pdf-lib.min.js"), library);
     await writeFile(join(destination, "PDF-LIB-LICENSE.md"), license);
-    return { package: PACKAGE, integrity: "sha512-" + integrity, bytes: library.length };
+    return { package: PACKAGE, integrity: "sha512-" + integrity, assetSha256, bytes: library.length };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
