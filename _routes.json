@@ -6,7 +6,8 @@
     "/owner",
     "/owner/*",
     "/",
-    "/guides"
+    "/guides",
+    "/guides/*"
   ],
   "exclude": []
 }
