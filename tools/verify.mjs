@@ -236,7 +236,7 @@ async function checkCustomerFacingCopy() {
   for (const marker of [
     "डिझाईनमधील घटक बदला", "नमुना डिझाईन", "ऑफर लिंक तयार करा",
     "तुमची डिझाईन्स आणि निवडलेले फोटो या डिव्हाइसवरच जतन होतात.",
-    "बँक व्यवहार क्रमांक नोंदवा"
+    "UTR WhatsApp वर पाठवा"
   ]) if (!customerSources.includes(marker)) throw new Error(`Customer-friendly Marathi copy is missing: ${marker}`);
   if (
     !app.includes('$$(".tabs [data-tab]").forEach') ||

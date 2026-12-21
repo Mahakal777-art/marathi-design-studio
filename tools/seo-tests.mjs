@@ -76,6 +76,8 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     assert.ok(html.includes('<meta property="og:description" content="' + description + '">'), guide.slug + " og:description");
     assert.ok(html.includes('<meta property="og:url" content="' + url + '">'), guide.slug + " og:url");
     assert.ok(html.includes(guide.marker), guide.slug + " must retain the existing Marathi guide text");
+    const articleText = markupText(html.match(/<article class="guide-article">([\s\S]*?)<\/article>/i)?.[1] || "");
+    assert.ok([...articleText].length >= 1500, guide.slug + " must contain expanded Marathi guidance");
     assert.ok(html.includes('href="/"') && /डिझाईन टूल|MDS editor|MDS स्टुडिओ|मुख्य MDS editor|मुख्य MDS स्टुडिओ/.test(html),
       guide.slug + " must link to the design tool");
     assert.ok(html.includes('class="breadcrumbs"') && html.includes('href="/">') && html.includes('href="/guides">'),

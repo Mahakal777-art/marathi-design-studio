@@ -66,3 +66,19 @@ test("static UPI QR asset matches config URI and is precached", async () => {
     assert.ok(sw.includes(`"${asset}"`), `service worker missing ${asset}`);
   }
 });
+
+test("paid offers show clearly labelled sample images and UTR instruction", async () => {
+  const html = await read("index.html");
+  const samples = ["new-year-poster-sample.png", "festival-pack-3-sample.png", "marriage-biodata-sample.png"];
+  for (const name of samples) {
+    assert.ok(html.includes(`src="/assets/samples/${name}"`), `missing sample image ${name}`);
+    const file = await readFile(new URL(`assets/samples/${name}`, root));
+    assert.ok(file.length > 10000, `${name} is unexpectedly small`);
+    assert.equal(file.subarray(1, 4).toString("ascii"), "PNG", `${name} must be a PNG`);
+  }
+  assert.ok(html.includes("order-sample-tag\">नमुना<"), "sample image label missing");
+  assert.ok(html.includes("UTR WhatsApp वर पाठवा"), "static UTR instruction missing");
+  assert.ok(ORDER_CONFIG.paymentNote.includes("UTR WhatsApp वर पाठवा"), "config UTR instruction missing");
+  assert.ok(!html.includes("आमची टीम"), "आमची टीम should be replaced with आम्ही");
+  assert.ok(html.includes("आम्ही तुमच्यासाठी मराठी डिझाईन बनवून देऊ"));
+});
