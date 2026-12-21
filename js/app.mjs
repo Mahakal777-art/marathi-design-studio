@@ -1,5 +1,5 @@
 import {
-  CANVAS_PRESETS, createTextLayer, deepClone, getLayers, getProjectSize, validateProject, upgradeProject
+  CANVAS_PRESETS, createId, createTextLayer, deepClone, getLayers, getProjectSize, validateProject, upgradeProject
 } from "./core/project-model.mjs";
 import { ProjectHistory } from "./core/history.mjs";
 import { StudioStorage } from "./core/storage.mjs";
@@ -7,10 +7,10 @@ import { ImageAssetCache, processImageFile } from "./core/image-assets.mjs";
 import { migrateLegacyLocalStorage } from "./core/legacy-migration.mjs";
 import { CanvasRenderer } from "./core/canvas-renderer.mjs";
 import { EditorController } from "./core/editor-controller.mjs";
-import { createStudioProject, defaultLegacyForm, STUDIO_TITLES, syncStudioLayers } from "./core/studio-content.mjs";
+import { BIODATA_SECTIONS, createStudioProject, defaultLegacyForm, getBiodataStyle, STUDIO_TITLES, syncStudioLayers } from "./core/studio-content.mjs";
 import { createProjectForStudio } from "./studios/registry.mjs";
 import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, FONT_OPTIONS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
-import { buildCaption, copyCaption, downloadBlob, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
+import { buildCaption, copyCaption, downloadBlob, exportProjectPages, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
 import { sortLayersByZIndex } from "./core/geometry.mjs";
 import { applyBusinessTemplate } from "./business-template-packs.mjs";
 import { initOrderSection } from "./order-section.mjs";
@@ -39,6 +39,7 @@ async function loadProjectFonts(project) {
     if (text) for (const glyph of String(text)) required.get(family).add(glyph);
   };
   addFontText(project.design?.font, "मराठी");
+  if (project.studioId === "biodata") addFontText(getBiodataStyle(project).font, "मराठी");
   for (const layer of project.document?.layers || []) {
     if (layer.type !== "text") continue;
     const family = [...available].find((candidate) => layer.fontFamily?.includes(candidate)) || project.design?.font;
@@ -151,6 +152,7 @@ function afterProjectMutation({ sync = true, save = true, syncOptions = null } =
   if (sync && activeProject.content?.template !== "starter") syncStudioLayers(activeProject, syncOptions || undefined);
   renderer?.requestRender();
   renderLayerList(editor?.selected()?.id || null);
+  if (currentStudio() === "biodata") { renderBiodataCustomRows(); renderBdPageNav(); }
   if (save) scheduleSave();
 }
 function mutateProject(mutator, { sync = true, persist = true, syncOptions = null } = {}) {
@@ -312,6 +314,17 @@ function hydrateForm() {
     if (config.zoom && $("#" + config.zoom)) $("#" + config.zoom).value = String(zoom || 1);
   }
   $$("#bdPhotoShape [data-v]").forEach((button) => button.classList.toggle("active", button.dataset.v === (state.bd?.shape || "circle")));
+  if (currentStudio() === "biodata") {
+    const bdStyle = getBiodataStyle(activeProject);
+    if ($("#bdHeadingColor")) $("#bdHeadingColor").value = bdStyle.headingColor;
+    if ($("#bdLabelColor")) $("#bdLabelColor").value = bdStyle.labelColor;
+    if ($("#bdValueColor")) $("#bdValueColor").value = bdStyle.valueColor;
+    if ($("#bdBorderColor")) $("#bdBorderColor").value = bdStyle.borderColor;
+    if ($("#bdFont")) $("#bdFont").value = bdStyle.font;
+    if ($("#bdTextSize")) $("#bdTextSize").value = String(bdStyle.fontSize);
+    renderBiodataCustomRows();
+  }
+  renderBdPageNav();
   $("#bgDark").classList.toggle("on", design.bgDark !== false); $("#stickers").classList.toggle("on", design.stickers !== false); $("#watermark").classList.toggle("on", design.watermark !== false);
   $("#bgOverlay").value = String(design.bgOverlay ?? .45); $("#fontScale").value = String(design.fontScale ?? 1);
   $("#advancedSizeSelect").value = design.sizeKey || "square";
@@ -363,6 +376,74 @@ function updateSelectionUi(layer) {
   } else { for (const id of fields) if ($( "#" + id)) $("#" + id).value = ""; }
   for (const id of ["bringForward", "sendBackward", "toggleLayerVisibility", "toggleLayerLock", "deleteLayer"]) $("#" + id).disabled = !selected;
   if (selected) { $("#toggleLayerVisibility").textContent = selected.visible === false ? "दाखवा" : "लपवा"; $("#toggleLayerLock").textContent = selected.locked ? "बदल सुरू करा" : "बदल रोखा"; }
+  renderBdPageNav();
+}
+function bdMarathiDigits(value) { return String(value).replace(/\d/g, (digit) => "०१२३४५६७८९"[Number(digit)]); }
+function renderBiodataCustomRows() {
+  const root = $("#bdCustomRows"); if (!root || currentStudio() !== "biodata" || !activeProject) return;
+  const rows = Array.isArray(activeProject.content.customRows) ? activeProject.content.customRows : [];
+  root.replaceChildren();
+  for (const row of rows) {
+    const item = document.createElement("li"); item.className = "bd-custom-item"; item.dataset.customRowId = row.id || "";
+    const section = BIODATA_SECTIONS.find((entry) => entry.id === row.section) || BIODATA_SECTIONS[0];
+    const text = document.createElement("span");
+    const label = document.createElement("strong"); label.textContent = row.label || "अतिरिक्त माहिती";
+    const sectionTag = document.createElement("small"); sectionTag.textContent = section.label;
+    const value = document.createElement("span"); value.className = "bd-custom-value"; value.textContent = row.value || "";
+    text.append(label, " ", sectionTag, document.createElement("br"), value);
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-outline btn-sm"; remove.dataset.removeCustomRow = row.id || ""; remove.textContent = "हटवा";
+    item.append(text, remove);
+    root.append(item);
+  }
+}
+function renderBdPageNav() {
+  const nav = $("#bdPageNav"); if (!nav) return;
+  const isBiodata = currentStudio() === "biodata" && !!renderer;
+  const count = isBiodata && renderer.getPageCount ? renderer.getPageCount() : 1;
+  nav.hidden = !isBiodata || count <= 1;
+  if (!isBiodata) return;
+  if (renderer.page > count - 1) { renderer.page = count - 1; renderer.requestRender(); }
+  const label = $("#bdPageLabel");
+  if (label) label.textContent = `पान ${bdMarathiDigits((renderer.page || 0) + 1)} / ${bdMarathiDigits(count)}`;
+  if ($("#bdPrevPage")) $("#bdPrevPage").disabled = (renderer.page || 0) <= 0;
+  if ($("#bdNextPage")) $("#bdNextPage").disabled = (renderer.page || 0) >= count - 1;
+}
+function readBiodataStyleControls() {
+  const current = getBiodataStyle(activeProject);
+  return {
+    headingColor: $("#bdHeadingColor")?.value || current.headingColor,
+    labelColor: $("#bdLabelColor")?.value || current.labelColor,
+    valueColor: $("#bdValueColor")?.value || current.valueColor,
+    borderColor: $("#bdBorderColor")?.value || current.borderColor,
+    fontSize: Number($("#bdTextSize")?.value) || current.fontSize,
+    font: current.font
+  };
+}
+function applyBiodataStyleControls() {
+  if (!activeProject || currentStudio() !== "biodata" || activeProject.content.template === "starter") return;
+  const next = readBiodataStyleControls();
+  mutateProject((project) => { project.content.state.bd ||= {}; project.content.state.bd.style = { ...getBiodataStyle(project), ...next }; });
+  renderer.requestRender();
+  renderBdPageNav();
+}
+function addBiodataCustomRow() {
+  if (!activeProject || currentStudio() !== "biodata") return;
+  if (activeProject.content.template === "starter") { toast("नमुना डिझाईनमध्ये माहिती जोडता येत नाही."); return; }
+  const label = ($("#bdCustomLabel")?.value || "").trim();
+  const value = ($("#bdCustomValue")?.value || "").trim();
+  const section = $("#bdCustomSection")?.value || "personal";
+  if (!label || !value) { toast("लेबल आणि माहिती दोन्ही भरा."); return; }
+  mutateProject((project) => {
+    project.content.customRows ||= [];
+    project.content.customRows.push({ id: createId("bdrow"), label, value, section: BIODATA_SECTIONS.some((entry) => entry.id === section) ? section : "personal" });
+  });
+  if ($("#bdCustomLabel")) $("#bdCustomLabel").value = "";
+  if ($("#bdCustomValue")) $("#bdCustomValue").value = "";
+  const rows = activeProject.content.customRows || [];
+  const added = rows[rows.length - 1];
+  if (added) focusBiodataLayerPage(`biodata-value-custom-${added.id}`);
+  renderBiodataCustomRows(); renderBdPageNav();
+  toast("माहिती आपोआप जोडली.");
 }
 function applyBoundFormChange(id, value) {
   const form = activeForm(), state = activeState();
@@ -376,6 +457,13 @@ function applyBoundFormChange(id, value) {
   if (id === "bdPhone" || id === "bizPhone") state.profile.phone = value;
   if (id === "bizName") state.profile.business = value;
 }
+function focusBiodataLayerPage(layerId) {
+  if (currentStudio() !== "biodata" || !renderer || !activeProject) return;
+  const layer = getLayers(activeProject).find((item) => item.id === layerId);
+  if (!layer) return;
+  const page = Math.max(0, Math.min(renderer.getPageCount() - 1, Number(layer.page) || 0));
+  if (page !== renderer.page) { renderer.page = page; renderer.requestRender(); renderBdPageNav(); }
+}
 function handleFormInput(id, value) {
   if (!activeProject || activeProject.content.template === "starter") return;
   mutateProjectDebounced(() => {
@@ -383,6 +471,10 @@ function handleFormInput(id, value) {
     if (id === "qText") $("#qCount").textContent = String(value.length);
     if (id === "invHeader") activeState().inv.header = value;
   });
+  if (currentStudio() === "biodata") {
+    const layerId = id === "bdName" ? "biodata-name" : id === "bdHeader" ? "biodata-header" : id === "bdGender" ? "biodata-gender" : `biodata-value-${id}`;
+    focusBiodataLayerPage(layerId);
+  }
 }
 function handleStudioTypeChange(studio, type) {
   let syncOptions = null;
@@ -617,6 +709,7 @@ function bindStudioForms() {
     if (!confirm("बायोडाटा माहिती रिकामी करायची आहे का?")) return;
     mutateProject((project) => {
       for (const id of BD_IDS) if (!["bdHeader", "bdGender"].includes(id)) project.content.form[id] = "";
+      project.content.customRows = [];
       // Keep the asset record: history may need it for Undo. Clear only this
       // project's reference so the generated photo layer and preview disappear.
       delete project.content.assetIds.bd;
@@ -628,6 +721,26 @@ function bindStudioForms() {
     hydrateForm();
     void renderer.loadProjectAssets().catch((error) => appError("बायोडाटा फोटो अपडेट करता आला नाही.", error));
     toast("बायोडाटा माहिती रिकामी केली.");
+  });
+  $("#bdAddCustomRow")?.addEventListener("click", addBiodataCustomRow);
+  for (const id of ["bdCustomLabel", "bdCustomValue"]) $("#" + id)?.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); addBiodataCustomRow(); } });
+  $("#bdCustomRows")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-custom-row]"); if (!button || !activeProject) return;
+    const rowId = button.dataset.removeCustomRow;
+    mutateProject((project) => { project.content.customRows = (project.content.customRows || []).filter((row) => row.id !== rowId); });
+    renderBiodataCustomRows(); renderBdPageNav(); toast("ओळ हटवली.");
+  });
+  for (const id of ["bdHeadingColor", "bdLabelColor", "bdValueColor", "bdBorderColor", "bdTextSize"]) {
+    const el = $("#" + id); if (!el) continue;
+    el.addEventListener("input", applyBiodataStyleControls);
+    el.addEventListener("change", applyBiodataStyleControls);
+  }
+  $("#bdFont")?.addEventListener("change", async (event) => {
+    const family = event.target.value;
+    if (!activeProject || currentStudio() !== "biodata" || activeProject.content.template === "starter") return;
+    try { await loadFontFamily(family); } catch (error) { console.warn("Biodata font load failed", error); }
+    mutateProject((project) => { project.content.state.bd ||= {}; project.content.state.bd.style = { ...getBiodataStyle(project), font: family }; });
+    renderer.requestRender(); renderBdPageNav();
   });
   $$(".tabs [data-tab]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.tab).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
   $$("[data-goto]").forEach((button) => button.addEventListener("click", () => { void switchStudio(button.dataset.goto).catch((error) => appError("स्टुडिओ बदलता आला नाही.", error)); }));
@@ -699,6 +812,8 @@ function bindSharedDesignControls() {
 }
 function bindEditorControls() {
   $("#addTextLayer").addEventListener("click", () => { if (activeProject.content.template === "starter") { /* starter projects remain editable */ } editor.addText(); renderLayerList(editor.selected()?.id); });
+  $("#bdPrevPage")?.addEventListener("click", () => { if (renderer.getPageCount() <= 1) return; renderer.setPage((renderer.page || 0) - 1); renderBdPageNav(); updateSelectionUi(null); renderLayerList(null); });
+  $("#bdNextPage")?.addEventListener("click", () => { if (renderer.getPageCount() <= 1) return; renderer.setPage((renderer.page || 0) + 1); renderBdPageNav(); updateSelectionUi(null); renderLayerList(null); });
   $("#layerList").addEventListener("click", (event) => {
     const item = event.target.closest("[data-layer-id]"); if (item && !event.target.closest("button")) editor.select(item.dataset.layerId);
   });
@@ -791,7 +906,7 @@ function bindOfferControls(){
 }
 
 function bindActions() {
-  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const output = await exportProjectPng(renderer, activeProject); downloadBlob(output.blob, output.fileName); markStep(3); toast(`HD इमेज तयार: ${output.width} × ${output.height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
+  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const pages = await exportProjectPages(renderer, activeProject); for (const output of pages) downloadBlob(output.blob, output.fileName); markStep(3); toast(pages.length > 1 ? `HD इमेज तयार: ${bdMarathiDigits(pages.length)} पाने` : `HD इमेज तयार: ${pages[0].width} × ${pages[0].height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
   $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); markStep(3); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
   $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); markStep(3); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
   $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); markStep(3); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });

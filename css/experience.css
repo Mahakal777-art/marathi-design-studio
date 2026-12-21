@@ -551,3 +551,17 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 @media(max-width:420px){.order-section{padding-inline:4px}.order-card{padding:15px}.order-qr img{width:128px;height:128px}}
 
 .order-section .btn{text-decoration:none}
+
+/* Biodata studio: custom rows, shared style panel, section pagination */
+.bd-custom-box,.bd-style-panel{margin:14px 0;padding:14px;border:1px solid var(--line,#ddd);border-radius:14px;background:#fffaf2}
+.bd-custom-box h3,.bd-style-panel h3{margin:0 0 4px;font-size:15px;color:var(--indigo,#3d3a8c)}
+.bd-custom-box .hint,.bd-style-panel .hint{margin:0 0 10px}
+.bd-custom-box .btn{margin-top:8px}
+.bd-custom-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.bd-custom-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.bd-custom-item small{color:var(--muted,#667);font-size:11px;font-weight:700}
+.bd-custom-item .btn{flex:0 0 auto}
+.bd-page-nav{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0;font-size:13px;font-weight:700;color:var(--indigo,#3d3a8c)}
+.bd-page-nav[hidden]{display:none}
+@media(max-width:640px){.bd-custom-item{align-items:flex-start;flex-direction:column}.bd-page-nav{flex-wrap:wrap}.bd-custom-box .row3{grid-template-columns:1fr 1fr}.bd-custom-box .row3 .field:nth-child(3){grid-column:1/-1}.bd-style-panel .row3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{#printArea img{break-after:page;page-break-after:always}#printArea img:last-child{break-after:auto;page-break-after:auto}}

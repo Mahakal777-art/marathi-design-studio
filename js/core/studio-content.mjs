@@ -61,52 +61,160 @@ function makeQuote(project) {
   return layers;
 }
 
+export const BIODATA_SECTIONS = Object.freeze([
+  { id: "personal", label: "वैयक्तिक" },
+  { id: "education", label: "शिक्षण-नोकरी" },
+  { id: "family", label: "कुटुंब" },
+  { id: "contact", label: "संपर्क" }
+]);
+const BIODATA_SECTION_IDS = BIODATA_SECTIONS.map((section) => section.id);
+export const BIODATA_STYLE_DEFAULTS = Object.freeze({
+  headingColor: "#b23a00", labelColor: "#8a5a00", valueColor: "#2a1a0e", borderColor: "#c9962d", font: "Noto Sans Devanagari", fontSize: 23
+});
+const BIODATA_FONT_FAMILIES = {
+  "Tiro Devanagari Marathi": '"Tiro Devanagari Marathi", serif',
+  "Rozha One": '"Rozha One", serif',
+  "Yatra One": '"Yatra One", serif',
+  "Kalam": '"Kalam", cursive',
+  "Noto Sans Devanagari": '"Noto Sans Devanagari", sans-serif'
+};
+function biodataFontFamily(font) {
+  return BIODATA_FONT_FAMILIES[font] || BIODATA_FONT_FAMILIES[BIODATA_STYLE_DEFAULTS.font];
+}
+export function getBiodataStyle(project) {
+  const raw = project?.content?.state?.bd?.style || {};
+  const hex = (value, fallback) => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : fallback;
+  const size = Number(raw.fontSize);
+  return {
+    headingColor: hex(raw.headingColor, BIODATA_STYLE_DEFAULTS.headingColor),
+    labelColor: hex(raw.labelColor, BIODATA_STYLE_DEFAULTS.labelColor),
+    valueColor: hex(raw.valueColor, BIODATA_STYLE_DEFAULTS.valueColor),
+    borderColor: hex(raw.borderColor, BIODATA_STYLE_DEFAULTS.borderColor),
+    font: BIODATA_FONT_FAMILIES[raw.font] ? raw.font : BIODATA_STYLE_DEFAULTS.font,
+    fontSize: Number.isFinite(size) && size >= 14 && size <= 40 ? Math.round(size) : BIODATA_STYLE_DEFAULTS.fontSize
+  };
+}
 const BIODATA_ROWS = [
-  ["जन्मतारीख", "bdDob"], ["जन्मवेळ", "bdTob"], ["जन्मठिकाण", "bdPob"], ["उंची", "bdHeight"], ["रक्तगट", "bdBlood"],
-  ["वर्ण", "bdComplexion"], ["शिक्षण", "bdEdu"], ["नोकरी / व्यवसाय", "bdJob"], ["वार्षिक उत्पन्न", "bdIncome"], ["जात / पोटजात", "bdCaste"],
-  ["गोत्र", "bdGotra"], ["कुलदैवत", "bdKul"], ["राशी / नक्षत्र", "bdRashi"], ["मंगळ", "bdMangal"], ["देवक", "bdDevak"],
-  ["वडिलांचे नाव व व्यवसाय", "bdFather"], ["आईचे नाव", "bdMother"], ["भावंडे", "bdSiblings"], ["मामाचे नाव व गाव", "bdMama"],
-  ["पत्ता", "bdAddress"], ["संपर्क क्रमांक", "bdPhone"], ["अपेक्षा", "bdExpect"]
+  ["जन्मतारीख", "bdDob", "personal"], ["जन्मवेळ", "bdTob", "personal"], ["जन्मठिकाण", "bdPob", "personal"], ["उंची", "bdHeight", "personal"],
+  ["रक्तगट", "bdBlood", "personal"], ["वर्ण", "bdComplexion", "personal"], ["वैवाहिक स्थिती", "bdMarital", "personal"], ["नाडी", "bdNadi", "personal"],
+  ["गण", "bdGan", "personal"], ["चरण", "bdCharan", "personal"], ["आहार", "bdAhar", "personal"], ["जात / पोटजात", "bdCaste", "personal"],
+  ["गोत्र", "bdGotra", "personal"], ["कुलदैवत", "bdKul", "personal"], ["राशी / नक्षत्र", "bdRashi", "personal"], ["मंगळ", "bdMangal", "personal"], ["देवक", "bdDevak", "personal"],
+  ["शिक्षण", "bdEdu", "education"], ["नोकरी / व्यवसाय", "bdJob", "education"], ["नोकरीचे ठिकाण", "bdJobPlace", "education"], ["वार्षिक उत्पन्न", "bdIncome", "education"],
+  ["शेती/मालमत्ता", "bdProperty", "education"], ["छंद", "bdHobby", "education"],
+  ["वडिलांचे नाव व व्यवसाय", "bdFather", "family"], ["आईचे नाव", "bdMother", "family"], ["भावंडे", "bdSiblings", "family"], ["मामाचे नाव व गाव", "bdMama", "family"],
+  ["काका", "bdKaka", "family"], ["आत्या", "bdAatya", "family"], ["मावशी", "bdMavshi", "family"], ["अपेक्षा", "bdExpect", "family"],
+  ["मूळ गाव", "bdNative", "contact"], ["पत्ता", "bdAddress", "contact"], ["संपर्क क्रमांक", "bdPhone", "contact"]
 ];
+function biodataMarathiDigits(value) { return String(value).replace(/\d/g, (digit) => "०१२३४५६७८९"[Number(digit)]); }
+function biodataGlyphWidth(character, fontSize) {
+  if (character === " ") return fontSize * 0.3;
+  if (/[\u0900-\u097F]/.test(character)) return fontSize * 0.58;
+  if (/[A-Z]/.test(character)) return fontSize * 0.64;
+  if (/[a-z0-9]/.test(character)) return fontSize * 0.52;
+  return fontSize * 0.42;
+}
+function biodataWrapLines(text, maxWidth, fontSize) {
+  const lines = [];
+  for (const paragraph of String(text || "").split(/\r?\n/)) {
+    if (!paragraph.trim()) { lines.push(""); continue; }
+    let line = "", width = 0;
+    for (const character of paragraph) {
+      const charWidth = biodataGlyphWidth(character, fontSize);
+      if (line && width + charWidth > maxWidth) { lines.push(line); line = character === " " ? "" : character; width = character === " " ? 0 : charWidth; }
+      else { line += character; width += charWidth; }
+    }
+    lines.push(line);
+  }
+  return lines.length ? lines : [""];
+}
+function withBiodataPage(layer, page) { layer.page = page; return layer; }
 function makeBiodata(project) {
-  const { width: w, height: h } = project.document.size, form = project.content.form, state = project.content.state;
+  const { width: w, height: h } = project.document.size, form = project.content.form || {}, state = project.content.state || {};
+  const style = getBiodataStyle(project);
+  const fontFamily = biodataFontFamily(style.font);
+  const rowFontSize = style.fontSize;
   const hasPhoto = !!project.content.assetIds?.bd;
-  const photoShape = state.bd.shape === "circle" ? "circle" : "rect";
+  const photoShape = state.bd?.shape === "circle" ? "circle" : "rect";
   const photoTop = 210;
   const photoWidth = photoShape === "circle" ? 170 : 190;
   const photoHeight = photoShape === "circle" ? 170 : 230;
   const nameY = hasPhoto ? photoTop + photoHeight + 36 : 245;
   const nameH = 64;
-  const layers = [
-    panel("biodata-paper", "बायोडाटा कागद", 55, 55, w - 110, h - 110, "rgba(255,253,245,.94)", "#c9962d", 24, 1),
-    t("biodata-header", "मंगलाचरण", form.bdHeader || state.bd.header, 100, 100, w - 200, 56,
-      { contentKey: "form.bdHeader", fill: "#b23a00", fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: 34, align: "center", fontWeight: 700 }),
-    t("biodata-gender", "वर / वधू", state.bd.gender === "वधू" || form.bdGender === "वधू" ? "वधू परिचय" : "वर परिचय", 100, 155, w - 200, 52,
-      { contentKey: "state.bd.genderLabel", fill: "#8a5a00", fontFamily: '"Rozha One", serif', fontSize: 30, align: "center" }),
-    photoLayer(project, "bd", { x: (w - photoWidth) / 2, y: photoTop, width: photoWidth, height: photoHeight }, { shape: photoShape, zoomState: state.bd, name: "बायोडाटा फोटो" }),
-    t("biodata-name", "पूर्ण नाव", form.bdName || "पूर्ण नाव", 130, nameY, w - 260, nameH,
-      { contentKey: "form.bdName", fill: "#2a1a0e", fontFamily: project.design.font, fontSize: 44, align: "center", fontWeight: 800 })
-  ];
-  let y = nameY + nameH + 20;
+  const pageLimit = h - 150;
   const xLabel = 105, xValue = 430, labelW = 300, valueW = w - xValue - 95;
-  const baseFont = h > 1800 ? 26 : 23;
-  const populated = BIODATA_ROWS.map(([label, key]) => ({ label, key, val: String(form[key] || "") })).filter((row) => row.val.trim());
-  const estimates = populated.map(({ val }) => Math.max(1, Math.ceil([...val].length / Math.max(16, Math.floor(valueW / (baseFont * .95))))));
-  const estimatedTotal = estimates.reduce((sum, lines) => sum + Math.max(43, lines * baseFont * 1.35 + 8) + 3, 0);
-  const available = Math.max(300, h - 180 - y);
-  const scale = estimatedTotal > available ? Math.max(.68, available / estimatedTotal) : 1;
-  const fontSize = Math.max(16, Math.floor(baseFont * scale));
-  for (const { label, key, val } of populated) {
-    const estimatedLines = Math.max(1, Math.ceil([...val].length / Math.max(16, Math.floor(valueW / (fontSize * .95)))));
-    const rowH = Math.max(38, estimatedLines * fontSize * 1.45 + 8);
-    layers.push(t(`biodata-label-${key}`, label, label, xLabel, y, labelW, rowH,
-      { fill: "#8a5a00", fontSize, fontWeight: 650 }));
-    layers.push(t(`biodata-value-${key}`, label, val, xValue, y, valueW, rowH,
-      { contentKey: `form.${key}`, fill: "#2a1a0e", fontSize, fontWeight: 500 }));
-    y += rowH + 3;
+  const customRows = (Array.isArray(project.content.customRows) ? project.content.customRows : []).map((row, index) => {
+    const section = BIODATA_SECTION_IDS.includes(row?.section) ? row.section : "personal";
+    return {
+      id: "custom-" + (row?.id || String(index)),
+      label: String(row?.label || "").trim() || "अतिरिक्त माहिती",
+      value: String(row?.value || ""),
+      section,
+      isCustom: true
+    };
+  }).filter((row) => row.value.trim());
+  const populated = BIODATA_ROWS.map(([label, key, section]) => ({ id: key, label, value: String(form[key] || ""), section, isCustom: false }))
+    .filter((row) => row.value.trim()).concat(customRows);
+  for (const row of populated) {
+    const labelLines = biodataWrapLines(row.label, labelW, rowFontSize);
+    const valueLines = biodataWrapLines(row.value, valueW, rowFontSize);
+    row.height = Math.max(40, Math.max(labelLines.length, valueLines.length) * rowFontSize * 1.42 + 10);
   }
-  layers.push(t("biodata-footer", "बायोडाटा सजावट", "❦ ═══ ✦ ═══ ❦", 100, h - 115, w - 200, 45,
-    { fill: "#8a5a00", fontFamily: '"Tiro Devanagari Marathi", serif', fontSize: 24, align: "center" }));
+  const firstPageY = nameY + nameH + 18;
+  const pagesData = [{ index: 0, startY: firstPageY, y: firstPageY, items: [], lastSection: null }];
+  let current = pagesData[0];
+  const newPage = () => { current = { index: pagesData.length, startY: 220, y: 220, items: [], lastSection: null }; pagesData.push(current); };
+  for (const section of BIODATA_SECTIONS) {
+    const rows = populated.filter((row) => row.section === section.id);
+    for (const row of rows) {
+      let needHeading = current.lastSection !== section.id;
+      let needed = (needHeading ? 46 : 0) + row.height;
+      if (current.y + needed > pageLimit) {
+        if (current.items.length > 0 || current.index === 0) newPage();
+      }
+      needHeading = current.lastSection !== section.id;
+      if (needHeading) { current.items.push({ type: "section", section }); current.y += 46; current.lastSection = section.id; }
+      current.items.push({ type: "row", row }); current.y += row.height + 4;
+    }
+  }
+  const layers = [];
+  for (const pageData of pagesData) {
+    const p = pageData.index;
+    layers.push(withBiodataPage(panel(p === 0 ? "biodata-paper" : `biodata-paper-${p + 1}`, "बायोडाटा कागद", 55, 55, w - 110, h - 110, "rgba(255,253,245,.94)", style.borderColor, 24, 1), p));
+    if (p === 0) {
+      layers.push(withBiodataPage(t("biodata-header", "मंगलाचरण", form.bdHeader || state.bd?.header || "॥ श्री गणेशाय नमः ॥", 100, 100, w - 200, 56,
+        { contentKey: "form.bdHeader", fill: style.headingColor, fontFamily, fontSize: Math.max(24, rowFontSize + 10), align: "center", fontWeight: 700 }), 0));
+      layers.push(withBiodataPage(t("biodata-gender", "वर / वधू", state.bd?.gender === "वधू" || form.bdGender === "वधू" ? "वधू परिचय" : "वर परिचय", 100, 155, w - 200, 52,
+        { contentKey: "state.bd.genderLabel", fill: style.headingColor, fontFamily, fontSize: Math.max(22, rowFontSize + 6), align: "center", fontWeight: 700 }), 0));
+      layers.push(withBiodataPage(photoLayer(project, "bd", { x: (w - photoWidth) / 2, y: photoTop, width: photoWidth, height: photoHeight }, { shape: photoShape, zoomState: state.bd || {}, name: "बायोडाटा फोटो" }), 0));
+      layers.push(withBiodataPage(t("biodata-name", "पूर्ण नाव", form.bdName || "पूर्ण नाव", 130, nameY, w - 260, nameH,
+        { contentKey: "form.bdName", fill: style.headingColor, fontFamily, fontSize: Math.max(32, rowFontSize + 17), align: "center", fontWeight: 800 }), 0));
+    } else {
+      layers.push(withBiodataPage(t(`biodata-continued-${p + 1}`, "बायोडाटा पान", `बायोडाटा · पान ${biodataMarathiDigits(p + 1)}`, 100, 95, w - 200, 52,
+        { fill: style.headingColor, fontFamily, fontSize: Math.max(24, rowFontSize + 8), align: "center", fontWeight: 800 }), p));
+      if (String(form.bdName || "").trim()) layers.push(withBiodataPage(t(`biodata-name-cont-${p + 1}`, "पूर्ण नाव", form.bdName, 130, 152, w - 260, 52,
+        { contentKey: "form.bdName", fill: style.headingColor, fontFamily, fontSize: Math.max(26, rowFontSize + 7), align: "center", fontWeight: 750 }), p));
+    }
+    let y = pageData.startY;
+    for (const item of pageData.items) {
+      if (item.type === "section") {
+        layers.push(withBiodataPage(t(`biodata-section-${item.section.id}-${p + 1}`, item.section.label, item.section.label, 105, y + 2, w - 210, 38,
+          { fill: style.headingColor, fontFamily, fontSize: Math.max(20, rowFontSize + 4), fontWeight: 800 }), p));
+        y += 46;
+      } else {
+        const row = item.row;
+        layers.push(withBiodataPage(t(`biodata-label-${row.id}`, row.label, row.label, xLabel, y, labelW, row.height,
+          { fill: style.labelColor, fontFamily, fontSize: rowFontSize, fontWeight: 650, lineHeight: 1.42 }), p));
+        layers.push(withBiodataPage(t(`biodata-value-${row.id}`, row.label, row.value, xValue, y, valueW, row.height,
+          { contentKey: row.isCustom ? null : `form.${row.id}`, fill: style.valueColor, fontFamily, fontSize: rowFontSize, fontWeight: 500, lineHeight: 1.42 }), p));
+        y += row.height + 4;
+      }
+    }
+    layers.push(withBiodataPage(t(p === 0 ? "biodata-footer" : `biodata-footer-${p + 1}`, "बायोडाटा सजावट", "❦ ═══ ✦ ═══ ❦", 100, h - 115, w - 200, 45,
+      { fill: style.headingColor, fontFamily, fontSize: Math.max(18, rowFontSize + 1), align: "center" }), p));
+  }
+  project.content.state ||= {};
+  project.content.state.bd ||= {};
+  project.content.state.bd.pageCount = pagesData.length;
   return layers;
 }
 
@@ -242,9 +350,15 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
       }
     }
     if (forceStyle) for (const [key, oldValue] of Object.entries(forceStyle)) if (fresh[key] !== undefined && merged[key] === oldValue) merged[key] = fresh[key];
-    // Template layers follow the generated layout (rows move when fields are added)
-    // unless the user moved or resized this layer by hand.
-    if (!old.userMoved && !merged.userMoved && !keepOwnBox) { merged.x = fresh.x; merged.y = fresh.y; merged.width = fresh.width; merged.height = fresh.height; }
+    if (project.studioId === "biodata") {
+      // Biodata uses one shared style panel and automatic section pagination.
+      // Generated layers always take fresh geometry, page assignment and style so
+      // older per-layer edits cannot override the panel or overlap rows.
+      for (const key of ["x", "y", "width", "height", "page", "fill", "fontSize", "minFontSize", "fontFamily", "fontWeight", "lineHeight", "align", "shadow", "stroke", "strokeWidth", "radius"]) {
+        if (fresh[key] !== undefined) merged[key] = fresh[key];
+      }
+      if (fresh.page === undefined) merged.page = 0;
+    } else if (!old.userMoved && !merged.userMoved && !keepOwnBox) { merged.x = fresh.x; merged.y = fresh.y; merged.width = fresh.width; merged.height = fresh.height; }
     if (fresh.type === "text") {
       // A template text layer starts hidden while empty. Show it as soon as it has text,
       // unless the user hid it on purpose.

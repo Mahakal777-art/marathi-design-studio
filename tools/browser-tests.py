@@ -448,7 +448,7 @@ def main():
                 page.locator("#btnNewProject").click()
                 page.wait_for_timeout(800)
             studios = {"quote": "#view-quote", "biodata": "#view-biodata", "invite": "#view-invite", "business": "#view-business"}
-            non_poster_fields = {"bizTemplatePack", "offerExpiryDate", "bizHours"}
+            non_poster_fields = {"bizTemplatePack", "offerExpiryDate", "bizHours", "bdCustomSection", "bdCustomLabel", "bdCustomValue"}
             checked = 0
             for tab, root in studios.items():
                 page.locator(f'.tabs [data-tab="{tab}"]').click()

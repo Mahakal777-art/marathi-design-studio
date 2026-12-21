@@ -4,7 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createStudioProject, syncStudioLayers, STUDIO_IDS } from "../js/core/studio-content.mjs";
+import { createStudioProject, syncStudioLayers, getBiodataStyle, STUDIO_IDS } from "../js/core/studio-content.mjs";
 import { createProjectForStudio } from "../js/studios/registry.mjs";
 import { validateProject, upgradeProject, createTextLayer, CANVAS_PRESETS } from "../js/core/project-model.mjs";
 import { ProjectHistory } from "../js/core/history.mjs";
@@ -83,7 +83,7 @@ test("legacy catalog preserves all category and control counts", () => {
   assert.equal(Object.keys(QUOTES).length, 12);
   assert.equal(Object.keys(INV).length, 8);
   assert.equal(Object.keys(BIZ).length, 8);
-  assert.equal(BD_IDS.length, 25);
+  assert.equal(BD_IDS.length, 37);
   assert.equal(INV_IDS.length, 10);
   assert.equal(BIZ_IDS.length, 10);
   assert.equal(TEXT_COLORS.length, 8);
@@ -472,7 +472,7 @@ test("every service-worker precache entry resolves to a real static application 
   const galleryModulePath = galleryModuleUrl.split("?", 1)[0];
   assert.ok(assets.includes(galleryModulePath), "poster gallery module path must be precached");
   assert.match(sw, /cache\.match\(request,\s*\{\s*ignoreSearch:\s*true\s*\}\)/, "versioned static URLs must fall back to the precache key without a query string");
-  assert.match(sw, /v31-custom-orders-checkout/, "query matching changes must activate a fresh offline cache");
+  assert.match(sw, /v32-biodata-studio/, "query matching changes must activate a fresh offline cache");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
     const path = asset === "/" ? "index.html" : asset.replace(/^\//, "").split("?", 1)[0];
@@ -564,7 +564,7 @@ test("service worker bootstrap runs independently of app module initialization",
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   assert.ok(html.includes('<script src="/js/register-sw.js?v=22" defer></script>'));
-  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=27">'));
+  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=28">'));
   assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })'));
   assert.ok(bootstrap.includes('sw-bootstrap-loaded'));
   assert.ok(bootstrap.includes('sw-register-complete'));
@@ -654,4 +654,51 @@ test("mutable app modules and styles are revalidated instead of held stale for a
   assert.ok(headers.includes("/css/*\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/js/register-sw.js\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/sw.js\n  Cache-Control: no-cache, must-revalidate"));
+});
+
+test("biodata studio supports optional fields, 10 custom section rows, shared style and A4 page continuation", () => {
+  const optional = {
+    bdMarital: "अविवाहित", bdNadi: "अनुलोम", bdGan: "देव", bdCharan: "प्रथम", bdAhar: "शाकाहारी",
+    bdJobPlace: "पुणे", bdNative: "सातारा", bdKaka: "श्री. दादा पाटील", bdAatya: "सौ. मंगल कुलकर्णी",
+    bdMavshi: "सौ. शालन तांबे", bdProperty: "शेती २ एकर, घर", bdHobby: "वाचन, प्रवास, छायाचित्रण"
+  };
+  const longText = "ही खूप लांब मराठी माहिती आहे जी आपोआप गुंडाळली पाहिजे आणि पुढील ओळीत तसेच गरज पडल्यास दुसऱ्या पानावर जावी. ".repeat(2);
+  const project = createStudioProject("biodata", { form: { ...BD_SAMPLE, ...optional } });
+  project.content.customRows = Array.from({ length: 10 }, (_, index) => ({
+    id: `row-${index}`, label: `अतिरिक्त माहिती ${index + 1}`, value: `${longText} नोंद ${index + 1}.`,
+    section: ["personal", "education", "family", "contact"][index % 4]
+  }));
+  project.content.state.bd.style = { headingColor: "#123456", labelColor: "#234567", valueColor: "#345678", borderColor: "#456789", font: "Rozha One", fontSize: 26 };
+  syncStudioLayers(project);
+  const style = getBiodataStyle(project);
+  const layers = project.document.layers;
+  const pageCount = project.content.state.bd.pageCount;
+  assert.ok(pageCount >= 2, "long biodata must continue to a second A4 page");
+  assert.equal(new Set(layers.map((layer) => layer.id)).size, layers.length, "biodata pages must not duplicate layer IDs");
+  const labelRows = layers.filter((layer) => layer.id.startsWith("biodata-label-"));
+  const valueRows = layers.filter((layer) => layer.id.startsWith("biodata-value-"));
+  assert.ok(labelRows.some((layer) => layer.id === "biodata-label-custom-row-9"), "custom row label missing");
+  assert.ok(valueRows.some((layer) => layer.id === "biodata-value-custom-row-9" && layer.text.includes("नोंद 10")), "custom row value missing");
+  for (const layer of [...labelRows, ...valueRows]) {
+    assert.ok(layer.page >= 0 && layer.page < pageCount, `row ${layer.id} has invalid page`);
+    assert.ok(layer.y >= 55 && layer.y + layer.height <= 1604, `row ${layer.id} crosses the A4 page limit`);
+    assert.ok(layer.fontSize === 26 && layer.fontFamily.includes("Rozha One"), `row ${layer.id} did not take the shared font/size`);
+  }
+  assert.ok(labelRows.every((layer) => layer.fill === style.labelColor));
+  assert.ok(valueRows.every((layer) => layer.fill === style.valueColor));
+  assert.ok(layers.filter((layer) => layer.id.startsWith("biodata-paper")).every((layer) => layer.stroke === style.borderColor));
+  assert.ok(layers.filter((layer) => /biodata-(header|gender|name|section-|continued)/.test(layer.id)).every((layer) => layer.fill === style.headingColor));
+  // Empty fields are not printed.
+  const sparse = createStudioProject("biodata", { form: { bdName: "फक्त नाव", bdNadi: "" } });
+  sparse.content.customRows = [{ id: "empty", label: "रिकामी", value: "   ", section: "personal" }];
+  syncStudioLayers(sparse);
+  assert.equal(sparse.document.layers.some((layer) => layer.id === "biodata-value-bdNadi"), false);
+  assert.equal(sparse.document.layers.some((layer) => layer.id === "biodata-value-custom-empty"), false);
+  // Older saved biodata without customRows/style keeps working with safe defaults.
+  const legacySaved = upgradeProject(createStudioProject("biodata", { form: { bdName: "जुने नाव", bdMarried: "नाही" } }));
+  delete legacySaved.content.customRows; delete legacySaved.content.state.bd.style;
+  syncStudioLayers(legacySaved);
+  assert.equal(legacySaved.content.form.bdName, "जुने नाव");
+  assert.equal(getBiodataStyle(legacySaved).fontSize, 23);
+  assert.equal(legacySaved.document.layers.some((layer) => layer.id === "biodata-name" && layer.text === "जुने नाव"), true);
 });

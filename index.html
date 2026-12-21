@@ -255,6 +255,51 @@
               <div class="field"><label>संपर्क क्रमांक</label><input type="tel" id="bdPhone" placeholder="98xxxxxx00"></div>
               <div class="field"><label>अपेक्षा (ऐच्छिक)</label><input type="text" id="bdExpect" placeholder="सुशिक्षित, नोकरी करणारी"></div>
             </div>
+            <div class="row3">
+              <div class="field"><label>वैवाहिक स्थिती</label><input type="text" id="bdMarital" placeholder="अविवाहित / विवाहित"></div>
+              <div class="field"><label>नाडी</label><input type="text" id="bdNadi" placeholder="अनुलोम / कूल"></div>
+              <div class="field"><label>गण</label><input type="text" id="bdGan" placeholder="देव / मानव"></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>चरण</label><input type="text" id="bdCharan" placeholder="प्रथम / द्वितीय"></div>
+              <div class="field"><label>आहार</label><input type="text" id="bdAhar" placeholder="शाकाहारी / उपवास"></div>
+              <div class="field"><label>नोकरीचे ठिकाण</label><input type="text" id="bdJobPlace" placeholder="पुणे / मुंबई"></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>मूळ गाव</label><input type="text" id="bdNative" placeholder="सातारा"></div>
+              <div class="field"><label>काका</label><input type="text" id="bdKaka" placeholder="नाव व व्यवसाय"></div>
+              <div class="field"><label>आत्या</label><input type="text" id="bdAatya" placeholder="नाव व गाव"></div>
+            </div>
+            <div class="row3">
+              <div class="field"><label>मावशी</label><input type="text" id="bdMavshi" placeholder="नाव व गाव"></div>
+              <div class="field"><label>शेती/मालमत्ता</label><input type="text" id="bdProperty" placeholder="शेती, जमीन, घर"></div>
+              <div class="field"><label>छंद</label><input type="text" id="bdHobby" placeholder="वाचन, प्रवास, खेळ"></div>
+            </div>
+            <div class="bd-custom-box">
+              <h3>अतिरिक्त माहिती जोडा</h3>
+              <p class="hint">विभाग निवडा आणि लेबल व माहिती लिहा. नवीन ओळ आपोआप त्याच विभागात आणि त्याच शैलीत जोडली जाईल.</p>
+              <div class="row3">
+                <div class="field"><label for="bdCustomSection">विभाग</label><select id="bdCustomSection"><option value="personal">वैयक्तिक</option><option value="education">शिक्षण-नोकरी</option><option value="family">कुटुंब</option><option value="contact">संपर्क</option></select></div>
+                <div class="field"><label for="bdCustomLabel">लेबल</label><input type="text" id="bdCustomLabel" placeholder="उदा. मामा" maxlength="60"></div>
+                <div class="field"><label for="bdCustomValue">माहिती</label><input type="text" id="bdCustomValue" placeholder="उदा. श्री. अनिल पाटील, सातारा" maxlength="400"></div>
+              </div>
+              <button class="btn btn-outline btn-sm" id="bdAddCustomRow" type="button">+ माहिती जोडा</button>
+              <ul class="bd-custom-list" id="bdCustomRows" aria-live="polite"></ul>
+            </div>
+            <div class="bd-style-panel" id="bdStylePanel">
+              <h3>बायोडाटा शैली</h3>
+              <p class="hint">हे रंग, फॉन्ट आकार सर्व नोंदींना आणि नवीन जोडलेल्या ओळींना लागू होतात.</p>
+              <div class="row3">
+                <div class="field"><label for="bdHeadingColor">शीर्षक रंग</label><input type="color" id="bdHeadingColor" value="#b23a00"></div>
+                <div class="field"><label for="bdLabelColor">लेबल रंग</label><input type="color" id="bdLabelColor" value="#8a5a00"></div>
+                <div class="field"><label for="bdValueColor">माहिती रंग</label><input type="color" id="bdValueColor" value="#2a1a0e"></div>
+              </div>
+              <div class="row3">
+                <div class="field"><label for="bdBorderColor">चौकट रंग</label><input type="color" id="bdBorderColor" value="#c9962d"></div>
+                <div class="field"><label for="bdFont">फॉन्ट</label><select id="bdFont"><option value="Noto Sans Devanagari">आधुनिक</option><option value="Tiro Devanagari Marathi">पारंपरिक</option><option value="Rozha One">शाही</option><option value="Yatra One">उत्सवी</option><option value="Kalam">हस्ताक्षर</option></select></div>
+                <div class="field"><label for="bdTextSize">मजकूर आकार</label><input type="number" id="bdTextSize" min="14" max="40" step="1" value="23"></div>
+              </div>
+            </div>
             <div class="field"><label>फोटो</label>
               <div class="upload" id="bdPhotoBox"><input type="file" accept="image/*" id="bdPhoto"><span id="bdPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
               <div class="up-actions"><button class="btn btn-outline btn-sm" id="bdPhotoRemove" style="display:none">फोटो काढा</button>
@@ -411,6 +456,11 @@
           <div class="seg" id="sizeSeg"><button class="active" data-s="square">चौरस 1:1</button><button data-s="story">WhatsApp स्टेटस 9:16</button></div>
         </div>
         <div class="canvas-box"><canvas id="preview" width="1080" height="1080" aria-label="कार्ड प्रिव्ह्यू"></canvas></div>
+        <div class="bd-page-nav" id="bdPageNav" hidden>
+          <button class="btn btn-outline btn-sm" id="bdPrevPage" type="button">‹ मागील पान</button>
+          <span id="bdPageLabel" aria-live="polite">पान १ / १</span>
+          <button class="btn btn-outline btn-sm" id="bdNextPage" type="button">पुढील पान ›</button>
+        </div>
         <div class="format-advanced"><label for="advancedSizeSelect">डिझाईनचा आकार</label><select id="advancedSizeSelect"><option value="square">चौरस · 1080 × 1080</option><option value="story">स्टेटस · 1080 × 1920</option><option value="portrait">पोर्ट्रेट · 1080 × 1350</option><option value="a4">A4 · 1240 × 1754</option></select><button class="btn btn-outline btn-sm" id="cropModeToggle" type="button" aria-pressed="false">फोटोची जागा बदला</button></div>
         <div class="actions">
           <button class="btn btn-indigo" id="btnDownload">⬇️ HD डाउनलोड करा</button>
@@ -497,6 +547,6 @@
 
 
 <script src="/js/register-sw.js?v=22" defer></script>
-<script type="module" src="/js/app.mjs?v=27"></script>
+<script type="module" src="/js/app.mjs?v=28"></script>
 </body>
 </html>
