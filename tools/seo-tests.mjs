@@ -70,7 +70,7 @@ test("homepage has a single descriptive Marathi H1 and truthful site/application
   assert.ok(html.includes('lang="mr"') || html.includes("lang='mr'"));
   assert.equal(canonical(html), origin + "/");
   assert.equal(h1s.length, 1);
-  assert.equal(markupText(h1s[0][1]), "मराठी पोस्टर, निमंत्रण पत्रिका आणि लग्न बायोडाटा तयार करा मोफत डिझाईन स्टुडिओमध्ये.");
+  assert.equal(markupText(h1s[0]), "मराठी पोस्टर, निमंत्रण पत्रिका आणि लग्न बायोडाटा तयार करा मोफत डिझाईन स्टुडिओमध्ये.");
   assert.ok(html.includes('<meta name="robots" content="index, follow">'));
   assert.ok(html.includes('<meta property="og:title" content="' + title + '">'));
   assert.ok(html.includes('<meta property="og:description" content="' + description + '">'));
@@ -116,7 +116,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     const descriptionTag = meta(html, "name", "description");
     const description = tagAttribute(descriptionTag, "content");
     const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
-    const h1 = markupText(h1s[0]?.[1] || "");
+    const h1 = markupText(h1s[0] || "");
     const url = origin + "/guides/" + guide.slug;
 
     assert.ok(title, guide.slug + " must have a title");

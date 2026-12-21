@@ -575,7 +575,7 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `tools/model3-tests.mjs:1038` | `fetch(` | SAFE | Unit test "open payment orders get a unique 1-99 paise suffix and a 24h order window" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:1055` | `fetch(` | SAFE | Unit test "exhausted paise suffix pool fails closed with a friendly bilingual message" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:1076` | `fetch(` | SAFE | Unit test "public order status maps pending, submitted, late-payable, approved and rejected with reason" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
-| `tools/verify.mjs:299` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
+| `tools/verify.mjs:313` | `fetch(` | SAFE | CI verifier fetches only http://127.0.0.1:<ephemeral-port> from its own local static test server. | Info |
 | `worker/src/index.mjs:111` | `fetch(` | SAFE | Telegram notification posts only to the fixed api.telegram.org sendMessage endpoint with env-configured token/chat; failure is fail-open and never changes payment state. | Low |
 | `worker/src/index.mjs:428` | `fetch(` | SAFE | Uses the configured Cloudflare ASSETS binding after Worker URL/path normalization; not arbitrary external fetch. | Low |
 | `worker/src/index.mjs:460` | `fetch(` | SAFE | Embedded owner-console helper calls fixed same-origin /api/admin/* paths; response values rendered with textContent/DOM nodes. | Medium |
