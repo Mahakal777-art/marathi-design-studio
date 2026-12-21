@@ -569,3 +569,7 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 .footer-contact{margin:10px 0 0;line-height:1.8;font-size:12px;overflow-wrap:anywhere}
 .footer-contact a,.order-contact a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .order-contact{margin-top:8px}
+
+.order-sample-wrap{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;border:1px solid #eadcc2;border-radius:12px;background:#f7efdf}
+.order-sample{display:block;width:100%;height:100%;object-fit:contain}
+.order-sample-tag{position:absolute;top:8px;left:8px;padding:4px 10px;border:1px solid #3d2a0d66;border-radius:999px;background:#f2c14e;color:#2a1a0e;font-size:12px;font-weight:900;line-height:1.3}
