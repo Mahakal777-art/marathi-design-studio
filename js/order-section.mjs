@@ -21,17 +21,33 @@ export function initOrderSection(root = document) {
 
   const paymentPanel = root.querySelector("#custom-order-payment");
   const closePanel = root.querySelector("#orderPanelClose");
+  const orderLinks = [...root.querySelectorAll(".order-wa[data-order-id]")];
+  let selectedOfferId = "";
+  let lastTrigger = null;
+
   if (paymentPanel) paymentPanel.hidden = true;
-  const setPanelOpen = (open) => {
-    if (paymentPanel) paymentPanel.hidden = !open;
-    for (const item of root.querySelectorAll(".order-wa[data-order-id]")) {
-      item.setAttribute("aria-expanded", String(open && item.dataset.orderId === selectedOfferId));
+
+  const setExpanded = (open, offerId = selectedOfferId) => {
+    for (const item of orderLinks) {
+      item.setAttribute("aria-expanded", String(open && item.dataset.orderId === offerId));
     }
   };
-  let selectedOfferId = "";
-  const showOffer = (offer, link) => {
+
+  const close = () => {
+    if (!paymentPanel || paymentPanel.hidden) return;
+    paymentPanel.hidden = true;
+    document.body.classList.remove("order-modal-open");
+    selectedOfferId = "";
+    setExpanded(false);
+    const trigger = lastTrigger;
+    lastTrigger = null;
+    if (trigger && typeof trigger.focus === "function") trigger.focus();
+  };
+
+  const openOrder = (offer, trigger) => {
     if (!paymentPanel || !offer) return;
     selectedOfferId = offer.id;
+    lastTrigger = trigger || null;
     const title = root.querySelector("#orderSelectedTitle");
     const price = root.querySelector("#orderSelectedPrice");
     const desc = root.querySelector("#orderSelectedDesc");
@@ -43,11 +59,16 @@ export function initOrderSection(root = document) {
     if (wa) {
       if (url) { wa.href = url; wa.hidden = false; } else { wa.removeAttribute("href"); wa.hidden = true; }
     }
-    setPanelOpen(true);
-    if (link) link.setAttribute("aria-expanded", "true");
-    paymentPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setExpanded(true, offer.id);
+    paymentPanel.hidden = false;
+    document.body.classList.add("order-modal-open");
+    requestAnimationFrame(() => {
+      const focusTarget = closePanel || paymentPanel.querySelector("a, button");
+      if (focusTarget) focusTarget.focus();
+    });
   };
-  for (const link of root.querySelectorAll(".order-wa[data-order-id]")) {
+
+  for (const link of orderLinks) {
     const offer = findOffer(link.dataset.orderId);
     const url = offer ? offerWhatsAppUrl(offer) : "";
     if (url) {
@@ -55,17 +76,45 @@ export function initOrderSection(root = document) {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.setAttribute("aria-controls", "custom-order-payment");
+      link.setAttribute("aria-haspopup", "dialog");
       link.setAttribute("aria-expanded", "false");
       link.addEventListener("click", (event) => {
         event.preventDefault();
-        showOffer(offer, link);
+        openOrder(offer, link);
       });
     } else {
       link.removeAttribute("href");
       link.setAttribute("aria-disabled", "true");
     }
   }
-  if (closePanel) closePanel.addEventListener("click", () => { selectedOfferId = ""; setPanelOpen(false); });
+
+  if (closePanel) closePanel.addEventListener("click", close);
+  if (paymentPanel) {
+    paymentPanel.addEventListener("click", (event) => {
+      if (event.target === paymentPanel) close();
+    });
+    paymentPanel.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || paymentPanel.hidden) return;
+      const focusables = [...paymentPanel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter((item) => item.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && paymentPanel && !paymentPanel.hidden) {
+      event.stopPropagation();
+      close();
+    }
+  });
 
   const upiTarget = root.querySelector("#orderUpiId");
   if (upiTarget) upiTarget.textContent = ORDER_CONFIG.upiId;

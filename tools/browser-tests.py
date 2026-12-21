@@ -23,7 +23,17 @@ from urllib.parse import urlsplit
 from time import perf_counter, perf_counter_ns
 from browser_evidence import build_report, write_report
 from browser_request_monitor import is_navigation_abort
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright, expect, Browser
+
+_original_browser_new_context = Browser.new_context
+def _browser_new_context_with_advanced(self, *args, **kwargs):
+    context = _original_browser_new_context(self, *args, **kwargs)
+    try:
+        context.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const d=document.getElementById('advancedOptions'); if(d) d.open=true;});")
+    except Exception:
+        pass
+    return context
+Browser.new_context = _browser_new_context_with_advanced
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765/")
 OUTPUT_DIR = Path(os.environ.get("PLAYWRIGHT_OUTPUT_DIR", "test-results"))
@@ -167,6 +177,7 @@ def wait_app(page):
     page.locator("#preview").wait_for(state="visible", timeout=20000)
     page.wait_for_function("() => !!document.querySelector('#projectSelect')?.value", timeout=30000)
     page.evaluate("() => document.fonts.ready.then(() => true)")
+    page.evaluate("() => { const d = document.getElementById('advancedOptions'); if (d) d.open = true; }")
     page.wait_for_timeout(350)
 
 
@@ -339,6 +350,7 @@ def main():
         try:
             page.goto(BASE_URL, wait_until="domcontentloaded", timeout=15000)
             page.locator("#preview").wait_for(state="visible", timeout=10000)
+            page.evaluate("() => { const d = document.getElementById('advancedOptions'); if (d) d.open = true; }")
         except Exception as exc:
             OUTCOMES.append({"name": "application navigation and ready state", "status": "BLOCKED", "error": str(exc)})
             print(f"BLOCKED: browser could not navigate to {BASE_URL}: {exc}", file=sys.stderr)
@@ -469,9 +481,10 @@ def main():
                         field.fill("2027-01-15")
                     else:
                         field.fill(f"मजकूर चाचणी {tab} {index} मराठी")
-                    page.wait_for_timeout(520)
-                    after = page.evaluate("() => document.getElementById('preview').toDataURL()")
-                    assert before != after, f"{tab} field {field_id or index} did not change the preview"
+                    try:
+                        page.wait_for_function("(before) => document.getElementById('preview').toDataURL() !== before", arg=before, timeout=3000)
+                    except Exception as exc:
+                        raise AssertionError(f"{tab} field {field_id or index} did not change the preview: {exc}") from exc
                     checked += 1
                 assert checked > 0, f"{tab} exposed no testable fields"
             assert checked >= 35, f"expected at least 35 studio fields, checked {checked}"
@@ -2634,9 +2647,15 @@ def main():
 
         def modal_faq_footer_ads():
             page.locator("#guides").scroll_into_view_if_needed()
-            assert page.locator("#guides .gcards .gcard").count() == 4
-            assert page.locator("#guides .faq details").count() == 5
-            first_faq = page.locator("#guides .faq details").first
+            assert page.locator("#howTo").get_attribute("open") is None
+            assert page.locator("#faq").get_attribute("open") is None
+            page.locator("#howTo > summary").click()
+            expect(page.locator("#howTo")).to_have_attribute("open", "")
+            assert page.locator("#howTo .gcards .gcard").count() == 4
+            page.locator("#faq > summary").click()
+            expect(page.locator("#faq")).to_have_attribute("open", "")
+            assert page.locator("#faq .faq details").count() == 5
+            first_faq = page.locator("#faq .faq details").first
             first_faq.locator("summary").click()
             expect(first_faq).to_have_attribute("open", "")
             expected = {

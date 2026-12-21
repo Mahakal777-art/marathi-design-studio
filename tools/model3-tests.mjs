@@ -498,7 +498,7 @@ test("API method inventory is declared once in Worker source",()=>{
 });
 
 test("service worker update and offline fallback are route-safe",()=>{
- assert.match(serviceWorker,/v34-simple-mobile-ui/);
+ assert.match(serviceWorker,/v35-final-polish/);
  assert.ok(serviceWorker.includes('"/posters.html"'));
  assert.ok(serviceWorker.includes('"/css/poster-gallery.css"'));
  assert.ok(serviceWorker.includes('"/js/poster-gallery.mjs"'));

@@ -83,3 +83,12 @@ test("paid offers show clearly labelled sample images and UTR instruction", asyn
   assert.ok(!html.includes("आमची टीम"), "आमची टीम should be replaced with आम्ही");
   assert.ok(html.includes("आम्ही तुमच्यासाठी मराठी डिझाईन बनवून देऊ"));
 });
+
+test("home page keeps pricing and QR out of offer cards and uses a hidden checkout dialog", async () => {
+  const html = await read("index.html");
+  assert.ok(!html.includes('<strong class="order-price"'), "offer cards must not show prices on the home page");
+  assert.ok(!html.includes('class="order-delivery"'), "offer cards must not show delivery lines on the home page");
+  assert.match(html, /id="custom-order-payment"[^>]*hidden/, "payment dialog must be hidden until an order button is clicked");
+  assert.ok(html.includes('role="dialog"'), "checkout must be a dialog");
+  assert.ok(html.includes('aria-modal="true"'), "checkout dialog must be modal");
+});

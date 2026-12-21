@@ -1030,11 +1030,24 @@ function setupInstallPrompt() {
   $("#btnInstall").addEventListener("click", install); $("#btnInstallHdr").addEventListener("click", install);
   if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone && !parseLocal("installDismissed", false)) $("#installBanner").classList.add("show");
 }
+
+function setupPolish() {
+  const top = document.getElementById("toTop");
+  const update = () => {
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    document.body.classList.toggle("is-scrolled", y > 8);
+    if (top) top.classList.toggle("show", y > 520);
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+  top?.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+}
+
 async function boot() {
   if (booted) return; booted = true; bootStage = "DOM setup";
   $("#year").textContent = String(new Date().getFullYear());
   initOrderSection();
-  setupFestivalBanner(); setupInstallPrompt();
+  setupFestivalBanner(); setupInstallPrompt(); setupPolish();
   bootStage = "storage initialization";
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);
   if (storage.mode === "memory") setSaveStatus("या सत्रात बदल जतन होतील; ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत.", "warning");
