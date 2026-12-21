@@ -132,7 +132,6 @@ function makeBiodata(project) {
   const { width: w, height: h } = project.document.size, form = project.content.form || {}, state = project.content.state || {};
   const style = getBiodataStyle(project);
   const fontFamily = biodataFontFamily(style.font);
-  const rowFontSize = style.fontSize;
   const hasPhoto = !!project.content.assetIds?.bd;
   const photoShape = state.bd?.shape === "circle" ? "circle" : "rect";
   const photoTop = 210;
@@ -154,28 +153,67 @@ function makeBiodata(project) {
   }).filter((row) => row.value.trim());
   const populated = BIODATA_ROWS.map(([label, key, section]) => ({ id: key, label, value: String(form[key] || ""), section, isCustom: false }))
     .filter((row) => row.value.trim()).concat(customRows);
-  for (const row of populated) {
-    const labelLines = biodataWrapLines(row.label, labelW, rowFontSize);
-    const valueLines = biodataWrapLines(row.value, valueW, rowFontSize);
-    row.height = Math.max(40, Math.max(labelLines.length, valueLines.length) * rowFontSize * 1.42 + 10);
-  }
-  const firstPageY = nameY + nameH + 18;
-  const pagesData = [{ index: 0, startY: firstPageY, y: firstPageY, items: [], lastSection: null }];
-  let current = pagesData[0];
-  const newPage = () => { current = { index: pagesData.length, startY: 220, y: 220, items: [], lastSection: null }; pagesData.push(current); };
-  for (const section of BIODATA_SECTIONS) {
-    const rows = populated.filter((row) => row.section === section.id);
-    for (const row of rows) {
-      let needHeading = current.lastSection !== section.id;
-      let needed = (needHeading ? 46 : 0) + row.height;
-      if (current.y + needed > pageLimit) {
-        if (current.items.length > 0 || current.index === 0) newPage();
+  const planFor = (rowFontSize, compact) => {
+    const cfg = {
+      rowFontSize,
+      lineHeight: compact ? 1.30 : 1.42,
+      rowPad: compact ? 4 : 10,
+      minRow: compact ? 32 : 40,
+      rowGap: compact ? 1 : 4,
+      sectionH: compact ? 36 : 46,
+      startGap: compact ? 10 : 18,
+      contY: compact ? 205 : 220
+    };
+    const firstPageY = nameY + nameH + cfg.startGap;
+    const maxRowHeight = Math.max(cfg.minRow, Math.min(pageLimit - firstPageY, pageLimit - cfg.contY) - cfg.sectionH);
+    const lineHeightPx = rowFontSize * cfg.lineHeight;
+    const rowsWithParts = [];
+    for (const row of populated) {
+      const labelLines = biodataWrapLines(row.label, labelW, rowFontSize);
+      const valueLines = biodataWrapLines(row.value, valueW, rowFontSize);
+      const height = Math.max(cfg.minRow, Math.max(labelLines.length, valueLines.length) * lineHeightPx + cfg.rowPad);
+      if (height <= maxRowHeight) {
+        rowsWithParts.push({ ...row, height });
+        continue;
       }
-      needHeading = current.lastSection !== section.id;
-      if (needHeading) { current.items.push({ type: "section", section }); current.y += 46; current.lastSection = section.id; }
-      current.items.push({ type: "row", row }); current.y += row.height + 4;
+      // A single unusually long custom row must never clip or cross the page edge.
+      // Split only such an extreme row into readable continuation rows that each fit.
+      const maxLines = Math.max(1, Math.floor((maxRowHeight - cfg.rowPad) / lineHeightPx));
+      for (let part = 0, start = 0; start < valueLines.length; part += 1, start += maxLines) {
+        const partLines = valueLines.slice(start, start + maxLines);
+        const partLabel = part === 0 ? row.label : `${row.label} (पुढे)`;
+        const partId = part === 0 ? row.id : `${row.id}-part-${part + 1}`;
+        const partHeight = Math.max(cfg.minRow, Math.max(biodataWrapLines(partLabel, labelW, rowFontSize).length, partLines.length) * lineHeightPx + cfg.rowPad);
+        rowsWithParts.push({ ...row, id: partId, label: partLabel, value: partLines.join("\n"), height: Math.min(partHeight, maxRowHeight) });
+      }
     }
+    const pagesData = [{ index: 0, startY: firstPageY, y: firstPageY, items: [], lastSection: null }];
+    let current = pagesData[0];
+    const newPage = () => { current = { index: pagesData.length, startY: cfg.contY, y: cfg.contY, items: [], lastSection: null }; pagesData.push(current); };
+    for (const section of BIODATA_SECTIONS) {
+      const rows = rowsWithParts.filter((row) => row.section === section.id);
+      for (const row of rows) {
+        let needHeading = current.lastSection !== section.id;
+        const needed = (needHeading ? cfg.sectionH : 0) + row.height;
+        if (current.y + needed > pageLimit) {
+          newPage();
+          needHeading = true;
+        }
+        if (needHeading) { current.items.push({ type: "section", section }); current.y += cfg.sectionH; current.lastSection = section.id; }
+        current.items.push({ type: "row", row }); current.y += row.height + cfg.rowGap;
+      }
+    }
+    return { cfg, pagesData, rowFontSize };
+  };
+  let plan = planFor(style.fontSize, false);
+  if (plan.pagesData.length > 1 && style.fontSize <= 23) {
+    // First try a slightly tighter A4 layout so ordinary biodata fits on one page.
+    // Keep the user's chosen size when no page is saved, so text stays readable.
+    const compactSize = Math.min(style.fontSize, Math.max(18, style.fontSize - 2));
+    const compactPlan = planFor(compactSize, true);
+    if (compactPlan.pagesData.length < plan.pagesData.length) plan = compactPlan;
   }
+  const { cfg, pagesData, rowFontSize } = plan;
   const layers = [];
   for (const pageData of pagesData) {
     const p = pageData.index;
@@ -197,16 +235,16 @@ function makeBiodata(project) {
     let y = pageData.startY;
     for (const item of pageData.items) {
       if (item.type === "section") {
-        layers.push(withBiodataPage(t(`biodata-section-${item.section.id}-${p + 1}`, item.section.label, item.section.label, 105, y + 2, w - 210, 38,
+        layers.push(withBiodataPage(t(`biodata-section-${item.section.id}-${p + 1}`, item.section.label, item.section.label, 105, y + 2, w - 210, Math.max(32, cfg.sectionH - 6),
           { fill: style.headingColor, fontFamily, fontSize: Math.max(20, rowFontSize + 4), fontWeight: 800 }), p));
-        y += 46;
+        y += cfg.sectionH;
       } else {
         const row = item.row;
         layers.push(withBiodataPage(t(`biodata-label-${row.id}`, row.label, row.label, xLabel, y, labelW, row.height,
-          { fill: style.labelColor, fontFamily, fontSize: rowFontSize, fontWeight: 650, lineHeight: 1.42 }), p));
+          { fill: style.labelColor, fontFamily, fontSize: rowFontSize, fontWeight: 650, lineHeight: cfg.lineHeight }), p));
         layers.push(withBiodataPage(t(`biodata-value-${row.id}`, row.label, row.value, xValue, y, valueW, row.height,
-          { contentKey: row.isCustom ? null : `form.${row.id}`, fill: style.valueColor, fontFamily, fontSize: rowFontSize, fontWeight: 500, lineHeight: 1.42 }), p));
-        y += row.height + 4;
+          { contentKey: row.isCustom ? null : `form.${row.id}`, fill: style.valueColor, fontFamily, fontSize: rowFontSize, fontWeight: 500, lineHeight: cfg.lineHeight }), p));
+        y += row.height + cfg.rowGap;
       }
     }
     layers.push(withBiodataPage(t(p === 0 ? "biodata-footer" : `biodata-footer-${p + 1}`, "बायोडाटा सजावट", "❦ ═══ ✦ ═══ ❦", 100, h - 115, w - 200, 45,
@@ -217,7 +255,6 @@ function makeBiodata(project) {
   project.content.state.bd.pageCount = pagesData.length;
   return layers;
 }
-
 function makeInvitation(project) {
   const { width: w, height: h } = project.document.size, story = h > 1400;
   const state = project.content.state, form = project.content.form, type = INV[state.inv.type] || INV["लग्न"];

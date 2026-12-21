@@ -10,7 +10,7 @@ import { EditorController } from "./core/editor-controller.mjs";
 import { BIODATA_SECTIONS, createStudioProject, defaultLegacyForm, getBiodataStyle, STUDIO_TITLES, syncStudioLayers } from "./core/studio-content.mjs";
 import { createProjectForStudio } from "./studios/registry.mjs";
 import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, FONT_OPTIONS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
-import { buildCaption, copyCaption, downloadBlob, exportProjectPages, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
+import { buildCaption, buildPagesPdf, copyCaption, downloadBlob, exportProjectPages, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
 import { sortLayersByZIndex } from "./core/geometry.mjs";
 import { applyBusinessTemplate } from "./business-template-packs.mjs";
 import { initOrderSection } from "./order-section.mjs";
@@ -906,8 +906,8 @@ function bindOfferControls(){
 }
 
 function bindActions() {
-  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const pages = await exportProjectPages(renderer, activeProject); for (const output of pages) downloadBlob(output.blob, output.fileName); markStep(3); toast(pages.length > 1 ? `HD इमेज तयार: ${bdMarathiDigits(pages.length)} पाने` : `HD इमेज तयार: ${pages[0].width} × ${pages[0].height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
-  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); markStep(3); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
+  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const pages = await exportProjectPages(renderer, activeProject); if (activeProject.studioId === "biodata" && pages.length > 1) { const pdf = await buildPagesPdf(pages, activeProject); downloadBlob(pdf.blob, pdf.fileName); markStep(3); toast(`PDF तयार: ${bdMarathiDigits(pages.length)} पाने`); return; } for (const output of pages) downloadBlob(output.blob, output.fileName); markStep(3); toast(pages.length > 1 ? `HD इमेज तयार: ${bdMarathiDigits(pages.length)} पाने` : `HD इमेज तयार: ${pages[0].width} × ${pages[0].height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
+  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); markStep(3); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : result.method === "pdf-download" ? result.message : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
   $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); markStep(3); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
   $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); markStep(3); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });
   $("#btnReset").addEventListener("click", async () => {
