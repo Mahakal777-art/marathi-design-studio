@@ -133,12 +133,16 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   const pagesFunctionRoutes = JSON.parse(routesText).include;
   assert.ok(pagesFunctionRoutes.includes("/"));
   assert.ok(pagesFunctionRoutes.includes("/guides"));
+  assert.ok(pagesFunctionRoutes.includes("/guides/*"));
   assert.ok(!pagesFunctionRoutes.includes("/index.html"));
   assert.ok(!pagesFunctionRoutes.includes("/guides.html"));
   assert.equal(ads, adsTxtLine + "\n");
   assert.match(robotsText, /Sitemap: https:\/\/marathi-design-studio-full\.pages\.dev\/sitemap\.xml/);
   assert.doesNotMatch(robotsText, /Disallow:\s*\/ads\.txt/);
   for (const path of ["/", "/guides", "/posters", "/privacy", "/terms", "/about"]) {
+    assert.ok(sitemapText.includes("https://marathi-design-studio-full.pages.dev" + path), path + " missing from sitemap");
+  }
+  for (const path of guidePaths) {
     assert.ok(sitemapText.includes("https://marathi-design-studio-full.pages.dev" + path), path + " missing from sitemap");
   }
   assert.match(indexText, /rel="canonical" href="https:\/\/marathi-design-studio-full\.pages\.dev\//);
