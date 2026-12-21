@@ -439,6 +439,9 @@ function addBiodataCustomRow() {
   });
   if ($("#bdCustomLabel")) $("#bdCustomLabel").value = "";
   if ($("#bdCustomValue")) $("#bdCustomValue").value = "";
+  const rows = activeProject.content.customRows || [];
+  const added = rows[rows.length - 1];
+  if (added) focusBiodataLayerPage(`biodata-value-custom-${added.id}`);
   renderBiodataCustomRows(); renderBdPageNav();
   toast("माहिती आपोआप जोडली.");
 }
@@ -454,6 +457,13 @@ function applyBoundFormChange(id, value) {
   if (id === "bdPhone" || id === "bizPhone") state.profile.phone = value;
   if (id === "bizName") state.profile.business = value;
 }
+function focusBiodataLayerPage(layerId) {
+  if (currentStudio() !== "biodata" || !renderer || !activeProject) return;
+  const layer = getLayers(activeProject).find((item) => item.id === layerId);
+  if (!layer) return;
+  const page = Math.max(0, Math.min(renderer.getPageCount() - 1, Number(layer.page) || 0));
+  if (page !== renderer.page) { renderer.page = page; renderer.requestRender(); renderBdPageNav(); }
+}
 function handleFormInput(id, value) {
   if (!activeProject || activeProject.content.template === "starter") return;
   mutateProjectDebounced(() => {
@@ -461,6 +471,10 @@ function handleFormInput(id, value) {
     if (id === "qText") $("#qCount").textContent = String(value.length);
     if (id === "invHeader") activeState().inv.header = value;
   });
+  if (currentStudio() === "biodata") {
+    const layerId = id === "bdName" ? "biodata-name" : id === "bdHeader" ? "biodata-header" : id === "bdGender" ? "biodata-gender" : `biodata-value-${id}`;
+    focusBiodataLayerPage(layerId);
+  }
 }
 function handleStudioTypeChange(studio, type) {
   let syncOptions = null;
