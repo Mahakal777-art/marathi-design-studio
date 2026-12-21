@@ -84,6 +84,18 @@ for (const directory of DIRECTORIES) {
 const pdfLibInfo = await vendorPdfLib(path.join(OUT, "vendor"));
 console.log("Pinned browser PDF engine included: " + pdfLibInfo.package + " (" + pdfLibInfo.bytes + " bytes)");
 
+// The PDF engine is generated during this build, so add it to the built app-shell
+// cache only after its package integrity has been verified.
+const serviceWorkerPath = path.join(OUT, "sw.js");
+let serviceWorker = await fs.readFile(serviceWorkerPath, "utf8");
+const coreAssetsMarker = "const CORE_ASSETS = [";
+if (!serviceWorker.includes(coreAssetsMarker) || serviceWorker.includes('"/vendor/pdf-lib.min.js"')) {
+  throw new Error("Service worker PDF engine precache marker is missing or duplicated.");
+}
+serviceWorker = serviceWorker.replace(coreAssetsMarker, coreAssetsMarker + '\\n  "/vendor/pdf-lib.min.js",');
+await fs.writeFile(serviceWorkerPath, serviceWorker, "utf8");
+
+
 for (const file of GUIDE_HTML_FILES) {
   const target = path.join(OUT, file);
   let html = await fs.readFile(target, "utf8");

@@ -99,7 +99,12 @@ def main() -> int:
         page.locator("#printDocument").click()
         assert page.evaluate("window.__printCalls") == 1, "Document print should call the browser print dialog"
         assert "Letter landscape" in (page.locator("#pagePrintStyle").text_content() or "")
+        long_document = "\\n".join("Document line " + str(index).zfill(3) + " — मराठी कागदपत्र प्रिंट तपासणी." for index in range(700))
+        page.locator("#documentBody").fill(long_document)
         page.emulate_media(media="print")
+        printed_pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+        printed_pages = pdf_page_count(printed_pdf)
+        assert printed_pages >= 2, "Long document must flow onto multiple printed PDF pages"
         print_layout = page.locator("#printSheet").evaluate("(node) => ({display:getComputedStyle(node).display,position:getComputedStyle(node).position,width:getComputedStyle(node).width,form:getComputedStyle(document.querySelector('.pdf-print-form')).display,header:getComputedStyle(document.querySelector('.pdf-topbar')).display})")
         assert print_layout["display"] == "block", "Print sheet must be visible"
         assert print_layout["position"] == "static", "Print sheet must remain in normal flow for multi-page output"
