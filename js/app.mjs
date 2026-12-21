@@ -942,7 +942,7 @@ function openModal(type, trigger = null) {
     about: "<h2>आमच्याबद्दल</h2><p>मराठी डिझाईन स्टुडिओमध्ये सुविचार, बायोडाटा, आमंत्रण आणि व्यवसाय पोस्टर एकाच ठिकाणी तयार करता येतात. <a href='/about.html'>MDS विषयी सविस्तर वाचा</a>.</p>",
     privacy: "<h2>गोपनीयता धोरण</h2><p>स्थानिक डिझाईन्स, प्रकाशित ऑफर्स, वापर मोजमाप आणि जाहिरात भागीदारांबद्दल संपूर्ण माहिती <a href='/privacy.html'>गोपनीयता धोरणात</a> दिली आहे. Cloudflare ही सेवा पुरवठादार कंपनी आहे; Google Fonts ही बाह्य सेवा आहे.</p>",
     terms: "<h2>वापराच्या अटी</h2><p>डिझाईन्स, सार्वजनिक ऑफर्स आणि UPI पडताळणीसाठी <a href='/terms.html'>पूर्ण वापराच्या अटी वाचा</a>.</p>",
-    contact: "<h2>संपर्क</h2><p>तांत्रिक अडचणींसाठी <a href='https://github.com/Mahakal777-art/marathi-design-studio/issues' target='_blank' rel='noopener noreferrer'>MDS issue tracker</a> वापरा. सार्वजनिक संदेशात UTR, OTP, फोन, पासवर्ड किंवा वैयक्तिक माहिती देऊ नका.</p>"
+    contact: "<h2>संपर्क</h2><p>मदत, ऑर्डर, परतावा किंवा गोपनीयता विनंतीसाठी <a href='https://wa.me/919284769061' target='_blank' rel='noopener noreferrer'>WhatsApp: +91 92847 69061</a> किंवा <a href='mailto:hemant@shivgangaconsulting.in'>Email: hemant@shivgangaconsulting.in</a> वर संपर्क करा. OTP, UPI PIN, बँक लॉगिन किंवा पासवर्ड कधीही देऊ नका.</p>"
   };;
   const modal = $("#modal");
   modalTrigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);

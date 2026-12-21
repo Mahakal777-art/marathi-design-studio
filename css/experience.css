@@ -565,3 +565,7 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 .bd-page-nav[hidden]{display:none}
 @media(max-width:640px){.bd-custom-item{align-items:flex-start;flex-direction:column}.bd-page-nav{flex-wrap:wrap}.bd-custom-box .row3{grid-template-columns:1fr 1fr}.bd-custom-box .row3 .field:nth-child(3){grid-column:1/-1}.bd-style-panel .row3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media print{#printArea img{break-after:page;page-break-after:always}#printArea img:last-child{break-after:auto;page-break-after:auto}}
+
+.footer-contact{margin:10px 0 0;line-height:1.8;font-size:12px;overflow-wrap:anywhere}
+.footer-contact a,.order-contact a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.order-contact{margin-top:8px}
