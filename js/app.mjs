@@ -229,7 +229,7 @@ function markStep(step) {
 function renderStudioTabs() {
   const tab = TAB_BY_STUDIO[currentStudio()];
   $$(".tabs [data-tab]").forEach((button) => { const active = button.dataset.tab === tab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
-  $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${tab}`));
+  $$(".view").forEach((view) => { const active = view.id === `view-${tab}`; view.classList.toggle("active", active); view.hidden = !active; });
   markStep(1);
   const isBiodata = currentStudio() === "biodata";
   $("#btnPrint").style.display = isBiodata ? "block" : "none";
@@ -704,7 +704,24 @@ function bindStudioForms() {
     if (type.verses.length <= 1) { toast("या कार्यक्रमासाठी एकच काव्यपंक्ती उपलब्ध आहे."); return; }
     mutateProject(() => { activeState().inv.verseIdx = (activeState().inv.verseIdx + 1) % type.verses.length; activeForm().invVerse = type.verses[activeState().inv.verseIdx]; }); hydrateForm();
   });
-  $("#bdSample").addEventListener("click", () => { mutateProject(() => { Object.assign(activeForm(), BD_SAMPLE); }); hydrateForm(); toast("नमुना माहिती भरली."); });
+  $("#bdSample").addEventListener("click", () => {
+    if (!activeProject || currentStudio() !== "biodata") return;
+    const hasData = BD_IDS.some((id) => !["bdHeader", "bdGender"].includes(id) && String(activeForm()[id] || "").trim()) ||
+      (Array.isArray(activeProject.content.customRows) && activeProject.content.customRows.length > 0) ||
+      !!activeProject.content.assetIds?.bd;
+    if (hasData && !confirm("नमुना भरल्यास जुनी माहिती आणि फोटो रिकामे होतील. पुढे जायचे?")) return;
+    mutateProject((project) => {
+      for (const id of BD_IDS) if (!["bdHeader", "bdGender"].includes(id)) project.content.form[id] = "";
+      project.content.customRows = [];
+      delete project.content.assetIds.bd;
+      const photoState = project.content.state.bd ||= {};
+      photoState.zoom = 1; photoState.px = 0; photoState.py = 0;
+      Object.assign(project.content.form, BD_SAMPLE);
+    });
+    hydrateForm();
+    void renderer.loadProjectAssets().catch((error) => appError("बायोडाटा फोटो अपडेट करता आला नाही.", error));
+    toast("नमुना माहिती भरली.");
+  });
   $("#bdClear").addEventListener("click", () => {
     if (!confirm("बायोडाटा माहिती रिकामी करायची आहे का?")) return;
     mutateProject((project) => {

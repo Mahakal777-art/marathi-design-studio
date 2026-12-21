@@ -31,10 +31,11 @@ test("every offer button opens WhatsApp with an encoded Marathi order message", 
 
 test("homepage section and payment block are present near top; membership buttons are hidden", async () => {
   const html = await read("index.html");
-  const hero = html.indexOf('class="coastal-hero design-a-hero"');
+  const studioTop = html.indexOf('id="studio-top"');
   const section = html.indexOf('id="custom-orders"');
+  const hero = html.indexOf('class="coastal-hero design-a-hero"');
   const discovery = html.indexOf('id="studio-discovery"');
-  assert.ok(hero > -1 && section > hero && section < discovery, "custom orders section sits after hero and before studio discovery");
+  assert.ok(studioTop > -1 && section > studioTop && section < hero && hero < discovery, "custom orders section sits after the studio selector and before hero/discovery");
   assert.ok(html.includes("आम्ही बनवून देतो"));
   for (const id of ["orderUpiId", "copyOrderUpi", "orderUpiQr", "orderPayeeName", "orderDeliveryNote", "orderRefundNote"]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
