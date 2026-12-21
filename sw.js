@@ -1,7 +1,8 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v33-contact-sales-guides`;
+const CACHE_VERSION = `${CACHE_PREFIX}v34-pdf-document-tools`;
 const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
+  "/pdf-tools.html", "/css/pdf-tools.css", "/js/pdf-tools.mjs", "/js/pdf-tools-core.mjs",
   "/assets/fonts/fonts.css",
   "/js/register-sw.js", "/js/app.mjs", "/js/data/legacy-data.mjs",
   "/guides.html",
@@ -32,6 +33,7 @@ function cleanDocumentPath(pathname) {
   if (pathname === "/guides") return "/guides.html";
   if (pathname === "/privacy") return "/privacy.html";
   if (pathname === "/terms") return "/terms.html";
+  if (pathname === "/pdf-tools") return "/pdf-tools.html";
   const guideMatch = pathname.match(/^\/guides\/([a-z0-9-]+)$/);
   return guideMatch ? `/guides/${guideMatch[1]}.html` : null;
 }

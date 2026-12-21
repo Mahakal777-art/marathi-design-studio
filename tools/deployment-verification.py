@@ -24,6 +24,8 @@ RUNTIME_PATHS = [
     "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
     "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
     "/js/studios/business.mjs", "/js/studios/registry.mjs",
+    "/pdf-tools", "/pdf-tools.html", "/css/pdf-tools.css", "/js/pdf-tools.mjs",
+    "/js/pdf-tools-core.mjs", "/vendor/pdf-lib.min.js", "/vendor/PDF-LIB-LICENSE.md",
     "/posters", "/guides", "/guides/local-business-poster", "/guides/kirana-offer-poster", "/guides/hotel-tiffin-poster", "/guides/salon-beauty-poster", "/guides/festival-suvichar-cards", "/guides/marathi-wedding-biodata", "/guides/invitation-card", "/guides/whatsapp-hd-poster-download", "/about", "/privacy", "/terms",
     "/posters.html", "/guides.html", "/guides/local-business-poster.html", "/guides/kirana-offer-poster.html", "/guides/hotel-tiffin-poster.html", "/guides/salon-beauty-poster.html", "/guides/festival-suvichar-cards.html", "/guides/marathi-wedding-biodata.html", "/guides/invitation-card.html", "/guides/whatsapp-hd-poster-download.html", "/about.html", "/privacy.html", "/terms.html",
     "/css/poster-gallery.css", "/css/content-pages.css", "/js/poster-gallery.mjs",
@@ -38,6 +40,7 @@ CANONICAL_HTML_ALIASES = {
     "/owner.html": "/owner",
     "/404.html": "/404",
     "/posters.html": "/posters",
+    "/pdf-tools.html": "/pdf-tools",
     "/guides.html": "/guides",
     "/guides/local-business-poster.html": "/guides/local-business-poster",
     "/guides/kirana-offer-poster.html": "/guides/kirana-offer-poster",
@@ -174,6 +177,7 @@ def canonical_urls_for_origin(origin: str) -> dict[str, str]:
     return {
         "/": origin + "/",
         "/posters": origin + "/posters",
+        "/pdf-tools": origin + "/pdf-tools",
         "/guides": origin + "/guides",
         "/about": origin + "/about",
         "/privacy": origin + "/privacy",
@@ -260,7 +264,7 @@ def main() -> int:
             failures.append(f"{path} returned HTTP {item.get('status')}")
         if item.get("bytes", 0) <= 0:
             failures.append(f"{path} returned an empty response")
-        if path in {"/", "/index.html", "/posters", "/guides", "/about", "/privacy", "/terms", "/posters.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"}:
+        if path in {"/", "/index.html", "/posters", "/pdf-tools", "/guides", "/about", "/privacy", "/terms", "/posters.html", "/pdf-tools.html", "/guides.html", "/about.html", "/privacy.html", "/terms.html"}:
             lowered = body.lower()
             robots_marker = b'<meta name="robots" content="noindex, nofollow">' if args.mode == "preview" else b'<meta name="robots" content="index, follow">'
             if robots_marker not in lowered:
