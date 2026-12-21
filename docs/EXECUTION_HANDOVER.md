@@ -481,11 +481,11 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `functions/o/[[path]].js:11` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for public offer routes; no caller-controlled destination URL. | Low |
 | `functions/owner.js:8` | `fetch(` | SAFE | Calls only the configured MDS_PLATFORM Pages service binding with the original incoming request; no caller-controlled destination URL. | Low |
 | `functions/owner/[[path]].js:8` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for nested owner routes; no caller-controlled destination URL. | Low |
-| `js/app.mjs:874` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
-| `js/app.mjs:881` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
-| `js/app.mjs:887` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
-| `js/app.mjs:949` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
-| `js/app.mjs:997` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
+| `js/app.mjs:891` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
+| `js/app.mjs:898` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
+| `js/app.mjs:904` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
+| `js/app.mjs:966` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
+| `js/app.mjs:1014` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/checkout.mjs:188` | `fetch(` | SAFE | Fixed same-origin order payment-intent endpoint; 32-hex slug comes from the public offer URL; server validates plan, payee config and slug. | Medium |
 | `js/checkout.mjs:235` | `fetch(` | SAFE | Fixed same-origin UTR submission endpoint; payment reference is URL-encoded; server validates UTR format, rate limit and pending state; UTR never activates entitlement. | Medium |
 | `js/checkout.mjs:351` | `fetch(` | SAFE | Fixed same-origin public order-status endpoint; payment reference is URL-encoded; response is rendered with textContent/DOM nodes and no-store. | Medium |
