@@ -13,7 +13,7 @@ export class CanvasRenderer {
     this.project = project; this.assetCache = assetCache;
     this.onSelectionChange = onSelectionChange; this.onEditStart = onEditStart; this.onEditEnd = onEditEnd;
     this.onProjectChange = onProjectChange; this.onOverflow = onOverflow;
-    this.selectedLayerId = null; this.dpr = Math.max(1, Math.min(globalThis.devicePixelRatio || 1, 2));
+    this.selectedLayerId = null; this.page = 0; this.dpr = Math.max(1, Math.min(globalThis.devicePixelRatio || 1, 2));
     this.isRenderQueued = false; this.gesture = null; this.cropMode = false; this.assetImages = new Map(); this.overflowLayers = [];
     this.handlePointerDown = this.handlePointerDown.bind(this); this.handlePointerMove = this.handlePointerMove.bind(this);
     this.handlePointerUp = this.handlePointerUp.bind(this); this.handleDoubleClick = this.handleDoubleClick.bind(this);
@@ -37,12 +37,23 @@ export class CanvasRenderer {
     if (this.wheelEditOpen) this.onEditEnd(this.project);
   }
   setProject(project) {
-    this.project = project; this.selectedLayerId = null; this.gesture = null;
+    this.project = project; this.selectedLayerId = null; this.gesture = null; this.page = 0;
     this.syncCanvasSize(); this.loadProjectAssets(); this.requestRender(); this.onSelectionChange(null);
+  }
+  getPageCount() {
+    if (this.project?.studioId !== "biodata") return 1;
+    const count = Number(this.project?.content?.state?.bd?.pageCount);
+    return Number.isFinite(count) && count > 1 ? Math.min(20, Math.floor(count)) : 1;
+  }
+  isLayerOnPage(layer) { return this.project?.studioId !== "biodata" || (Number(layer.page) || 0) === this.page; }
+  setPage(page) {
+    const next = Math.max(0, Math.min(this.getPageCount() - 1, Math.floor(Number(page) || 0)));
+    if (next === this.page) return; this.page = next; this.selectedLayerId = null; this.requestRender(); this.onSelectionChange(null);
   }
   getSelectedLayer() { return getLayers(this.project).find((layer) => layer.id === this.selectedLayerId) || null; }
   selectLayer(layerId) {
     const layer = getLayers(this.project).find((item) => item.id === layerId) || null;
+    if (layer && this.project?.studioId === "biodata") this.page = Math.max(0, Math.min(this.getPageCount() - 1, Number(layer.page) || 0));
     this.selectedLayerId = layer ? layer.id : null; this.requestRender(); this.onSelectionChange(layer);
   }
   setCropMode(enabled) { this.cropMode = !!enabled; this.canvas.classList.toggle("crop-mode", this.cropMode); }
@@ -72,7 +83,7 @@ export class CanvasRenderer {
     ctx.clearRect(0, 0, size.width, size.height);
     const bgImage = this.assetImages.get(this.project.content?.assetIds?.bg) || null;
     const theme = drawThemeBackground(ctx, this.project, { bg: bgImage });
-    for (const layer of sortLayersByZIndex(getLayers(this.project))) if (layer.visible !== false) this.drawLayer(ctx, layer);
+    for (const layer of sortLayersByZIndex(getLayers(this.project))) if (layer.visible !== false && this.isLayerOnPage(layer)) this.drawLayer(ctx, layer);
     this.drawStudioDecorations(ctx, theme, size);
     const selected = this.getSelectedLayer(); if (selected) this.drawSelection(ctx, selected);
     this.drawWatermark(ctx, theme, size);
@@ -255,9 +266,20 @@ export class CanvasRenderer {
     const ctx=output.getContext("2d");ctx.setTransform(scale,0,0,scale,0,0);
     const bg=this.assetImages.get(this.project.content?.assetIds?.bg)||null,theme=drawThemeBackground(ctx,this.project,{bg});
     this.overflowLayers=[];
-    for(const layer of sortLayersByZIndex(getLayers(this.project)))if(layer.visible!==false)this.drawLayer(ctx,layer);
+    for(const layer of sortLayersByZIndex(getLayers(this.project)))if(layer.visible!==false&&this.isLayerOnPage(layer))this.drawLayer(ctx,layer);
     this.drawStudioDecorations(ctx,theme,size);this.drawWatermark(ctx,theme,size);
     if(includeSelection&&this.getSelectedLayer())this.drawSelection(ctx,this.getSelectedLayer());
     return { canvas:output, overflow:[...this.overflowLayers] };
+  }
+  async renderPageToCanvas(page = 0, opts = {}) {
+    const previousPage = this.page, previousSelection = this.selectedLayerId;
+    this.page = Math.max(0, Math.min(this.getPageCount() - 1, Math.floor(Number(page) || 0)));
+    this.selectedLayerId = null;
+    try {
+      return await this.renderToCanvas(opts);
+    } finally {
+      this.page = previousPage; this.selectedLayerId = previousSelection;
+      this.requestRender();
+    }
   }
 }

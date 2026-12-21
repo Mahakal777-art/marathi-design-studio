@@ -20,7 +20,7 @@ export class EditorController {
   addText() {
     this.snapshot();
     const layer = createTextLayer({ name: "नवीन मजकूर", text: "नवीन मजकूर", x: 180, y: 180, width: 520, height: 120,
-      zIndex: Math.max(0,...getLayers(this.project).map((item)=>item.zIndex||0))+1, fill: this.project.design.color || "#ffffff",
+      zIndex: Math.max(0,...getLayers(this.project).map((item)=>item.zIndex||0))+1, fill: this.project.studioId === "biodata" ? "#2a1a0e" : (this.project.design.color || "#ffffff"),
       fontFamily: this.project.design.font || '"Noto Sans Devanagari", sans-serif', fontSize: 52, align: "center" });
     layer.templateLayer = false; this.project.document.layers.push(layer); this.renderer.selectLayer(layer.id); this.commit(); return layer;
   }

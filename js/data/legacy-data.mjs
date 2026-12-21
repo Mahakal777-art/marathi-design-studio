@@ -45,7 +45,7 @@ export const BIZ = {
 export const FESTIVALS = [['01-14','मकर संक्रांत','मकर संक्रांत'],['02-19','शिवजयंती','शिवजयंती'],['03-19','गुढीपाडवा','गुढीपाडवा'],['08-15','स्वातंत्र्य दिन','आजचा सुविचार'],['09-14','गणेशोत्सव','गणेशोत्सव'],['10-20','दसरा','छान शुभेच्छा'],['11-08','दिवाळी','दिवाळी'],['12-25','नाताळ','छान शुभेच्छा'],['01-01','नवीन वर्ष','छान शुभेच्छा']];
 
 export const TEXT_COLORS = ['#ffffff','#fff3d6','#f6d56a','#2b1e6b','#3a1f0b','#7a0f1f','#0f4c3a','#111111'];
-export const BD_IDS = ["bdHeader","bdName","bdGender","bdDob","bdTob","bdPob","bdHeight","bdBlood","bdComplexion","bdEdu","bdJob","bdIncome","bdCaste","bdGotra","bdKul","bdRashi","bdMangal","bdDevak","bdFather","bdMother","bdSiblings","bdMama","bdAddress","bdPhone","bdExpect"];
+export const BD_IDS = ["bdHeader","bdName","bdGender","bdDob","bdTob","bdPob","bdHeight","bdBlood","bdComplexion","bdEdu","bdJob","bdIncome","bdCaste","bdGotra","bdKul","bdRashi","bdMangal","bdDevak","bdFather","bdMother","bdSiblings","bdMama","bdAddress","bdPhone","bdExpect","bdMarital","bdNadi","bdGan","bdCharan","bdAhar","bdJobPlace","bdNative","bdKaka","bdAatya","bdMavshi","bdProperty","bdHobby"];
 export const INV_IDS = ["invHeader","invName1","invName2","invVerse","invDate","invTime","invVenue","invHost","invPhone","invFooter"];
 export const BIZ_IDS = ["bizName","bizOwner","bizHead","bizDesc","bizBadge","bizPrice","bizValid","bizPhone","bizAddress","bizHours"];
 export const FORM_IDS = [...BD_IDS, ...INV_IDS, ...BIZ_IDS];
