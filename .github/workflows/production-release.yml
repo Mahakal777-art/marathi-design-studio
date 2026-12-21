@@ -212,9 +212,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.135.0 d1 migrations apply mds-prod --remote
+          npx --yes wrangler@4.135.0 d1 migrations apply mds-prod --remote --env production
           mkdir -p ../artifacts
-          npx --yes wrangler@4.135.0 d1 migrations list mds-prod --remote | tee ../artifacts/prod-d1-migrations-after.txt
+          npx --yes wrangler@4.135.0 d1 migrations list mds-prod --remote --env production | tee ../artifacts/prod-d1-migrations-after.txt
 
       - name: Deploy production Worker from the tested SHA
         id: worker_deploy
