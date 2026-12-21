@@ -13,8 +13,20 @@ export function isAdsenseProductionHost(hostname, protocol = "https:") {
 export function isVerificationDocument(pathname) {
   return pathname === "/" || pathname === "/index.html";
 }
+const AD_CONTENT_SLUGS = new Set([
+  "local-business-poster",
+  "kirana-offer-poster",
+  "hotel-tiffin-poster",
+  "salon-beauty-poster",
+  "festival-suvichar-cards",
+  "marathi-wedding-biodata",
+  "invitation-card",
+  "whatsapp-hd-poster-download"
+]);
 export function isAdContentDocument(pathname) {
-  return pathname === "/guides" || pathname === "/guides.html";
+  if (pathname === "/guides" || pathname === "/guides.html") return true;
+  const match = /^\/guides\/([a-z0-9-]+)(?:\.html)?$/.exec(String(pathname || ""));
+  return Boolean(match && AD_CONTENT_SLUGS.has(match[1]));
 }
 export function isWorkerOwnedPath(pathname) {
   return pathname === "/owner" || pathname.startsWith("/owner/") ||
