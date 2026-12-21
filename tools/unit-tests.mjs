@@ -547,10 +547,10 @@ test("Pages Functions routing includes AdSense documents and keeps dynamic API, 
   const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
   assert.equal(routes.version, 1);
   assert.deepEqual([...routes.include].sort(), [
-    "/api/*", "/o/*", "/owner", "/owner/*", "/", "/guides"
+    "/api/*", "/o/*", "/owner", "/owner/*", "/", "/guides", "/guides/*"
   ].sort());
   assert.deepEqual(routes.exclude, []);
-  for (const path of ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/guides"]) {
+  for (const path of ["/api/*", "/o/*", "/owner", "/owner/*", "/", "/guides", "/guides/*"]) {
     assert.ok(routes.include.includes(path), "Pages Functions must execute for " + path);
   }
 });
@@ -598,7 +598,7 @@ test("service worker precaches guide documents and resolves clean guide and poli
   assert.ok(sw.includes('if (pathname === "/privacy") return "/privacy.html";'));
   assert.ok(sw.includes('if (pathname === "/terms") return "/terms.html";'));
   assert.ok(sw.includes("cleanDocumentPath(url.pathname)"));
-  assert.ok(!routes.include.includes("/guides/*"), "individual guides must remain static and bypass Pages Functions");
+  assert.ok(routes.include.includes("/guides/*"), "individual guides must pass through Pages middleware for production-only AdSense injection");
 });
 
 test("customer pages do not expose boot diagnostics", async () => {
