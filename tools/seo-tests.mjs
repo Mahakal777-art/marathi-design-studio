@@ -40,6 +40,43 @@ async function page(path) {
   return readFile(join(root, path), "utf8");
 }
 
+
+test("homepage has a single descriptive Marathi H1 and truthful site/application metadata", async () => {
+  const html = await page("index.html");
+  const title = markupText(html.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "");
+  const description = tagAttribute(meta(html, "name", "description"), "content");
+  const h1s = [...html.matchAll(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/gi)];
+  assert.equal(title, "मराठी डिझाईन स्टुडिओ | मोफत पोस्टर, निमंत्रण व बायोडाटा");
+  assert.ok([...description].length >= 140 && [...description].length <= 160);
+  assert.equal(description, "व्यवसाय ऑफर पोस्टर, सुविचार कार्ड, लग्न बायोडाटा आणि निमंत्रण पत्रिका मराठीत तयार करा. मजकूर बदला, HD PNG डाउनलोड करा आणि WhatsApp वर शेअर करा.");
+  assert.equal(html.match(/<html\\s+lang=["']([^"']+)["']/i)?.[1], "mr");
+  assert.equal(canonical(html), origin + "/");
+  assert.equal(h1s.length, 1);
+  assert.equal(markupText(h1s[0][1]), "मराठी पोस्टर, निमंत्रण पत्रिका आणि लग्न बायोडाटा तयार करा मोफत डिझाईन स्टुडिओमध्ये.");
+  assert.ok(html.includes('<meta name="robots" content="index, follow">'));
+  assert.ok(html.includes('<meta property="og:title" content="' + title + '">'));
+  assert.ok(html.includes('<meta property="og:description" content="' + description + '">'));
+
+  const graph = jsonLd(html).flatMap(schema => Array.isArray(schema["@graph"]) ? schema["@graph"] : [schema]);
+  const website = graph.find(schema => schema["@type"] === "WebSite");
+  const application = graph.find(schema => schema["@type"] === "SoftwareApplication");
+  assert.ok(website, "homepage must declare WebSite structured data");
+  assert.equal(website.name, "मराठी डिझाईन स्टुडिओ");
+  assert.equal(website.alternateName, "MDS");
+  assert.equal(website.inLanguage, "mr-IN");
+  assert.ok(application, "homepage must declare SoftwareApplication structured data");
+  assert.equal(application.name, "मराठी डिझाईन स्टुडिओ");
+  assert.equal(application.applicationCategory, "DesignApplication");
+  assert.equal(application.operatingSystem, "Any modern web browser");
+  assert.equal(application.inLanguage, "mr-IN");
+  assert.equal(application.description, description);
+  assert.equal(application.offers?.price, "0");
+  assert.equal(application.offers?.priceCurrency, "INR");
+  assert.equal(application.isAccessibleForFree, true);
+  assert.equal(application.featureList.length, 5);
+  assert.doesNotMatch(html, /"aggregateRating"|"reviewRating"|"reviewCount"/);
+});
+
 test("guides index contains eight concise, individually linked guide summaries", async () => {
   const html = await page("guides.html");
   const links = [...html.matchAll(/<a\s+[^>]*href=["'](\/guides\/[a-z0-9-]+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
@@ -143,6 +180,8 @@ test("sitemap contains exactly each page's canonical URL and a lastmod date", as
   assert.deepEqual(entries.map(entry => entry.loc).sort(), canonicalUrls.sort(), "sitemap locs must exactly equal all indexed page canonicals");
   for (const entry of entries) assert.match(entry.lastmod, /^2026-12-\d{2}$/, "every sitemap URL needs an ISO lastmod");
   assert.ok(entries.every(entry => !entry.loc.endsWith(".html")), "sitemap must contain only canonical clean URLs");
+  assert.equal(entries.find(entry => entry.loc === origin + "/")?.lastmod, "2026-12-21",
+    "homepage sitemap lastmod must match its SEO update");
   for (const path of ["/privacy", "/terms"]) {
     assert.ok(entries.some(entry => entry.loc === origin + path), path + " must have one clean canonical entry");
     assert.ok(!entries.some(entry => entry.loc === origin + path + ".html"), path + ".html must not be in sitemap");
