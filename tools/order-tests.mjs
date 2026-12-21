@@ -31,10 +31,11 @@ test("every offer button opens WhatsApp with an encoded Marathi order message", 
 
 test("homepage section and payment block are present near top; membership buttons are hidden", async () => {
   const html = await read("index.html");
-  const hero = html.indexOf('class="coastal-hero design-a-hero"');
+  const studioTop = html.indexOf('id="studio-top"');
   const section = html.indexOf('id="custom-orders"');
+  const hero = html.indexOf('class="coastal-hero design-a-hero"');
   const discovery = html.indexOf('id="studio-discovery"');
-  assert.ok(hero > -1 && section > hero && section < discovery, "custom orders section sits after hero and before studio discovery");
+  assert.ok(studioTop > -1 && section > studioTop && section < hero && hero < discovery, "custom orders section sits after the studio selector and before hero/discovery");
   assert.ok(html.includes("आम्ही बनवून देतो"));
   for (const id of ["orderUpiId", "copyOrderUpi", "orderUpiQr", "orderPayeeName", "orderDeliveryNote", "orderRefundNote"]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
@@ -81,4 +82,13 @@ test("paid offers show clearly labelled sample images and UTR instruction", asyn
   assert.ok(ORDER_CONFIG.paymentNote.includes("UTR WhatsApp वर पाठवा"), "config UTR instruction missing");
   assert.ok(!html.includes("आमची टीम"), "आमची टीम should be replaced with आम्ही");
   assert.ok(html.includes("आम्ही तुमच्यासाठी मराठी डिझाईन बनवून देऊ"));
+});
+
+test("home page keeps pricing and QR out of offer cards and uses a hidden checkout dialog", async () => {
+  const html = await read("index.html");
+  assert.ok(!html.includes('<strong class="order-price"'), "offer cards must not show prices on the home page");
+  assert.ok(!html.includes('class="order-delivery"'), "offer cards must not show delivery lines on the home page");
+  assert.match(html, /id="custom-order-payment"[^>]*hidden/, "payment dialog must be hidden until an order button is clicked");
+  assert.ok(html.includes('role="dialog"'), "checkout must be a dialog");
+  assert.ok(html.includes('aria-modal="true"'), "checkout dialog must be modal");
 });
