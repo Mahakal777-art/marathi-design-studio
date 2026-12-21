@@ -519,3 +519,35 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 .poster-thumb-salon-premium{background:linear-gradient(155deg,#fbe4e7,#d16a85 65%,#7d2547);color:#4e1830}
 .poster-thumb-salon-local{background:linear-gradient(155deg,#253b69,#467cb2 65%,#e7c58d)}
 @media(max-width:480px){.business-poster-template-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.business-poster-template{padding:5px}.business-poster-template small{font-size:9px}.business-poster-picker{padding:10px}}
+
+/* Custom done-for-you Marathi orders + manual UPI payment block */
+.order-section{max-width:1240px;margin:22px auto 8px}
+.order-heading{max-width:760px;margin-bottom:16px}
+.order-heading h2{color:var(--ds-ink);margin:4px 0 6px}
+.order-subtitle{color:var(--ds-muted);margin:0;line-height:1.6}
+.order-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.order-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:18px;border:1px solid var(--ds-line,#d9dfd2);border-radius:18px;background:var(--ds-surface,#fffaf1);box-shadow:0 6px 18px #26372e0b}
+.order-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.order-tag{display:inline-flex;padding:4px 10px;border-radius:99px;background:#f7e3da;color:#8e3421;font-size:12px;font-weight:800}
+.order-price{font-size:24px;line-height:1.2;color:#26372e;font-weight:900}
+.order-card h3{margin:2px 0 0;color:#26372e;font-size:20px;line-height:1.35}
+.order-card p{margin:0;color:#5f6d64;font-size:14px;line-height:1.6}
+.order-card .order-delivery{color:#1f6b4a;font-size:13px;font-weight:700}
+.order-card .order-wa{margin-top:auto;width:100%;justify-content:center;background:#287b57;color:#fff;border-color:#287b57}
+.order-card .order-wa:hover{background:#1f6b4a;color:#fff}
+.order-payment{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin-top:16px;padding:18px;border:1px solid var(--ds-line,#d9dfd2);border-radius:18px;background:var(--ds-surface,#fffaf1);min-width:0}
+.order-payment-copy{min-width:0}
+.order-payment h3{margin:2px 0 10px;color:#26372e;font-size:20px}
+.order-payee,.order-upi{margin:0 0 8px;overflow-wrap:anywhere;color:#203028;font-size:15px}
+.order-upi{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.order-upi strong{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.01em}
+.order-copy-status{min-height:20px;margin:0 0 4px;color:#1f6b4a;font-size:13px;font-weight:700}
+.order-note{margin:0 0 8px;color:#5f6d64;font-size:13px;line-height:1.65}
+.order-note a{color:#a8422b;font-weight:700}
+.order-qr{display:grid;justify-items:center;gap:10px;min-width:0}
+.order-qr img{display:block;width:180px;height:180px;max-width:100%;background:#fff;border:1px solid #d9dfd2;border-radius:16px;padding:8px}
+.order-qr .btn{white-space:nowrap}
+@media(max-width:860px){.order-grid{grid-template-columns:1fr}.order-payment{grid-template-columns:1fr}.order-qr{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center}.order-qr img{width:140px;height:140px}.order-qr .btn{white-space:normal}}
+@media(max-width:420px){.order-section{padding-inline:4px}.order-card{padding:15px}.order-qr img{width:128px;height:128px}}
+
+.order-section .btn{text-decoration:none}

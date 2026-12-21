@@ -108,6 +108,7 @@ const REQUIRED_OUTPUTS = [
   "guides/whatsapp-hd-poster-download.html",
   "css/poster-gallery.css", "css/content-pages.css", "js/poster-gallery.mjs",
   "js/core/poster-templates.mjs", "js/app.mjs",
+  "js/order-config.mjs", "js/order-section.mjs", "assets/order-upi-qr.svg",
   "functions/_middleware.js", "functions/api/[[path]].js", "functions/o/[[path]].js",
   "ads.txt", "robots.txt", "sitemap.xml", "googlef5bfb174d29ebe89.html", "_routes.json", "_headers"
 ];

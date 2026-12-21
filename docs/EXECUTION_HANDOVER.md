@@ -481,11 +481,11 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `functions/o/[[path]].js:11` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for public offer routes; no caller-controlled destination URL. | Low |
 | `functions/owner.js:8` | `fetch(` | SAFE | Calls only the configured MDS_PLATFORM Pages service binding with the original incoming request; no caller-controlled destination URL. | Low |
 | `functions/owner/[[path]].js:8` | `fetch(` | SAFE | Same-origin Pages service-binding forwarding for nested owner routes; no caller-controlled destination URL. | Low |
-| `js/app.mjs:758` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
-| `js/app.mjs:765` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
-| `js/app.mjs:771` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
-| `js/app.mjs:835` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
-| `js/app.mjs:883` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
+| `js/app.mjs:759` | `fetch(` | SAFE | Fixed relative /api/offers POST; JSON payload and generated random idempotency key; server validates offer input. | Low |
+| `js/app.mjs:766` | `fetch(` | SAFE | Fixed relative offer URL using generated slug; edit token sent in header; Worker validates slug and hashed owner token. | Medium |
+| `js/app.mjs:772` | `fetch(` | SAFE | Action is selected by fixed UI controls; Worker route allow-list restricts action to disable or delete; owner token required. | Medium |
+| `js/app.mjs:834` | `.innerHTML` | SAFE | content is a fixed local object of four authored HTML strings; selected by data-modal and fallback empty string. No merchant/user data is interpolated. | Low |
+| `js/app.mjs:882` | `.innerHTML` | SAFE | Festival label/category comes from imported constant FESTIVALS catalog; difference is numeric and converted to Marathi digits. No user-controlled content. | Low |
 | `js/checkout.mjs:188` | `fetch(` | SAFE | Fixed same-origin order payment-intent endpoint; 32-hex slug comes from the public offer URL; server validates plan, payee config and slug. | Medium |
 | `js/checkout.mjs:235` | `fetch(` | SAFE | Fixed same-origin UTR submission endpoint; payment reference is URL-encoded; server validates UTR format, rate limit and pending state; UTR never activates entitlement. | Medium |
 | `js/checkout.mjs:351` | `fetch(` | SAFE | Fixed same-origin public order-status endpoint; payment reference is URL-encoded; response is rendered with textContent/DOM nodes and no-store. | Medium |
@@ -501,8 +501,8 @@ Review method: downloaded current run #60 artifact; fetched each listed source f
 | `legacy/index.legacy.html:881` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
 | `legacy/index.legacy.html:889` | `fetch(` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
 | `legacy/index.legacy.html:903` | `.innerHTML` | ACCEPTED RISK | Preserved legacy-only reference excluded from the deployed runtime by .assetsignore; current app does not load or register this file. | Low |
-| `sw.js:61` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
-| `sw.js:92` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
+| `sw.js:62` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
+| `sw.js:93` | `fetch(` | SAFE | Same-origin GET navigation/cache-miss fetch guarded by /api/, /o/, /owner and cross-origin bypass checks; only successful non-opaque responses are cached. | Low |
 | `tools/model3-tests.mjs:114` | `fetch(` | SAFE | String assertion against Worker source; no network request is used. | Info |
 | `tools/model3-tests.mjs:122` | `fetch(` | SAFE | Unit test "static asset dispatch maps root to index and assigns strict MIME types" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |
 | `tools/model3-tests.mjs:130` | `fetch(` | SAFE | Unit test "static asset dispatch maps root to index and assigns strict MIME types" invokes the in-process Worker with synthetic Request(s) and mocked bindings; no outbound network is used. | Info |

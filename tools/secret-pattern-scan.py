@@ -31,6 +31,10 @@ TEXT_SUFFIXES = {
     "_headers", "_routes.json", ".py", ".sh", ".ts",
 }
 SKIP_PARTS = {".git", "node_modules", ".wrangler", "test-results", "tmp-scratch", "legacy"}
+# Owner-approved public order contact/payment config: exact hashed matches are
+# allowed in source and in its generated dist-full copy; every other built asset
+# still fails closed.
+PUBLIC_CONFIG_FILES = {"js/order-config.mjs"}
 PHONE_RE = re.compile(r"(?<![0-9A-Za-z])[0-9]{10}(?![0-9A-Za-z])")
 # UPI VPA-like token: local part @ bank handle. Handles are alphabetic only, so
 # GitHub Action refs (checkout@v4), npm pins (wrangler@4.135.0), font axes
@@ -101,7 +105,10 @@ def scan_text(rel_path: str, text: str, allow: dict[tuple[str, str, str], str], 
                 value = match.group(0)
                 if kind == "vpa" and not is_vpa(value):
                     continue
-                allowed = (not built) and ((rel_path, kind, allow_digest(rel_path, kind, value)) in allow)
+                source_rel = rel_path[len("dist-full/"):] if built and rel_path.startswith("dist-full/") else rel_path
+                built_public = built and source_rel in PUBLIC_CONFIG_FILES
+                allow_rel = source_rel if built_public else rel_path
+                allowed = (not built or built_public) and ((allow_rel, kind, allow_digest(allow_rel, kind, value)) in allow)
                 if allowed:
                     continue
                 findings.append({
