@@ -37,23 +37,41 @@ test("homepage receives ownership meta but never auto-places ads inside the edit
   assert.equal(result.headers.get("cache-control"), "no-store");
 });
 
-test("AdSense script is limited to the Marathi guides content page on production", async () => {
+const guidePaths = [
+  "/guides/local-business-poster",
+  "/guides/kirana-offer-poster",
+  "/guides/hotel-tiffin-poster",
+  "/guides/salon-beauty-poster",
+  "/guides/festival-suvichar-cards",
+  "/guides/marathi-wedding-biodata",
+  "/guides/invitation-card",
+  "/guides/whatsapp-hd-poster-download"
+];
+test("AdSense script is present on the guides index and each published guide article on production", async () => {
   assert.equal(isAdContentDocument("/guides"), true);
   assert.equal(isAdContentDocument("/guides.html"), true);
+  for (const path of guidePaths) {
+    assert.equal(isAdContentDocument(path), true, path);
+    assert.equal(isAdContentDocument(path + ".html"), true, path + ".html");
+  }
+  assert.equal(isAdContentDocument("/guides/not-a-published-guide"), false);
   assert.equal(isAdContentDocument("/posters.html"), false);
-  const result = await run(production + "/guides");
-  const markup = await result.text();
-  assert.match(markup, /google-adsense-account/);
-  assert.match(markup, /pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-4183895966428727/);
-  assert.match(markup, /<script nonce="[a-f0-9]{32}" async src=/);
-  assert.match(result.headers.get("content-security-policy"), /strict-dynamic/);
-  assert.equal(result.headers.get("cache-control"), "no-store");
-});
 
+  for (const path of ["/guides", ...guidePaths]) {
+    const result = await run(production + path);
+    const markup = await result.text();
+    assert.match(markup, /google-adsense-account/, path + " missing publisher meta");
+    assert.match(markup, /pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-4183895966428727/, path + " missing loader");
+    assert.match(markup, /<script nonce="[a-f0-9]{32}" async src=/, path + " missing CSP nonce");
+    assert.match(result.headers.get("content-security-policy"), /strict-dynamic/, path + " missing AdSense CSP");
+    assert.equal(result.headers.get("cache-control"), "no-store", path);
+  }
+});
 test("preview and alternate hosts strip AdSense markup and retain strict CSP", async () => {
   const source = '<!doctype html><html><head><meta name="google-adsense-account" content="' + publisher + '"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + publisher + '" crossorigin="anonymous"></script><script src="/app.mjs"></script></head><body></body></html>';
   for (const url of [
     "https://branch.marathi-design-studio-full.pages.dev/guides",
+    "https://branch.marathi-design-studio-full.pages.dev/guides/local-business-poster",
     "https://marathi-design-studio-preview.pages.dev/guides",
     "http://" + ADSENSE_PRODUCTION_HOST + "/guides"
   ]) {
