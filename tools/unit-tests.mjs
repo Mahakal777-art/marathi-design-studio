@@ -472,7 +472,11 @@ test("every service-worker precache entry resolves to a real static application 
   const galleryModulePath = galleryModuleUrl.split("?", 1)[0];
   assert.ok(assets.includes(galleryModulePath), "poster gallery module path must be precached");
   assert.match(sw, /cache\.match\(request,\s*\{\s*ignoreSearch:\s*true\s*\}\)/, "versioned static URLs must fall back to the precache key without a query string");
-  assert.match(sw, /v33-contact-sales-guides/, "query matching changes must activate a fresh offline cache");
+  assert.match(sw, /v34-pdf-document-tools/, "PDF tools must activate a fresh offline cache");
+  assert.ok(assets.includes("/pdf-tools.html"), "PDF tools page must be available in the offline shell");
+  assert.ok(assets.includes("/css/pdf-tools.css"), "PDF tools styles must be precached");
+  assert.ok(assets.includes("/js/pdf-tools.mjs"), "PDF tools entry module must be precached");
+  assert.ok(assets.includes("/js/pdf-tools-core.mjs"), "PDF tools core module must be precached");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
     const path = asset === "/" ? "index.html" : asset.replace(/^\//, "").split("?", 1)[0];
@@ -583,7 +587,7 @@ test("service worker precaches guide documents and resolves clean guide and poli
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const routes = JSON.parse(await readFile(join(root, "_routes.json"), "utf8"));
   for (const path of [
-    "/guides.html", "/privacy.html", "/terms.html",
+    "/guides.html", "/privacy.html", "/terms.html", "/pdf-tools.html",
     "/guides/local-business-poster.html",
     "/guides/kirana-offer-poster.html",
     "/guides/hotel-tiffin-poster.html",
@@ -597,6 +601,7 @@ test("service worker precaches guide documents and resolves clean guide and poli
   assert.ok(sw.includes('if (pathname === "/guides") return "/guides.html";'));
   assert.ok(sw.includes('if (pathname === "/privacy") return "/privacy.html";'));
   assert.ok(sw.includes('if (pathname === "/terms") return "/terms.html";'));
+  assert.ok(sw.includes('if (pathname === "/pdf-tools") return "/pdf-tools.html";'));
   assert.ok(sw.includes("cleanDocumentPath(url.pathname)"));
   assert.ok(!routes.include.includes("/guides/*"), "individual guides must remain static and bypass Pages Functions");
 });

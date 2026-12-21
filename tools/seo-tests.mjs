@@ -122,8 +122,8 @@ test("guide index has its own metadata, one H1, and BreadcrumbList only", async 
 });
 
 test("sitemap contains exactly each page's canonical URL and a lastmod date", async () => {
-  const staticPaths = ["/", "/guides", ...guides.map(guide => "/guides/" + guide.slug), "/posters", "/about", "/privacy", "/terms"];
-  const canonicalPages = ["index.html", "guides.html", "posters.html", "about.html", "privacy.html", "terms.html",
+  const staticPaths = ["/", "/guides", ...guides.map(guide => "/guides/" + guide.slug), "/posters", "/about", "/privacy", "/terms", "/pdf-tools"];
+  const canonicalPages = ["index.html", "guides.html", "posters.html", "about.html", "privacy.html", "terms.html", "pdf-tools.html",
     ...guides.map(guide => "guides/" + guide.slug + ".html")];
   const canonicalUrls = [];
   for (const path of canonicalPages) {
@@ -151,6 +151,15 @@ test("sitemap contains exactly each page's canonical URL and a lastmod date", as
     const entry = entries.find(item => item.loc === origin + "/guides/" + guide.slug);
     assert.equal(entry?.lastmod, "2026-12-19");
   }
+});
+
+test("PDF tools page has Marathi metadata and a clean canonical route", async () => {
+  const html = await page("pdf-tools.html");
+  assert.equal(canonical(html), origin + "/pdf-tools");
+  assert.equal((html.match(/<h1/g) || []).length, 1);
+  for (const feature of ["PDF Merge", "Photo to PDF", "Document Print"]) assert.ok(html.includes(feature));
+  assert.ok(html.includes("फाइल अपलोड नाही"));
+  assert.ok(!html.includes("fonts.googleapis.com") && !html.includes("adsbygoogle.js"));
 });
 
 test("all public pages use the site's one clean privacy and terms canonical form", async () => {

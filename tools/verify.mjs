@@ -9,6 +9,7 @@ const root = resolve(process.cwd());
 const requiredFiles = [
   "index.html",
   "guides.html",
+  "pdf-tools.html",
   "sitemap.xml",
   "guides/local-business-poster.html",
   "guides/kirana-offer-poster.html",
@@ -24,6 +25,9 @@ const requiredFiles = [
   "assets/icons/icon.svg",
   "css/app.css",
   "css/experience.css",
+  "css/pdf-tools.css",
+  "js/pdf-tools.mjs",
+  "js/pdf-tools-core.mjs",
   "js/app.mjs",
   "js/core/geometry.mjs",
   "js/core/project-model.mjs",
@@ -39,6 +43,8 @@ const requiredFiles = [
 const jsFiles = [
   "sw.js",
   "js/app.mjs",
+  "js/pdf-tools.mjs",
+  "js/pdf-tools-core.mjs",
   "js/core/geometry.mjs",
   "js/core/project-model.mjs",
   "js/core/canvas-renderer.mjs",
@@ -56,6 +62,10 @@ const httpPaths = [
   "/manifest.webmanifest",
   "/css/app.css",
   "/css/experience.css",
+  "/pdf-tools.html",
+  "/css/pdf-tools.css",
+  "/js/pdf-tools.mjs",
+  "/js/pdf-tools-core.mjs",
   "/assets/icons/icon.svg",
   "/js/app.mjs",
   "/js/core/geometry.mjs",
@@ -140,6 +150,10 @@ async function checkServiceWorker() {
 
   for (const asset of [
     "/css/experience.css",
+    "/pdf-tools.html",
+    "/css/pdf-tools.css",
+    "/js/pdf-tools.mjs",
+    "/js/pdf-tools-core.mjs",
     "/guides.html",
     "/guides/local-business-poster.html",
     "/guides/kirana-offer-poster.html",

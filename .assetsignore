@@ -19,6 +19,9 @@
 !about.html
 !privacy.html
 !terms.html
+!pdf-tools.html
+!vendor/
+!vendor/**
 !ads.txt
 !robots.txt
 !sitemap.xml
