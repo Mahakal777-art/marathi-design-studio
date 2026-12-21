@@ -39,13 +39,63 @@ export async function copyCaption(text) {
   const textarea=document.createElement("textarea");textarea.value=text;textarea.style.position="fixed";textarea.style.opacity="0";document.body.append(textarea);textarea.select();
   const ok=document.execCommand("copy");textarea.remove();if(!ok)throw new Error("Clipboard copy is unavailable.");return "fallback";
 }
+export async function buildPagesPdf(pages, project, { quality = 0.92 } = {}) {
+  const images = [];
+  for (const page of pages) {
+    const blob = await new Promise((resolve, reject) => page.canvas.toBlob((value) => value ? resolve(value) : reject(new Error("PDF export failed")), "image/jpeg", quality));
+    images.push({ bytes: new Uint8Array(await blob.arrayBuffer()), width: page.canvas.width, height: page.canvas.height });
+  }
+  const count = images.length, objectCount = 2 + count * 3;
+  const offsets = new Array(objectCount + 1).fill(0), chunks = [];
+  let length = 0;
+  const encoder = new TextEncoder();
+  const push = (data) => { const bytes = typeof data === "string" ? encoder.encode(data) : data; chunks.push(bytes); length += bytes.length; };
+  const beginObj = (id) => { offsets[id] = length; push(`${id} 0 obj\n`); };
+  const endObj = () => push("\nendobj\n");
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  beginObj(1); push("<< /Type /Catalog /Pages 2 0 R >>"); endObj();
+  beginObj(2);
+  const kids = images.map((_, index) => `${3 + index * 3} 0 R`).join(" ");
+  push(`<< /Type /Pages /Kids [${kids}] /Count ${count} >>`); endObj();
+  for (let index = 0; index < count; index += 1) {
+    const page = images[index], pageId = 3 + index * 3, contentId = pageId + 1, imageId = pageId + 2;
+    beginObj(pageId);
+    push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+    endObj();
+    const stream = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+    beginObj(contentId); push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`); endObj();
+    beginObj(imageId);
+    push(`<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.bytes.length} >>\nstream\n`);
+    push(page.bytes); push("\nendstream"); endObj();
+  }
+  const xrefOffset = length;
+  push(`xref\n0 ${objectCount + 1}\n0000000000 65535 f \n`);
+  for (let id = 1; id <= objectCount; id += 1) push(`${String(offsets[id]).padStart(10, "0")} 00000 n \n`);
+  push(`trailer\n<< /Size ${objectCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+  return { blob: new Blob(chunks, { type: "application/pdf" }), fileName: projectFileName(project).replace(/\.png$/i, ".pdf"), pageCount: count };
+}
+export async function exportBiodataPdf(renderer, project, pages = null) {
+  return buildPagesPdf(pages || await exportProjectPages(renderer, project), project);
+}
 export async function shareProject(renderer, project) {
-  const output=await exportProjectPng(renderer,project),file=new File([output.blob],output.fileName,{type:"image/png"}),caption=buildCaption(project);
-  if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:"मराठी शुभेच्छा कार्ड",text:caption});return {method:"web-share",output};}
-  downloadBlob(output.blob,output.fileName);
-  const url=`https://wa.me/?text=${encodeURIComponent(caption)}`;
-  window.open(url,"_blank","noopener,noreferrer");
-  return {method:"whatsapp-fallback",output};
+  const pages = await exportProjectPages(renderer, project);
+  const caption = buildCaption(project);
+  if (project.studioId === "biodata" && pages.length > 1) {
+    const pdf = await buildPagesPdf(pages, project);
+    const pdfFile = new File([pdf.blob], pdf.fileName, { type: "application/pdf" });
+    if (navigator.canShare?.({ files: [pdfFile] }) && navigator.share) {
+      await navigator.share({ files: [pdfFile], title: "मराठी बायोडाटा PDF", text: caption });
+      return { method: "web-share", output: pages[0], pdf, pageCount: pages.length };
+    }
+    downloadBlob(pdf.blob, pdf.fileName);
+    return { method: "pdf-download", output: pages[0], pdf, pageCount: pages.length, message: "PDF डाउनलोड झाले. WhatsApp मध्ये हे PDF अटॅच करून पाठवा." };
+  }
+  const output = pages[0], file = new File([output.blob], output.fileName, { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] }) && navigator.share) { await navigator.share({ files: [file], title: "मराठी शुभेच्छा कार्ड", text: caption }); return { method: "web-share", output }; }
+  downloadBlob(output.blob, output.fileName);
+  const url = `https://wa.me/?text=${encodeURIComponent(caption)}`;
+  window.open(url, "_blank", "noopener,noreferrer");
+  return { method: "whatsapp-fallback", output };
 }
 export async function printProject(renderer, project, imageElement) {
   const pages = await exportProjectPages(renderer, project);
