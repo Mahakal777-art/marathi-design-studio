@@ -215,8 +215,8 @@ async function checkStudioDiscovery() {
   if (sampleCount !== 4) throw new Error(`Expected 4 visual sample cards, found ${sampleCount}.`);
 
   const cardCount = (html.match(/class="studio-discovery-card"/g) || []).length;
-  if (cardCount !== 4) {
-    throw new Error(`Expected 4 studio discovery cards, found ${cardCount}.`);
+  if (cardCount !== 5) {
+    throw new Error(`Expected 5 studio discovery cards, found ${cardCount}.`);
   }
 
   if (
