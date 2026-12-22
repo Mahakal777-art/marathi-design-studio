@@ -1043,11 +1043,84 @@ function setupPolish() {
   top?.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 }
 
+function setupStoryShowcase() {
+  const chapters = [...document.querySelectorAll("[data-story-chapter]")];
+  if (!chapters.length) return;
+  const card = document.querySelector("[data-story-stage-card]");
+  const kicker = document.querySelector("[data-story-kicker]");
+  const title = document.querySelector("[data-story-title]");
+  const copy = document.querySelector("[data-story-copy]");
+  let activeIndex = -1;
+  let ticking = false;
+  const activate = (chapter) => {
+    const index = chapters.indexOf(chapter);
+    if (index < 0 || index === activeIndex) return;
+    activeIndex = index;
+    chapters.forEach((item, i) => item.classList.toggle("is-active", i === index));
+    if (kicker) kicker.textContent = chapter.dataset.kicker || "";
+    if (title) title.textContent = chapter.dataset.title || "";
+    if (copy) copy.textContent = chapter.dataset.copy || "";
+    if (card) {
+      card.style.animation = "none";
+      void card.offsetWidth;
+      card.style.animation = "";
+    }
+  };
+  const pick = () => {
+    const target = window.innerHeight * 0.45;
+    let best = chapters[0];
+    let bestDistance = Infinity;
+    for (const chapter of chapters) {
+      const rect = chapter.getBoundingClientRect();
+      const distance = Math.abs((rect.top + rect.height / 2) - target);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = chapter;
+      }
+    }
+    activate(best);
+  };
+  const requestPick = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      pick();
+    });
+  };
+  window.addEventListener("scroll", requestPick, { passive: true });
+  window.addEventListener("resize", requestPick);
+  pick();
+}
+
+function setupTiltCards() {
+  if (!window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const cards = document.querySelectorAll(".studio-discovery-card, .hero-sample");
+  for (const card of cards) {
+    card.addEventListener("pointermove", (event) => {
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+      card.style.setProperty("--mx", `${px * 100}%`);
+      card.style.setProperty("--my", `${py * 100}%`);
+      if (card.classList.contains("studio-discovery-card")) {
+        card.style.setProperty("--ry", `${(px - 0.5) * 8}deg`);
+        card.style.setProperty("--rx", `${(0.5 - py) * 8}deg`);
+      }
+    });
+    card.addEventListener("pointerleave", () => {
+      for (const prop of ["--rx", "--ry", "--mx", "--my"]) card.style.removeProperty(prop);
+    });
+  }
+}
+
 async function boot() {
   if (booted) return; booted = true; bootStage = "DOM setup";
   $("#year").textContent = String(new Date().getFullYear());
   initOrderSection();
-  setupFestivalBanner(); setupInstallPrompt(); setupPolish();
+  setupFestivalBanner(); setupInstallPrompt(); setupPolish(); setupStoryShowcase(); setupTiltCards();
   bootStage = "storage initialization";
   storage = await new StudioStorage().init(); assetCache = new ImageAssetCache(storage);
   if (storage.mode === "memory") setSaveStatus("या सत्रात बदल जतन होतील; ब्राउझर बंद केल्यावर ते उपलब्ध राहणार नाहीत.", "warning");
