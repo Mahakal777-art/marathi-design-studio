@@ -6,7 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -14,19 +14,36 @@ from playwright.sync_api import expect, sync_playwright
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8766/studio.html")
 OUTPUT_DIR = Path(os.environ.get("PLAYWRIGHT_OUTPUT_DIR", "test-results/checkout-onboarding"))
 PENDING_UTR = "QAUTR12345678"
-VPA = "9284769061@ptaxis"
+CONFIG_PATH = Path(__file__).resolve().parents[1] / "js" / "order-config.mjs"
+
+
+def public_order_vpa() -> str:
+    """Read the public UPI id from its single source of truth, js/order-config.mjs."""
+    source = CONFIG_PATH.read_text(encoding="utf-8")
+    match = re.search(r'upiId:\s*"([^"]+)"', source)
+    if not match:
+        raise SystemExit("js/order-config.mjs has no upiId")
+    return match.group(1)
+
+
+def plan_uri(amount_paise: int, reference: str) -> str:
+    vpa = quote(public_order_vpa(), safe="")
+    return f"upi://pay?pa={vpa}&am={amount_paise / 100:.2f}&cu=INR&tr={reference}&tn=Marathi%20Design%20Studio"
+
+
+VPA = public_order_vpa()
 PLANS = {
     "pro_monthly": {
         "label": "Pro मासिक",
         "amount": 9900,
         "reference": "MDS-AAAAAAAAAAAAAAAAAAAAAAAA",
-        "uri": "upi://pay?pa=9284769061%40ptaxis&am=99.00&cu=INR&tr=MDS-AAAAAAAAAAAAAAAAAAAAAAAA&tn=Marathi%20Design%20Studio",
+        "uri": plan_uri(9900, "MDS-AAAAAAAAAAAAAAAAAAAAAAAA"),
     },
     "pro_yearly": {
         "label": "Pro वार्षिक",
         "amount": 49900,
         "reference": "MDS-BBBBBBBBBBBBBBBBBBBBBBBB",
-        "uri": "upi://pay?pa=9284769061%40ptaxis&am=499.00&cu=INR&tr=MDS-BBBBBBBBBBBBBBBBBBBBBBBB&tn=Marathi%20Design%20Studio",
+        "uri": plan_uri(49900, "MDS-BBBBBBBBBBBBBBBBBBBBBBBB"),
     },
 }
 
