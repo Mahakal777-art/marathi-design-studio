@@ -13,9 +13,14 @@ MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
 SPEC.loader.exec_module(MODULE)
 resolve_clean_html_path = MODULE.resolve_clean_html_path
+PREVIEW = MODULE
 
 
 class StaticPagesPreviewTests(unittest.TestCase):
+    def test_server_accepts_bursty_parallel_page_loads(self):
+        self.assertGreaterEqual(PREVIEW.PagesPreviewServer.request_queue_size, 64)
+        self.assertTrue(PREVIEW.PagesPreviewServer.daemon_threads)
+
     def test_root_url_maps_to_index_document(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
