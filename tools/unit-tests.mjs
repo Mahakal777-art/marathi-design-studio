@@ -472,7 +472,7 @@ test("every service-worker precache entry resolves to a real static application 
   const galleryModulePath = galleryModuleUrl.split("?", 1)[0];
   assert.ok(assets.includes(galleryModulePath), "poster gallery module path must be precached");
   assert.match(sw, /cache\.match\(request,\s*\{\s*ignoreSearch:\s*true\s*\}\)/, "versioned static URLs must fall back to the precache key without a query string");
-  assert.match(sw, /v36-flagship/, "query matching changes must activate a fresh offline cache");
+  assert.match(sw, /v37-flagship/, "query matching changes must activate a fresh offline cache");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
     const path = asset === "/" ? "index.html" : asset.replace(/^\//, "").split("?", 1)[0];
@@ -564,7 +564,7 @@ test("service worker bootstrap runs independently of app module initialization",
   const sw = await readFile(join(root, "sw.js"), "utf8");
   const app = await readFile(join(root, "js/app.mjs"), "utf8");
   assert.ok(html.includes('<script src="/js/register-sw.js?v=22" defer></script>'));
-  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=29">'));
+  assert.ok(html.includes('<script type="module" src="/js/app.mjs?v=30">'));
   assert.ok(bootstrap.includes('navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })'));
   assert.ok(bootstrap.includes('sw-bootstrap-loaded'));
   assert.ok(bootstrap.includes('sw-register-complete'));
