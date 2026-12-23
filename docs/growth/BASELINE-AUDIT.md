@@ -20,7 +20,7 @@ Baseline visitors, studio use, shares and orders: **unavailable** (not the same 
 
 ## Priorities
 - P0: release main plus this branch through the existing gated workflow (needs owner authorization).
-- P1: enable Cloudflare Web Analytics. The page CSP (`_headers`, `functions/_middleware.js`) and privacy policy must be updated with it. It gives page visits and referrers, not UTM or QR campaigns or studio events.
+- P1: enable Cloudflare Web Analytics in the Pages project (Metrics > Web Analytics), then deploy. The CSP and privacy page on this branch already allow for it; verify after release that the beacon loads on "/" and on a guide page. It gives page visits and referrers, not UTM or QR campaigns or studio events.
 - P1: check Search Console: indexed count, queries, impressions.
 - P2: first-party events (studio_open, export_success, share). Needs a D1 migration and Worker change.
 - P3: optional, user-controlled MDS link in design share captions.
@@ -35,7 +35,7 @@ Baseline visitors, studio use, shares and orders: **unavailable** (not the same 
 ## Verification
 | Check | Result |
 |---|---|
-| npm test | 60/60 PASS |
+| npm test | 61/61 PASS |
 | test:model3 | 62/62 PASS |
 | test:secrets, build:full | PASS |
 | Browser suite (local build) | 89 PASS, 0 FAIL |
