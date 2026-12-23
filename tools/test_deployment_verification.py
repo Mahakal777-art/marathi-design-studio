@@ -178,6 +178,53 @@ class DeploymentVerificationTests(unittest.TestCase):
         self.assertEqual(result["status"], 404)
         self.assertEqual(request.call_count, 3)
 
+    def test_build_info_waits_for_the_new_deployment_sha(self):
+        base = "https://studio.example.pages.dev"
+        commit = "a" * 40
+        stale = {
+            "status": 200,
+            "body": b'{"mode": "production", "commit_sha": "' + b"b" * 40 + b'"}',
+        }
+        fresh = {
+            "status": 200,
+            "body": b'{"mode": "production", "commit_sha": "' + commit.encode() + b'"}',
+        }
+        with patch.object(MODULE, "fetch", side_effect=[stale, fresh]) as request:
+            with patch.object(MODULE.time, "sleep") as sleep:
+                result = MODULE.fetch_build_info(
+                    base, "production", commit, attempts=3, delay_seconds=0
+                )
+        self.assertEqual(result, fresh)
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once_with(0)
+
+    def test_build_info_keeps_a_real_mismatch_after_bounded_attempts(self):
+        base = "https://studio.example.pages.dev"
+        commit = "a" * 40
+        stale = {
+            "status": 200,
+            "body": b'{"mode": "production", "commit_sha": "' + b"b" * 40 + b'"}',
+        }
+        with patch.object(MODULE, "fetch", return_value=stale) as request:
+            with patch.object(MODULE.time, "sleep"):
+                result = MODULE.fetch_build_info(
+                    base, "production", commit, attempts=3, delay_seconds=0
+                )
+        self.assertEqual(result, stale)
+        self.assertEqual(request.call_count, 3)
+        self.assertFalse(MODULE.build_info_matches(result["body"], "production", commit))
+
+    def test_build_info_retry_rejects_invalid_json_and_wrong_mode(self):
+        commit = "a" * 40
+        self.assertFalse(MODULE.build_info_matches(b"not json", "production", commit))
+        self.assertFalse(
+            MODULE.build_info_matches(
+                b'{"mode": "preview", "commit_sha": "' + commit.encode() + b'"}',
+                "production",
+                commit,
+            )
+        )
+
     def test_html_aliases_keep_redirect_validation(self):
         base = "https://studio.example.pages.dev"
         response = {"status": 308, "headers": {"location": "/guides"}}
