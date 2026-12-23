@@ -198,3 +198,14 @@ test("all public pages use the site's one clean privacy and terms canonical form
     assert.equal(canonical(html), origin + expected);
   }
 });
+
+test("guide calls to action open the matching studio", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const expected = { "kirana-offer-poster": "business", "hotel-tiffin-poster": "business", "salon-beauty-poster": "business", "local-business-poster": "business", "festival-suvichar-cards": "quote", "marathi-wedding-biodata": "biodata", "invitation-card": "invite" };
+  const home = await readFile("index.html", "utf8");
+  for (const [guide, tab] of Object.entries(expected)) {
+    const html = await readFile(`guides/${guide}.html`, "utf8");
+    assert.ok(html.includes(`<p class="guide-cta"><a href="/?studio=${tab}">`), guide);
+    assert.ok(home.includes(`data-tab="${tab}"`), tab);
+  }
+});
