@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 
@@ -13,7 +13,10 @@ def resolve_clean_html_path(root: Path, request_path: str) -> Path:
     """Resolve /page to page.html before treating same-named directories as folders."""
     root = root.resolve()
     decoded = unquote(urlsplit(request_path).path)
-    parts = [part for part in Path(decoded).parts if part not in ("/", "", ".")]
+    if decoded == "/":
+        index = root / "index.html"
+        return index if index.is_file() else root
+    parts = [part for part in PurePosixPath(decoded).parts if part not in ("/", "", ".")]
     if any(part == ".." for part in parts):
         return root / "__invalid_path__"
     candidate = root.joinpath(*parts).resolve()
@@ -31,6 +34,14 @@ class PagesCleanURLHandler(SimpleHTTPRequestHandler):
         return str(resolve_clean_html_path(Path(self.directory or "."), path))
 
 
+class PagesPreviewServer(ThreadingHTTPServer):
+    # Page loads and service-worker precaching open many sockets at once. The
+    # default accept backlog of 5 overflows under that burst and the OS refuses
+    # the extra connections (ERR_CONNECTION_REFUSED), which breaks module loads.
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--directory", default="dist-full")
@@ -40,7 +51,7 @@ def main() -> None:
     directory = Path(args.directory).resolve()
     if not directory.is_dir():
         raise SystemExit("Static Pages directory does not exist: " + str(directory))
-    server = ThreadingHTTPServer((args.bind, args.port), partial(PagesCleanURLHandler, directory=str(directory)))
+    server = PagesPreviewServer((args.bind, args.port), partial(PagesCleanURLHandler, directory=str(directory)))
     print(f"Static Pages preview serving {directory} on http://{args.bind}:{args.port}", flush=True)
     try:
         server.serve_forever()

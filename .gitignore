@@ -8,3 +8,5 @@ __pycache__/
 .wrangler/
 worker/.wrangler/
 dist-full/
+tmp-scratch/
+test-results-a121/

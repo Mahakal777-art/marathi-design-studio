@@ -177,9 +177,11 @@ async function setActiveProject(project) {
   const nextProject = upgradeProject(project);
   const validation = validateProject(nextProject);
   if (!validation.ok) throw new Error(`प्रकल्प डेटा अवैध: ${validation.errors.join("; ")}`);
-  const unavailableFonts = await loadProjectFonts(nextProject);
-  if (unavailableFonts.length) console.warn("Some project fonts are unavailable; system fallback will be used:", unavailableFonts);
   activeProject = nextProject;
+  // Font downloads must not block IndexedDB restoration or project-selector rendering.
+  // Render immediately with the system fallback, then repaint when the selected
+  // project's fonts settle. Ignore stale completions after the user switches projects.
+  const projectFontLoad = loadProjectFonts(nextProject);
   if (!renderer) {
     renderer = new CanvasRenderer({
       canvas: $("#preview"), project: activeProject, assetCache,
@@ -201,6 +203,13 @@ async function setActiveProject(project) {
   renderLayerList(null);
   updateProjectUi();
   renderHistoryButtons();
+  void projectFontLoad.then((unavailableFonts) => {
+    if (unavailableFonts.length) console.warn("Some project fonts are unavailable; system fallback will be used:", unavailableFonts);
+    if (activeProject?.id === nextProject.id) renderer?.requestRender();
+  }).catch((error) => {
+    console.warn("Project fonts could not be loaded; system fallback will be used:", error);
+    if (activeProject?.id === nextProject.id) renderer?.requestRender();
+  });
 }
 async function openProject(projectId) {
   await flushActiveProject();
