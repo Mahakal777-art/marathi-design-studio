@@ -16,6 +16,13 @@ resolve_clean_html_path = MODULE.resolve_clean_html_path
 
 
 class StaticPagesPreviewTests(unittest.TestCase):
+    def test_root_url_maps_to_index_document(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            index = root / "index.html"
+            index.write_text("<h1>Studio</h1>", encoding="utf-8")
+            self.assertEqual(resolve_clean_html_path(root, "/"), index)
+
     def test_index_clean_url_prefers_html_file_over_same_named_directory(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -23,6 +23,9 @@ from urllib.parse import urlsplit
 from time import perf_counter, perf_counter_ns
 from browser_evidence import build_report, write_report
 from browser_request_monitor import is_navigation_abort
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from playwright.sync_api import sync_playwright, expect, Browser
 
 _original_browser_new_context = Browser.new_context

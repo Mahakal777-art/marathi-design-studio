@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 
@@ -13,7 +13,10 @@ def resolve_clean_html_path(root: Path, request_path: str) -> Path:
     """Resolve /page to page.html before treating same-named directories as folders."""
     root = root.resolve()
     decoded = unquote(urlsplit(request_path).path)
-    parts = [part for part in Path(decoded).parts if part not in ("/", "", ".")]
+    if decoded == "/":
+        index = root / "index.html"
+        return index if index.is_file() else root
+    parts = [part for part in PurePosixPath(decoded).parts if part not in ("/", "", ".")]
     if any(part == ".." for part in parts):
         return root / "__invalid_path__"
     candidate = root.joinpath(*parts).resolve()
