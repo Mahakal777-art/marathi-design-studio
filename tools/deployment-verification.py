@@ -92,7 +92,10 @@ def canonical_alias_redirect_ok(base_url: str, path: str, status: int, location:
 
 def fetch(base_url: str, path: str, *, follow_redirects: bool = True) -> dict:
     url = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
-    request = Request(url, headers={"User-Agent": "MarathiDesignStudio-DeploymentVerifier/1.0"})
+    request = Request(url, headers={
+        "User-Agent": "MarathiDesignStudio-DeploymentVerifier/1.0",
+        "Cache-Control": "no-cache",
+    })
     try:
         opener = urlopen if follow_redirects else NO_REDIRECT_OPENER.open
         with opener(request, timeout=25) as response:
@@ -126,6 +129,37 @@ def fetch_when_ready(base_url: str, path: str, attempts: int = 12, delay_seconds
         if result.get("status") == 200 and result.get("bytes", 0) > 0:
             return result
         if result.get("status") not in (0, 404, 429, 500, 502, 503, 504):
+            return result
+        if attempt + 1 < attempts:
+            time.sleep(delay_seconds)
+    return result
+
+
+def build_info_matches(body: bytes, mode: str, commit: str) -> bool:
+    """Return True when build-info.json reports the deployment under test."""
+    try:
+        info = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return info.get("mode") == mode and info.get("commit_sha") == commit
+
+
+def fetch_build_info(
+    base_url: str, mode: str, commit: str, attempts: int = 12, delay_seconds: float = 5.0
+) -> dict:
+    """Wait for the previous build-info.json to be replaced at the edge.
+
+    Pages can keep serving the previous deployment's build-info.json for a short
+    time after a new deployment goes live while the new SHA is already healthy.
+    Retry the same bounded window used for the /guides route, then report the
+    last response so a genuine mismatch still fails the verification.
+    """
+    result: dict = {}
+    for attempt in range(attempts):
+        result = fetch(base_url, "/build-info.json")
+        if result.get("status") == 200 and build_info_matches(
+            result.get("body", b""), mode, commit
+        ):
             return result
         if attempt + 1 < attempts:
             time.sleep(delay_seconds)
@@ -235,7 +269,10 @@ def main() -> int:
 
     for path in RUNTIME_PATHS[1:]:
         is_html_alias = path in CANONICAL_HTML_ALIASES
-        item = fetch_runtime_path(args.base_url, path)
+        if path == "/build-info.json":
+            item = fetch_build_info(args.base_url, args.mode, args.commit)
+        else:
+            item = fetch_runtime_path(args.base_url, path)
         body = item.pop("body", b"")
         headers = item.pop("headers", {})
         results.append(item)
