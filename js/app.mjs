@@ -945,7 +945,7 @@ function bindActions() {
     } catch (error) { appError("रीसेट अयशस्वी.", error); }
   });
   $("#btnShareSite").addEventListener("click", async () => {
-    const url = location.href, title = "मराठी शुभेच्छा व कार्ड स्टुडिओ";
+    const url = location.origin + "/", title = "मराठी शुभेच्छा व कार्ड स्टुडिओ";
     const text = "मोफत मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस बॅनर बनवा!";
     try {
       if (navigator.share) await navigator.share({ title, text, url });
@@ -1155,6 +1155,9 @@ async function boot() {
   bootStage = "binding offer controls"; bindOfferControls();
   bootStage = "binding keyboard controls"; bindKeyboard();
   renderProjectSelect();
+  bootStage = "opening linked studio";
+  const requestedTab = new URL(window.location.href).searchParams.get("studio");
+  if (requestedTab && Object.hasOwn(STUDIO_BY_TAB, requestedTab)) await switchStudio(requestedTab);
   if (storage.warning) toast("या ब्राउझरमध्ये डिझाईन्स कायमस्वरूपी जतन करता येत नाहीत. कृपया दुसऱ्या ब्राउझरमध्ये प्रयत्न करा.", 5000);
   bootStage = "saving restored project";
   if (activeProject.content?.template !== "starter") await saveActiveProject();
