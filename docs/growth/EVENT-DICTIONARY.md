@@ -1,75 +1,100 @@
 # MDS Event Dictionary
 
-This is the specification for first-party growth events. It is a design document: no event endpoint exists yet, so no event is collected today.
+This is the specification of the first-party growth counters. Sections marked **built** match the code on `growth/event-tracking`. Nothing here is a per-visitor record.
 
-## Transport
+## 1. What is counted
 
-- `POST /api/events`, JSON body, `navigator.sendBeacon` on the page.
-- Batch of at most 10 events per request.
-- Server checks: known event name, body size under 2 KB, existing rate limiter keyed by hashed IP, unknown fields dropped.
-- Response: `204`. Invalid events are dropped, not stored.
-- Never send during a download or share click in a way that delays the action.
+Only three events:
 
-## Common fields
-
-| Field | Type | Rule |
+| Event | Fires when | Fired from |
 | --- | --- | --- |
-| `name` | string | one of the allowlist below |
-| `ts` | number | client epoch ms, clamped to the last 7 days by the server |
-| `visitor` | string | random id made once in `localStorage`; not a device fingerprint, no personal data |
-| `session` | string | random id per tab session |
-| `path` | string | current path only, no query string |
-| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` | string | first touch values, max 64 chars each |
-| `studio` | string | `quote`, `biodata`, `invite`, `business`, empty if none |
-| `ref` | string | `document.referrer` host only, max 64 chars |
+| `studio_open` | a studio tab becomes the active studio | `switchStudio()` in `js/app.mjs` |
+| `export_success` | the PNG or PDF file was produced and handed to the browser download | download handler in `js/app.mjs`, after `downloadBlob()` |
+| `share_click` | the visitor presses a share button | project share and site share handlers |
 
-Explicitly not collected: names, phone numbers, addresses, emails, biodata fields, uploaded photos, design text, IP address (only a salted hash for rate limiting), UTRs, payment data.
+Not an event: `payment_success`, `page_view`, `editor_start`, `order_submit`. Payments are read from the verified order record, never from a click.
 
-## Allowlisted events
+## 2. Transport (built)
 
-| Event | When it fires | Purpose |
-| --- | --- | --- |
-| `page_view` | page load, once per path per session | sessions and landing pages |
-| `landing_page_view` | page load when a `utm_*` value exists | campaign coverage |
-| `qr_landing` | page load when `utm_medium=qr` | offline distribution |
-| `studio_open` | a studio tab becomes active | activation |
-| `template_select` | a template or poster card is chosen | which designs attract use |
-| `editor_start` | first field edit in the current project | real engagement |
-| `preview_success` | first successful render of a non-empty design | whether the editor worked |
-| `design_export_success` | PNG or PDF actually saved | the core value event |
-| `share_click` | WhatsApp share pressed | distribution attempt |
-| `copy_link` | caption or link copied | distribution attempt |
-| `order_start` | order panel opened | revenue funnel |
-| `order_submit` | order request accepted by the API | revenue funnel |
+- `POST /api/events`, JSON body, `fetch` with `keepalive: true`, same origin.
+- One event per request. Body limit 1 KB.
+- A failure is silent: the client sends and forgets, so editing, download, share and order flows keep working.
+- The server answers `204` with no body when the counter is stored or skipped.
 
-Not an event: `payment_success`. Payment state is read from the verified order record only.
+## 3. Fields (built)
 
-## Definitions that must stay fixed
+Only these four keys are accepted. Any other key is rejected with `400`.
 
-- **Session**: one tab, until 30 minutes of inactivity.
-- **Measured user**: one `visitor` id in one browser. A person on two devices counts twice. Say "measured users", never "people".
-- **Export conversion rate**: `design_export_success` / `studio_open` for the same period and the same studio.
-- **Returning visitor**: a `visitor` id seen on an earlier day.
+| Field | Values |
+| --- | --- |
+| `name` | `studio_open`, `export_success`, `share_click` |
+| `studio` | `quote`, `biodata`, `invitation`, `business`, or empty |
+| `source` | `direct`, `search`, `social`, `qr`, `whatsapp`, `referral`, `other` |
+| `campaign` | one of the six campaign names in `js/core/campaigns.mjs` (`shop_counter`, `salon_counter`, `tiffin_box`, `wedding_service`, `biodata_desk`, `general`), or `other` |
 
-## Storage
+An unknown source or campaign becomes `other` and is stored that way. The campaign list in the Worker must stay equal to the client list; a unit test compares them.
 
-Proposed table `growth_events`:
+Never sent, never stored: name, phone, email, address, biodata fields, design text, photos, IP address, user id, cookie value, UTR, payment data.
+
+## 4. Attribution (built)
+
+- `js/track-landing.mjs` runs on the guides, the guides hub, `/posters` and the four landing pages. It reads `utm_source` and `utm_campaign`, keeps an allow-listed value, and writes it to `sessionStorage` under `mds.attribution.v1`.
+- The home page calls the same capture during boot.
+- First touch wins: a later page without `utm_*` parameters keeps the stored value.
+- The studio opened in the same tab reads that value when it sends an event.
+- No cookie is written. Closing the tab ends the attribution.
+
+## 5. Storage (built, migration 0008)
+
+Table `growth_event_daily`:
 
 ```
-id TEXT PRIMARY KEY, name TEXT NOT NULL, ts INTEGER NOT NULL,
-visitor_hash TEXT NOT NULL, session_hash TEXT NOT NULL,
-path TEXT, studio TEXT, utm_source TEXT, utm_medium TEXT,
-utm_campaign TEXT, utm_content TEXT, ref TEXT, created_at INTEGER NOT NULL
+day TEXT, event TEXT, studio TEXT, source TEXT, campaign TEXT,
+count INTEGER, updated_at INTEGER,
+PRIMARY KEY(day, event, studio, source, campaign)
 ```
 
-Retention: 180 days, then delete rows in a scheduled job. No personal data to delete on request because none is stored.
+- The server sets `day` as a UTC date. The client cannot choose it.
+- Each accepted request runs one upsert: `count = count + 1` for that key.
+- The table holds daily totals only, so it cannot be used to rebuild one person's session.
+- Rate limit: 120 requests per minute per hashed IP on `/api/events`, using the existing `rate_limit_buckets` table.
+- If the table is missing or the write fails, the endpoint logs a `growth.counter.skipped` line and answers `204`. The visitor sees no error.
 
-## Status
+Retention: daily totals are kept indefinitely because they contain no personal data. Delete a month only if the owner asks for it.
+
+## 6. Owner read (built)
+
+`GET /api/admin/events`, only with a valid owner session (`Bearer` session token from `POST /api/admin/session`):
+
+- Window: the last 30 days, inclusive.
+- Response: `{window_days, from, to, has_data, totals:{event:count}, rows:[{event,studio,source,campaign,count}], note}`.
+- `has_data: false` means no event was counted in the window. The owner console shows "No data for this window. No data is not the same as zero activity."
+- There is no public read route.
+
+The owner console shows a "Growth counters · last 30 days" panel with the three totals and up to 40 grouped rows.
+
+## 7. Definitions that must stay fixed
+
+- **Studio open**: an active studio switch, not a page view.
+- **Export**: a produced file that reached `downloadBlob()`. A failed export is not counted.
+- **Share click**: a press of a share button. A cancelled share sheet still counts as an attempt.
+- **Measured activity**: totals of the three events. This is not a count of people. The counters cannot deduplicate visitors, so never report them as users.
+
+## 8. Status
 
 | Item | State |
 | --- | --- |
-| This specification | written |
-| Client sender | not built |
-| Endpoint | not built |
-| Table and migration | not built, needs owner approval |
-| Owner growth view | not built |
+| Specification | written and matched to code |
+| Client sender | built (`js/core/events.mjs`) |
+| Endpoint | built (`POST /api/events`) |
+| Table and migration | built (`0008_growth_event_daily.sql`), local D1 tested, **not applied to any remote database** |
+| Owner read endpoint | built (`GET /api/admin/events`) |
+| Owner panel | built (`owner.html`, `js/owner.mjs`) |
+| Privacy page | updated |
+| Production deployment | not done |
+
+## 9. Not built yet
+
+- Per-page views (`page_view`). Cloudflare Web Analytics can cover visits if the owner turns it on.
+- Order funnel events (`order_start`, `order_submit`). Order code was out of scope for this change.
+- Deduplication of visitors. Daily totals cannot do it.
