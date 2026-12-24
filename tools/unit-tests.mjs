@@ -472,7 +472,7 @@ test("every service-worker precache entry resolves to a real static application 
   const galleryModulePath = galleryModuleUrl.split("?", 1)[0];
   assert.ok(assets.includes(galleryModulePath), "poster gallery module path must be precached");
   assert.match(sw, /cache\.match\(request,\s*\{\s*ignoreSearch:\s*true\s*\}\)/, "versioned static URLs must fall back to the precache key without a query string");
-  assert.match(sw, /v37-flagship/, "query matching changes must activate a fresh offline cache");
+  assert.match(sw, /v38-growth/, "query matching changes must activate a fresh offline cache");
   assert.ok(assets.includes("/js/core/poster-templates.mjs"), "poster templates must be precached");
   for (const asset of assets) {
     const path = asset === "/" ? "index.html" : asset.replace(/^\//, "").split("?", 1)[0];
@@ -701,4 +701,25 @@ test("biodata studio supports optional fields, 10 custom section rows, shared st
   assert.equal(legacySaved.content.form.bdName, "जुने नाव");
   assert.equal(getBiodataStyle(legacySaved).fontSize, 23);
   assert.equal(legacySaved.document.layers.some((layer) => layer.id === "biodata-name" && layer.text === "जुने नाव"), true);
+});
+
+test("offline campaign QR kit uses the production origin, unique campaign tags and real SVG QR codes", async () => {
+  const { CAMPAIGNS, campaignUrl, campaignQrSvg } = await import("./make-campaign-qr.mjs");
+  assert.equal(CAMPAIGNS.length, 6);
+  assert.equal(new Set(CAMPAIGNS.map((c) => c.id)).size, 6, "campaign ids must be unique");
+  assert.equal(new Set(CAMPAIGNS.map((c) => c.campaign)).size, 6, "campaign names must be unique");
+  for (const campaign of CAMPAIGNS) {
+    const url = campaignUrl(campaign);
+    assert.match(url, /^https:\/\/marathi-design-studio-full\.pages\.dev\//);
+    assert.match(url, /utm_source=qr&utm_medium=qr&utm_campaign=/);
+    const svg = campaignQrSvg(url, campaign.alt);
+    assert.match(svg, /^<svg role="img"/);
+    assert.ok(svg.includes(`data-campaign-url="${url.replace(/&/g, "&amp;")}"`), "SVG must record its destination URL as valid XML");
+    assert.ok(!/="[^"]*&(?!amp;|quot;|lt;|gt;)[^"]*"/.test(svg), "attributes must not contain a raw ampersand");
+    const pathData = (svg.match(/ d="[^"]*"/g) || []).join("");
+    const modules = (pathData.match(/M/g) || []).length;
+    assert.ok(modules > 400, `QR code for ${campaign.id} must contain real modules, got ${modules}`);
+  }
+  const saved = await readFile(new URL("../docs/growth/qr/QR-SHOP.svg", import.meta.url), "utf8");
+  assert.ok(saved.includes("utm_campaign=shop_counter"), "saved QR asset must carry its campaign tag");
 });
