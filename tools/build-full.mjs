@@ -19,6 +19,10 @@ const ROOT_FILES = [
   "about.html",
   "guides.html",
   "posters.html",
+  "biodata.html",
+  "invitation.html",
+  "shop-poster.html",
+  "greeting-cards.html",
   "manifest.webmanifest",
   "sw.js",
   "_headers",
@@ -42,7 +46,8 @@ const PUBLIC_FILES = [
   ["googlef5bfb174d29ebe89.html", "googlef5bfb174d29ebe89.html"]
 ];
 const PUBLIC_HTML = new Set([
-  "index.html", "privacy.html", "terms.html", "about.html", "guides.html", "posters.html"
+  "index.html", "privacy.html", "terms.html", "about.html", "guides.html", "posters.html",
+  "biodata.html", "invitation.html", "shop-poster.html", "greeting-cards.html"
 ]);
 const FORBIDDEN_HTML_MARKER = /<meta\s+name=["']mds-build["']\s+content=["']preview["']/i;
 
@@ -98,6 +103,7 @@ for (const [from, to] of PUBLIC_FILES) {
 const REQUIRED_OUTPUTS = [
   "index.html", "owner.html", "checkout.html", "404.html",
   "posters.html", "guides.html", "about.html", "privacy.html", "terms.html",
+  "biodata.html", "invitation.html", "shop-poster.html", "greeting-cards.html",
   "guides/local-business-poster.html",
   "guides/kirana-offer-poster.html",
   "guides/hotel-tiffin-poster.html",
