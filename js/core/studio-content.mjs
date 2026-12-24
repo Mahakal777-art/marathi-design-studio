@@ -42,21 +42,24 @@ function photoLayer(project, slot, box, { shape = "rect", zoomState = {}, name =
     locked: false, contentKey: `asset:${slot}` });
 }
 
+const QUOTE_PANEL_DARK = "rgba(40,12,36,.45)";
+const QUOTE_PANEL_LIGHT = "rgba(255,250,236,.78)";
+
 function makeQuote(project) {
   const { width: w, height: h } = project.document.size;
   const story = h > 1400, state = project.content.state, form = project.content.form;
   const q = state.q, profile = state.profile;
-  const layers = [panel("quote-panel", "सुविचाराची चौकट", 90, story ? 480 : 330, w - 180, story ? 650 : 550, "rgba(40,12,36,.45)", "rgba(232,180,74,.85)", 30, 2)];
+  const layers = [panel("quote-panel", "सुविचाराची चौकट", 90, story ? 480 : 330, w - 180, story ? 650 : 440, ["peshwai", "bhakti"].includes(project.design.theme) ? QUOTE_PANEL_LIGHT : QUOTE_PANEL_DARK, "rgba(232,180,74,.85)", 30, 2)];
   const photoY = story ? 210 : 130, photoSize = story ? 220 : 190;
   layers.push(photoLayer(project, "p", { x: (w - photoSize) / 2, y: photoY, width: photoSize, height: photoSize }, { shape: "circle", zoomState: q, name: "तुमचा फोटो" }));
   const qText = q.text || "तुमचा सुविचार येथे लिहा...";
-  layers.push(t("quote-text", "मुख्य सुविचार", qText, 140, story ? 560 : 390, w - 280, story ? 520 : 430,
+  layers.push(t("quote-text", "मुख्य सुविचार", qText, 140, story ? 560 : 390, w - 280, story ? 520 : 340,
     { contentKey: "state.q.text", fill: project.design.color || "#fff3d6", fontFamily: project.design.font, fontSize: story ? 60 : 58, fontWeight: 700, align: "center", lineHeight: 1.48, shadow: true }));
-  layers.push(t("quote-sender-label", "शुभेच्छुक", profile.name ? "शुभेच्छुक" : "", 160, h - (story ? 380 : 270), w - 320, 56,
+  layers.push(t("quote-sender-label", "शुभेच्छुक", profile.name ? "शुभेच्छुक" : "", 160, h - (story ? 380 : 295), w - 320, 56,
     { fill: project.design.color || "#fff3d6", fontSize: 30, align: "center", fontWeight: 500 }));
-  layers.push(t("quote-sender", "पाठवणाऱ्याचे नाव", profile.name || "", 140, h - (story ? 320 : 220), w - 280, 72,
+  layers.push(t("quote-sender", "पाठवणाऱ्याचे नाव", profile.name || "", 140, h - (story ? 320 : 245), w - 280, 72,
     { contentKey: "state.profile.name", fill: project.design.color || "#fff3d6", fontSize: 46, fontFamily: project.design.font, align: "center" }));
-  layers.push(t("quote-subtitle", "उपशीर्षक", profile.sub || "", 140, h - (story ? 255 : 160), w - 280, 55,
+  layers.push(t("quote-subtitle", "उपशीर्षक", profile.sub || "", 140, h - (story ? 255 : 185), w - 280, 55,
     { contentKey: "state.profile.sub", fill: project.design.color || "#fff3d6", fontSize: 28, align: "center" }));
   return layers;
 }
@@ -387,6 +390,8 @@ export function syncStudioLayers(project, { forceStyle = null } = {}) {
       }
     }
     if (forceStyle) for (const [key, oldValue] of Object.entries(forceStyle)) if (fresh[key] !== undefined && merged[key] === oldValue) merged[key] = fresh[key];
+    // The quote panel follows the theme unless the user gave it a custom fill.
+    if (fresh.id === "quote-panel" && [QUOTE_PANEL_DARK, QUOTE_PANEL_LIGHT].includes(merged.fill)) merged.fill = fresh.fill;
     if (project.studioId === "biodata") {
       // Biodata uses one shared style panel and automatic section pagination.
       // Generated layers always take fresh geometry, page assignment and style so
