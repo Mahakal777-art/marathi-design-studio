@@ -529,7 +529,7 @@ footer{background:#26372e;color:#f7f0e4;border-top:3px solid var(--ds-gold)}foot
 .order-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:18px;border:1px solid var(--ds-line,#d9dfd2);border-radius:18px;background:var(--ds-surface,#fffaf1);box-shadow:0 6px 18px #26372e0b}
 .order-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .order-tag{display:inline-flex;padding:4px 10px;border-radius:99px;background:#f7e3da;color:#8e3421;font-size:12px;font-weight:800}
-.order-price{font-size:24px;line-height:1.2;color:#26372e;font-weight:900}
+.order-price{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:40px;padding:5px 12px;border-radius:10px;background:#f7e3da;color:#8e3421;font-size:clamp(22px,2vw,26px);line-height:1.2;font-weight:900;white-space:nowrap}
 .order-card h3{margin:2px 0 0;color:#26372e;font-size:20px;line-height:1.35}
 .order-card p{margin:0;color:#5f6d64;font-size:14px;line-height:1.6}
 .order-card .order-delivery{color:#1f6b4a;font-size:13px;font-weight:700}
