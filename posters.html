@@ -21,12 +21,21 @@
   <button id="btnBack" class="v1-back-btn" type="button" aria-label="मागे जा" hidden>← मागे</button>
   <a class="v1-back-link" href="/" aria-label="मुख्य वेबसाइटवर परत जा">← MDS मुख्यपृष्ठ</a>
   <h1 class="v1-title">तयार मराठी पोस्टर</h1>
+  <noscript><p class="v1-intro">पोस्टर तयार करण्यासाठी JavaScript आवश्यक आहे. खालील प्रत्येक डिझाईनच्या मार्गदर्शनात ते कसे बनवायचे ते दिले आहे.</p></noscript>
 </header>
 <main id="app">
   <section id="homeView" class="v1-view">
     <p class="v1-intro">सहा डिझाईन्समधून निवडा. मजकूर तुमच्या दुकानानुसार बदला आणि 1080 × 1350 HD पोस्टर डाउनलोड करा.</p>
     <nav id="categoryChips" class="v1-chips" aria-label="पोस्टर प्रकार"></nav>
-    <div id="v1Gallery" class="v1-gallery"></div>
+    <div id="v1Gallery" class="v1-gallery">
+      <!-- Server-rendered cards: readable without JavaScript. The gallery script replaces this list. -->
+      <a class="v1-card v1-card-static" href="/guides/festival-suvichar-cards"><span class="v1-card-label">सण महासेल</span><span class="v1-card-static-note">दिवाळी, सणांच्या शुभेच्छा व ऑफर पोस्टर — मार्गदर्शन</span></a>
+      <a class="v1-card v1-card-static" href="/guides/kirana-offer-poster"><span class="v1-card-label">किराणा / भाजी</span><span class="v1-card-static-note">किराणा दुकानाचे ऑफर पोस्टर — मार्गदर्शन</span></a>
+      <a class="v1-card v1-card-static" href="/guides/hotel-tiffin-poster"><span class="v1-card-label">हॉटेल / टिफिन</span><span class="v1-card-static-note">हॉटेल व टिफिन सेवेचे मेनू पोस्टर — मार्गदर्शन</span></a>
+      <a class="v1-card v1-card-static" href="/guides/salon-beauty-poster"><span class="v1-card-label">सलून / ब्युटी</span><span class="v1-card-static-note">सलून व ब्युटी पार्लरचे पोस्टर — मार्गदर्शन</span></a>
+      <a class="v1-card v1-card-static" href="/guides/whatsapp-hd-poster-download"><span class="v1-card-label">सुविचार</span><span class="v1-card-static-note">सुविचार कार्डचा HD PNG डाउनलोड — मार्गदर्शन</span></a>
+      <a class="v1-card v1-card-static" href="/guides/invitation-card"><span class="v1-card-label">लग्न निमंत्रण</span><span class="v1-card-static-note">मराठी आमंत्रण पत्रिका — मार्गदर्शन</span></a>
+    </div>
     <section id="savedProjectsSection" class="v1-saved" hidden>
       <h2>जतन केलेली डिझाईन्स</h2>
       <div id="savedProjectsList" class="v1-saved-list"></div>
