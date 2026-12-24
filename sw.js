@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v39-usability-fixes`;
+const CACHE_VERSION = `${CACHE_PREFIX}v40-usability-fixes`;
 const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
