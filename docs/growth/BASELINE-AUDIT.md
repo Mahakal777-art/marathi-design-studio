@@ -1,8 +1,8 @@
 # MDS Growth Baseline Audit
 
-Date: 2026-12-23
-Branch under test: `growth/seo-foundation` (from `main` at `6a2e27c`)
-Production baseline at audit time: `main` = `6a2e27c179c05dbcb7dd983543989607096bc8aa`
+Date: 2026-12-23, updated 2026-12-24
+Branch under test: `growth/seo-foundation` (rebased on `main` at `50c330f`)
+Production at audit time: `6a2e27c179c05dbcb7dd983543989607096bc8aa`. `main` later moved to `50c330f` (PR #39) but that commit is **not deployed**: the release job was skipped because no deploy authorization was given.
 
 This file records what was inspected, what was measured, and what is still unknown. No number here is estimated unless it says "unmeasured".
 
@@ -109,3 +109,24 @@ The home page score varies widely between runs on the same build, so a single ru
 2. P1: this audit.
 3. P2: the three SEO defects above, all fixed and tested.
 4. P3 and later: measurement, sharing loop, content, QR, dashboard, experiments. See `GROWTH-ARCHITECTURE.md` and `50K-ROADMAP.md`.
+
+## 9. Parallel owner work (PR #39, merged 2026-12-24)
+
+The owner merged a second growth change while this audit was in progress. It is now on `main`:
+
+| Change | Effect |
+| --- | --- |
+| `/?studio=quote|biodata|invite|business` | a link can open a studio directly; seven guide buttons use it |
+| Share button | now sends the homepage address, not the current page address |
+| CSP + privacy page | Cloudflare Web Analytics is allowed, so it can be switched on in the Pages project |
+| Existing event collection | public offer pages only: `page_view`, `qr_scan`, `share` |
+
+Consequences for this plan:
+
+1. The landing pages on `growth/stage3-landing-pages` now point at `/?studio=<tab>` instead of asking the visitor to pick a tab by hand.
+2. Cloudflare Web Analytics gives page visits and referrers without new code. It does not give UTM campaigns, QR campaigns or studio events. Treat it as an interim source, not as the event system in `EVENT-DICTIONARY.md`.
+3. Production still serves `6a2e27c`; the deep links are not live yet.
+
+## 10. Owner baseline document
+
+An earlier, shorter baseline written by the owner on the deep-link branch was replaced by this audit. Its facts are kept above: production SHA, 14 sitemap URLs, metadata state, the missing analytics tag, and "unavailable is not zero". Its priority list matches section 8, with one addition: enable Cloudflare Web Analytics in the Pages project (owner action, no code change).

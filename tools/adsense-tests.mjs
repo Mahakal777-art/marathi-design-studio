@@ -156,3 +156,15 @@ test("publisher file, crawler rules, sitemap and content pages match the product
   assert.match(aboutText, /चार/);
   assert.ok(guidesText.includes('href="/guides/local-business-poster"'), "guide index must link to the standalone business poster guide");
 });
+
+test("every CSP permits the Cloudflare Web Analytics beacon", async () => {
+  const { publicCsp, strictCsp } = await import("../functions/_middleware.js");
+  const { readFile } = await import("node:fs/promises");
+  const header = (await readFile(new URL("../_headers", import.meta.url), "utf8")).match(/Content-Security-Policy: (.*)/)[1];
+  for (const csp of [publicCsp("n"), strictCsp("n"), header]) {
+    const directives = csp.split(";").map((part) => part.trim().split(/\s+/));
+    const get = (name) => directives.find((d) => d[0] === name);
+    assert.ok(get("script-src").includes("https://static.cloudflareinsights.com"));
+    assert.ok(get("connect-src").includes("https://cloudflareinsights.com"));
+  }
+});

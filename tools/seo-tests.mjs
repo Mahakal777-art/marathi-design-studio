@@ -17,10 +17,10 @@ const guides = [
   { slug: "whatsapp-hd-poster-download", heading: "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर", marker: "डिझाईन पूर्ण झाल्यावर screenshot घेण्यापेक्षा Download PNG वापरा." }
 ];
 const landingPages = [
-  { file: "biodata.html", path: "/biodata", heading: "मराठी लग्न बायोडाटा मोबाईलवर तयार करा", marker: "A4 आकाराचे पान", studioLink: "/" },
-  { file: "invitation.html", path: "/invitation", heading: "मराठी लग्न निमंत्रण पत्रिका तयार करा", marker: "१०८० × १९२० पिक्सेलची उभी पत्रिका", studioLink: "/" },
-  { file: "shop-poster.html", path: "/shop-poster", heading: "दुकानाचे ऑफर पोस्टर मोबाईलवर तयार करा", marker: "१०८० × १०८० पिक्सेलचे चौरस पोस्टर", studioLink: "/posters" },
-  { file: "greeting-cards.html", path: "/greeting-cards", heading: "मराठी शुभेच्छा कार्ड आणि सुविचार कार्ड तयार करा", marker: "१०८० × १०८० पिक्सेलचे चौरस कार्ड", studioLink: "/" }
+  { file: "biodata.html", path: "/biodata", heading: "मराठी लग्न बायोडाटा मोबाईलवर तयार करा", marker: "A4 आकाराचे पान", studioLink: "/?studio=biodata" },
+  { file: "invitation.html", path: "/invitation", heading: "मराठी लग्न निमंत्रण पत्रिका तयार करा", marker: "१०८० × १९२० पिक्सेलची उभी पत्रिका", studioLink: "/?studio=invite" },
+  { file: "shop-poster.html", path: "/shop-poster", heading: "दुकानाचे ऑफर पोस्टर मोबाईलवर तयार करा", marker: "१०८० × १०८० पिक्सेलचे चौरस पोस्टर", studioLink: "/?studio=business" },
+  { file: "greeting-cards.html", path: "/greeting-cards", heading: "मराठी शुभेच्छा कार्ड आणि सुविचार कार्ड तयार करा", marker: "१०८० × १०८० पिक्सेलचे चौरस कार्ड", studioLink: "/?studio=quote" }
 ];
 
 function markupText(value) {
@@ -240,5 +240,16 @@ test("all public pages use the site's one clean privacy and terms canonical form
   for (const [path, expected] of [["privacy.html", "/privacy"], ["terms.html", "/terms"]]) {
     const html = await page(path);
     assert.equal(canonical(html), origin + expected);
+  }
+});
+
+test("guide calls to action open the matching studio", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const expected = { "kirana-offer-poster": "business", "hotel-tiffin-poster": "business", "salon-beauty-poster": "business", "local-business-poster": "business", "festival-suvichar-cards": "quote", "marathi-wedding-biodata": "biodata", "invitation-card": "invite" };
+  const home = await readFile("index.html", "utf8");
+  for (const [guide, tab] of Object.entries(expected)) {
+    const html = await readFile(`guides/${guide}.html`, "utf8");
+    assert.ok(html.includes(`<p class="guide-cta"><a href="/?studio=${tab}">`), guide);
+    assert.ok(home.includes(`data-tab="${tab}"`), tab);
   }
 });

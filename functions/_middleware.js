@@ -52,11 +52,11 @@ export function injectAdsenseMarkup(html) {
 export function publicCsp(nonce) {
   return [
     "default-src 'self'",
-    "script-src 'self' 'nonce-" + nonce + "' 'strict-dynamic' https://pagead.googlesyndication.com",
+    "script-src 'self' 'nonce-" + nonce + "' 'strict-dynamic' https://pagead.googlesyndication.com https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com",
+    "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com https://cloudflareinsights.com",
     "frame-src https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://www.google.com https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -68,11 +68,11 @@ export function publicCsp(nonce) {
 export function strictCsp(nonce) {
   return [
     "default-src 'self'",
-    "script-src 'self' 'nonce-" + nonce + "'",
+    "script-src 'self' 'nonce-" + nonce + "' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com",
+    "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com https://cloudflareinsights.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
