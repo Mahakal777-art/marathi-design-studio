@@ -7,14 +7,12 @@ rendered in Chromium, and is decoded with zxing-cpp.
 from __future__ import annotations
 
 import base64
-import io
 import json
 import subprocess
 from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 FAKE_VPA = "merchant" + "@" + "example"
@@ -50,13 +48,31 @@ def main() -> int:
             page = browser.new_page(viewport={"width": 520, "height": 520})
             page.set_content(
                 "<!doctype html><style>html,body{margin:0;background:#fff}</style>"
-                f"<img src='data:image/svg+xml;base64,{encoded}' width='500' height='500'>"
+                f"<img id='qr' src='data:image/svg+xml;base64,{encoded}' width='500' height='500'>"
             )
-            page.wait_for_timeout(200)
-            png = page.screenshot(type="png")
+            page.wait_for_function(
+                "() => document.getElementById('qr').complete && document.getElementById('qr').naturalWidth > 0"
+            )
+            raw_rgba = page.evaluate(
+                """() => {
+                  const img = document.getElementById('qr');
+                  const canvas = document.createElement('canvas');
+                  canvas.width = 500; canvas.height = 500;
+                  const ctx = canvas.getContext('2d');
+                  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 500, 500);
+                  ctx.drawImage(img, 0, 0, 500, 500);
+                  const data = ctx.getImageData(0, 0, 500, 500).data;
+                  let binary = ''; const chunk = 0x8000;
+                  for (let i = 0; i < data.length; i += chunk) {
+                    binary += String.fromCharCode.apply(null, data.subarray(i, i + chunk));
+                  }
+                  return btoa(binary);
+                }"""
+            )
         finally:
             browser.close()
-    image = Image.open(io.BytesIO(png)).convert("RGB")
+    pixels = bytearray(base64.b64decode(raw_rgba))
+    image = zxingcpp.ImageView(memoryview(pixels), 500, 500, zxingcpp.ImageFormat.RGBA)
     found = zxingcpp.read_barcodes(image)
     if not found:
         raise AssertionError("QR did not decode")
