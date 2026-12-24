@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="/assets/icons/icon.svg">
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <link rel="stylesheet" href="/css/app.css?v=27">
-  <link rel="stylesheet" href="/css/experience.css?v=28">
+  <link rel="stylesheet" href="/css/experience.css?v=29">
 </head>
 <body>
 <a class="skip-link" href="#main-content">मुख्य मजकुरावर जा</a>
@@ -69,7 +69,7 @@
       <!-- QUOTE TAB -->
       <div class="view active" id="view-quote">
         <div class="panel">
-          <div class="panel-h"><h2>१. सुविचार निवडा</h2><button class="btn btn-gold btn-sm" id="btnDice" title="रँडम सुविचार + थीम (Shift+R)">🎲 रँडम</button></div>
+          <div class="panel-h"><h2>१. माहिती भरा</h2><button class="btn btn-gold btn-sm" id="btnDice" title="रँडम सुविचार + थीम (Shift+R)">🎲 रँडम</button></div>
           <div class="panel-b">
             <div class="field"><label>प्रकार</label><div class="chips" id="qCats"></div></div>
             <div class="field"><label>सुविचार यादी</label><div class="qlist" id="qList"></div></div>
@@ -90,7 +90,7 @@
       <!-- BIODATA TAB -->
       <div class="view" id="view-biodata" hidden>
         <div class="panel">
-          <div class="panel-h"><h2>१. बायोडाटा माहिती</h2><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" id="bdSample">नमुना भरा</button><button class="btn btn-outline btn-sm" id="bdClear">रिकामे</button></div></div>
+          <div class="panel-h"><h2>१. माहिती भरा</h2><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" id="bdSample">नमुना भरा</button><button class="btn btn-outline btn-sm" id="bdClear">रिकामे</button></div></div>
           <div class="panel-b">
             <div class="field"><label>शीर्षक मंगलाचरण</label><select id="bdHeader"><option>॥ श्री गणेशाय नमः ॥</option><option>॥ श्री ॥</option><option>॥ श्री स्वामी समर्थ ॥</option><option>॥ श्री गजानन महाराज प्रसन्न ॥</option><option>॥ श्री साईनाथ प्रसन्न ॥</option><option>॥ श्री तुळजाभवानी प्रसन्न ॥</option><option>॥ जय श्रीराम ॥</option><option>॥ श्री कुलस्वामिनी प्रसन्न ॥</option></select></div>
             <div class="row">
@@ -196,7 +196,7 @@
       <!-- INVITE TAB -->
       <div class="view" id="view-invite" hidden>
         <div class="panel">
-          <div class="panel-h"><h2>१. कार्यक्रमाची माहिती</h2></div>
+          <div class="panel-h"><h2>१. माहिती भरा</h2></div>
           <div class="panel-b">
             <div class="field"><label>कार्यक्रम</label><div class="chips" id="invTypes"></div></div>
             <div class="field"><label>शीर्षक मंगलाचरण</label><input type="text" id="invHeader" value="॥ श्री गणेशाय नमः ॥"></div>
@@ -227,7 +227,7 @@
       <!-- BUSINESS TAB -->
       <div class="view business-editor-view" id="view-business">
         <div class="panel">
-          <div class="panel-h"><h2>१. दुकान / व्यवसायाची माहिती</h2></div>
+          <div class="panel-h"><h2>१. माहिती भरा</h2></div>
           <div class="panel-b">
             <div class="business-step-heading"><span>१</span><div><strong>तुमचा व्यवसाय निवडा</strong><small>तुमच्या कामानुसार पोस्टरची सुरुवात करा</small></div></div>
             <div class="field"><label>व्यवसाय / पोस्टर प्रकार</label><div class="chips business-type-grid" id="bizTypes"></div></div>
@@ -527,17 +527,19 @@
       <h2 id="studioDiscoveryTitle">आजचं डिझाईन निवडा. उद्याची ओळख बनवा.</h2>
       <p class="discovery-subtitle">व्यवसाय, कुटुंब की सण — प्रत्येक क्षणासाठी तयार स्टुडिओ. निवडा, जोडा आणि शेअर करा.</p>
     </div>
-    <label class="discovery-search" for="studioSearch">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-      <input id="studioSearch" type="search" placeholder="उदा. लग्न, सण, दुकान..." autocomplete="off">
-      <span>शोधा</span>
-    </label>
   </div>
+  <div class="discovery-toolbar">
   <div class="discovery-filters" id="studioFilters" role="group" aria-label="डिझाईन प्रकारानुसार फिल्टर">
     <button class="discovery-filter active" type="button" data-studio-filter="all" aria-pressed="true">सर्व</button>
     <button class="discovery-filter" type="button" data-studio-filter="creative" aria-pressed="false">शुभेच्छा व सण</button>
     <button class="discovery-filter" type="button" data-studio-filter="family" aria-pressed="false">कुटुंब व समारंभ</button>
     <button class="discovery-filter" type="button" data-studio-filter="business" aria-pressed="false">व्यवसाय</button>
+  </div>
+    <label class="discovery-search" for="studioSearch">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+      <input id="studioSearch" type="search" placeholder="उदा. लग्न, सण, दुकान..." autocomplete="off">
+      <span>शोधा</span>
+    </label>
   </div>
   <div class="discovery-grid" id="studioCards">
     <article class="studio-discovery-card" data-kind="creative" data-search="सुविचार शुभेच्छा सण दिवाळी शिवजयंती वाढदिवस quote greeting festival">
@@ -625,7 +627,7 @@
     <div class="cols">
       <div><h4>मराठी डिझाईन स्टुडिओ</h4><p>महाराष्ट्रातील प्रत्येक घरासाठी आणि प्रत्येक दुकानासाठी — स्वतःची ओळख असलेली सुंदर मराठी डिझाईन्स.</p></div>
       <div><h4>स्टुडिओ</h4><button data-goto="quote">सुविचार व सण कार्ड</button><button data-goto="biodata">लग्न बायोडाटा</button><button data-goto="invite">आमंत्रण पत्रिका</button><button data-goto="business">बिझनेस बॅनर</button></div>
-      <div><h4>माहिती</h4><button data-modal="about">आमच्याबद्दल</button><button data-modal="privacy">गोपनीयता धोरण</button><button data-modal="terms">वापराच्या अटी</button><button data-modal="contact">संपर्क</button><a href="/about.html">MDS विषयी सविस्तर</a><a href="/guides">मराठी मार्गदर्शिका</a><a href="/privacy.html">पूर्ण गोपनीयता धोरण</a><a href="/terms.html">पूर्ण वापराच्या अटी</a><p class="footer-contact"><a href="https://wa.me/919284769061" target="_blank" rel="noopener noreferrer">WhatsApp: +91 92847 69061</a><br><a href="mailto:hemant@shivgangaconsulting.in">Email: hemant@shivgangaconsulting.in</a></p></div>
+      <div><h4>माहिती</h4><a href="/about.html">आमच्याबद्दल</a><a href="/privacy.html">गोपनीयता धोरण</a><a href="/terms.html">वापराच्या अटी</a><button data-modal="contact">संपर्क</button><a href="/guides">मराठी मार्गदर्शिका</a><p class="footer-contact"><a href="https://wa.me/919284769061" target="_blank" rel="noopener noreferrer">WhatsApp: +91 92847 69061</a><br><a href="mailto:hemant@shivgangaconsulting.in">Email: hemant@shivgangaconsulting.in</a></p></div>
     </div>
     <div class="copy">© <span id="year"></span> मराठी डिझाईन स्टुडिओ · महाराष्ट्रात प्रेमाने बनवले 🧡</div>
   </div>
