@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v39-growth`;
+const CACHE_VERSION = `${CACHE_PREFIX}v40-events`;
 const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
@@ -19,7 +19,7 @@ const CORE_ASSETS = [
   "/js/core/project-model.mjs", "/js/core/geometry.mjs", "/js/core/history.mjs",
   "/js/core/storage.mjs", "/js/core/image-assets.mjs", "/js/core/legacy-migration.mjs", "/js/core/text-layout.mjs",
   "/js/core/theme-renderer.mjs", "/js/core/canvas-renderer.mjs", "/js/core/business-poster-layouts.mjs",
-  "/js/core/editor-controller.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
+  "/js/core/editor-controller.mjs", "/js/core/attribution.mjs", "/js/core/events.mjs", "/js/core/campaigns.mjs", "/js/track-landing.mjs", "/js/core/studio-content.mjs", "/js/core/export.mjs",
   "/js/studios/quote.mjs", "/js/studios/biodata.mjs", "/js/studios/invitation.mjs",
   "/js/studios/business.mjs", "/js/studios/registry.mjs",
   "/js/business-template-packs.mjs", "/js/offer-page.mjs",

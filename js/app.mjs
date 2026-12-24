@@ -11,6 +11,8 @@ import { BIODATA_SECTIONS, createStudioProject, defaultLegacyForm, getBiodataSty
 import { createProjectForStudio } from "./studios/registry.mjs";
 import { BD_IDS, BD_SAMPLE, BIZ, BIZ_IDS, CAT_THEME, FESTIVALS, FONT_OPTIONS, INV, INV_IDS, QUOTES, TEXT_COLORS, THEME_IDS } from "./data/legacy-data.mjs";
 import { buildCaption, buildPagesPdf, copyCaption, downloadBlob, exportProjectPages, exportProjectPng, printProject, shareProject } from "./core/export.mjs";
+import { captureAttribution } from "./core/attribution.mjs";
+import { track } from "./core/events.mjs";
 import { sortLayersByZIndex } from "./core/geometry.mjs";
 import { applyBusinessTemplate } from "./business-template-packs.mjs";
 import { initOrderSection } from "./order-section.mjs";
@@ -671,6 +673,7 @@ async function switchStudio(tab) {
     const project = createStudioProject(studioId); projects.push(project); await setActiveProject(project); await storage.saveProject(project); await storage.setMeta("last-active-project", project.id);
   }
   if (studioId === "invitation" && !activeProject.content.userSizeTouched && !activeState()._invSizeTouched && activeDesign().sizeKey !== "story") selectFormat("story", false);
+  track("studio_open", { studio: studioId });
 }
 function setLayerAction(action) {
   const layer = editor.selected(); if (!layer) return;
@@ -932,8 +935,8 @@ function bindOfferControls(){
 }
 
 function bindActions() {
-  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const pages = await exportProjectPages(renderer, activeProject); if (activeProject.studioId === "biodata" && pages.length > 1) { const pdf = await buildPagesPdf(pages, activeProject); downloadBlob(pdf.blob, pdf.fileName); markStep(3); toast(`PDF तयार: ${bdMarathiDigits(pages.length)} पाने`); return; } for (const output of pages) downloadBlob(output.blob, output.fileName); markStep(3); toast(pages.length > 1 ? `HD इमेज तयार: ${bdMarathiDigits(pages.length)} पाने` : `HD इमेज तयार: ${pages[0].width} × ${pages[0].height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
-  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); const result = await shareProject(renderer, activeProject); markStep(3); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : result.method === "pdf-download" ? result.message : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
+  $("#btnDownload").addEventListener("click", async () => { try { commitPendingHistory(); const pages = await exportProjectPages(renderer, activeProject); if (activeProject.studioId === "biodata" && pages.length > 1) { const pdf = await buildPagesPdf(pages, activeProject); downloadBlob(pdf.blob, pdf.fileName); markStep(3); track("export_success", { studio: activeProject.studioId }); toast(`PDF तयार: ${bdMarathiDigits(pages.length)} पाने`); return; } for (const output of pages) downloadBlob(output.blob, output.fileName); markStep(3); track("export_success", { studio: activeProject.studioId }); toast(pages.length > 1 ? `HD इमेज तयार: ${bdMarathiDigits(pages.length)} पाने` : `HD इमेज तयार: ${pages[0].width} × ${pages[0].height}`); } catch (error) { appError("HD इमेज तयार करता आली नाही. कृपया पुन्हा प्रयत्न करा.", error); } });
+  $("#btnShare").addEventListener("click", async () => { try { commitPendingHistory(); track("share_click", { studio: activeProject.studioId }); const result = await shareProject(renderer, activeProject); markStep(3); toast(result.method === "web-share" ? "शेअर मेनू उघडला." : result.method === "pdf-download" ? result.message : "इमेज डाउनलोड आणि WhatsApp संदेश उघडला."); } catch (error) { if (error.name !== "AbortError") appError("शेअर करता आले नाही.", error); } });
   $("#btnCopyCaption").addEventListener("click", async () => { try { await copyCaption(buildCaption(activeProject)); markStep(3); toast("कॅप्शन कॉपी झाले."); } catch (error) { appError("कॅप्शन कॉपी करता आले नाही.", error); } });
   $("#btnPrint").addEventListener("click", async () => { try { commitPendingHistory(); await printProject(renderer, activeProject, $("#printImg")); markStep(3); } catch (error) { appError("प्रिंट/PDF उघडता आले नाही.", error); } });
   $("#btnReset").addEventListener("click", async () => {
@@ -945,6 +948,7 @@ function bindActions() {
     } catch (error) { appError("रीसेट अयशस्वी.", error); }
   });
   $("#btnShareSite").addEventListener("click", async () => {
+    track("share_click", { studio: activeProject.studioId });
     const url = location.origin + "/", title = "मराठी शुभेच्छा व कार्ड स्टुडिओ";
     const text = "मोफत मराठी सुविचार कार्ड, लग्न बायोडाटा, आमंत्रण पत्रिका आणि बिझनेस बॅनर बनवा!";
     try {
@@ -1155,6 +1159,7 @@ async function boot() {
   bootStage = "binding offer controls"; bindOfferControls();
   bootStage = "binding keyboard controls"; bindKeyboard();
   renderProjectSelect();
+  captureAttribution();
   bootStage = "opening linked studio";
   const requestedTab = new URL(window.location.href).searchParams.get("studio");
   if (requestedTab && Object.hasOwn(STUDIO_BY_TAB, requestedTab)) await switchStudio(requestedTab);
