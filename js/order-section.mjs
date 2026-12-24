@@ -19,6 +19,12 @@ export function initOrderSection(root = document) {
   const section = root.querySelector("#custom-orders");
   if (!section) return false;
 
+  for (const card of section.querySelectorAll("[data-order-card]")) {
+    const offer = findOffer(card.dataset.orderCard);
+    const price = card.querySelector("[data-order-price]");
+    if (offer && price) price.textContent = offer.price;
+  }
+
   for (const link of root.querySelectorAll(".order-wa[data-order-id]")) {
     const offer = findOffer(link.dataset.orderId);
     const url = offer ? offerWhatsAppUrl(offer) : "";

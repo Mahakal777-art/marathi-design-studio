@@ -18,6 +18,22 @@ test("custom order config is one source for three Marathi offers, UPI ID and Wha
   assert.ok(orderUpiUri().includes("cu=INR"));
 });
 
+test("each paid order card renders its price from ORDER_CONFIG without hardcoded HTML pricing", async () => {
+  const html = await read("index.html");
+  const section = html.slice(html.indexOf('id="custom-orders"'), html.indexOf('id="studio-discovery"'));
+  assert.equal((section.match(/data-order-card=/g) || []).length, 3);
+  assert.equal((section.match(/data-order-price/g) || []).length, 3);
+  for (const offer of ORDER_CONFIG.offers) {
+    assert.ok(section.includes(`data-order-card="${offer.id}"`), `missing card for ${offer.id}`);
+    assert.ok(!section.includes(offer.price), `price for ${offer.id} must not be duplicated in HTML`);
+  }
+  const styles = await read("css/experience.css");
+  assert.match(styles, /\.order-price\{[^}]*font-size:clamp\(22px,2vw,26px\)[^}]*white-space:nowrap/);
+  const module = await read("js/order-section.mjs");
+  assert.match(module, /section\.querySelectorAll\("\[data-order-card\]"\)/);
+  assert.match(module, /price\.textContent = offer\.price/);
+});
+
 test("every offer button opens WhatsApp with an encoded Marathi order message", () => {
   for (const offer of ORDER_CONFIG.offers) {
     const url = offerWhatsAppUrl(findOffer(offer.id));
