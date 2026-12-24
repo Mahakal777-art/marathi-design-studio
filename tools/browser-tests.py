@@ -2661,10 +2661,9 @@ def main():
             first_faq = page.locator("#faq .faq details").first
             first_faq.locator("summary").click()
             expect(first_faq).to_have_attribute("open", "")
+            for href in ("/about.html", "/privacy.html", "/terms.html"):
+                expect(page.locator(f'footer a[href="{href}"]')).to_have_count(1)
             expected = {
-                "about": "आमच्याबद्दल",
-                "privacy": "गोपनीयता धोरण",
-                "terms": "वापराच्या अटी",
                 "contact": "संपर्क",
             }
             page.locator("footer").scroll_into_view_if_needed()

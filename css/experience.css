@@ -928,3 +928,21 @@ footer a:hover,footer button:hover{color:#efd3a2!important}
   .studio-discovery-card:hover{transform:none!important}
   .design-a-preview{transform:none!important}
 }
+
+/* Usability fixes, 2026-12-24 */
+.discovery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 13px}
+.discovery-toolbar .discovery-filters{margin:0}
+.discovery-toolbar .discovery-search{margin:0;flex:0 1 300px}
+.themes .theme[data-t="photo"]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
+.themes .theme[data-t="photo"] .sw{width:56px;height:32px;margin:0;flex:none}
+.actions #btnDownload{background:transparent!important;border:2px solid #1b4058!important;color:#1b4058!important;box-shadow:none!important}
+.actions #btnDownload:hover{background:#1b405812!important}
+#advancedOptions{margin-bottom:0;border-radius:20px 20px 0 0;box-shadow:none}
+.guides,.faq-section{margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important}
+#howTo{margin:0!important;border-radius:0!important;border-top:0!important;box-shadow:none!important}
+#faq{margin:0!important;border-radius:0 0 20px 20px!important;border-top:0!important}
+.studio-top .tab:not(.active){border:1.5px solid rgba(231,197,141,.6)!important;background:rgba(255,255,255,.13)!important;color:#fff!important}
+.design-a-actions a[href="/posters"]{flex-basis:100%;margin-top:16px}
+.story-chapter{padding:28px!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:20px;background:rgba(255,255,255,.04)}
+.story-chapter.is-active{border-color:rgba(231,197,141,.55)!important;background:rgba(255,255,255,.08)}
+@media(max-width:680px){.discovery-toolbar{display:block}}
