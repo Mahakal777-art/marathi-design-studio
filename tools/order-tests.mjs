@@ -27,6 +27,8 @@ test("each paid order card renders its price from ORDER_CONFIG without hardcoded
     assert.ok(section.includes(`data-order-card="${offer.id}"`), `missing card for ${offer.id}`);
     assert.ok(!section.includes(offer.price), `price for ${offer.id} must not be duplicated in HTML`);
   }
+  const styles = await read("css/experience.css");
+  assert.match(styles, /\.order-price\\{[^}]*font-size:clamp\\(22px,2vw,26px\\)[^}]*white-space:nowrap/);
   const module = await read("js/order-section.mjs");
   assert.match(module, /section\.querySelectorAll\("\[data-order-card\]"\)/);
   assert.match(module, /price\.textContent = offer\.price/);
