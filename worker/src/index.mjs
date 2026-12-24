@@ -242,6 +242,49 @@ async function ownerAction(req,env,slug,action){
  ]);
  return json({slug,state:"deleted"});
 }
+const SITE_EVENTS=new Set(["studio_open","export_success","share_click"]);
+const SITE_STUDIOS=new Set(["quote","biodata","invitation","business"]);
+const SITE_SOURCES=new Set(["direct","search","social","qr","whatsapp","referral","other"]);
+// Keep this list equal to CAMPAIGNS in js/core/campaigns.mjs; a unit test checks it.
+export const SITE_CAMPAIGN_NAMES=["shop_counter","salon_counter","tiffin_box","wedding_service","biodata_desk","general"];
+const SITE_CAMPAIGNS=new Set(SITE_CAMPAIGN_NAMES);
+const SITE_EVENT_KEYS=new Set(["name","studio","source","campaign"]);
+function noContent(){return new Response(null,{status:204,headers:{...HEADERS,"cache-control":"no-store"}});}
+async function recordSiteEvent(req,env){
+ await limit(req,env,"site-event",120);
+ const body=await readBody(req,1024);
+ if(!body||typeof body!=="object"||Array.isArray(body))throw httpError("Event payload must be one object.",400);
+ for(const key of Object.keys(body))if(!SITE_EVENT_KEYS.has(key))throw httpError("Unsupported event field.",400);
+ const name=String(body.name||"");
+ if(!SITE_EVENTS.has(name))throw httpError("Unsupported event name.",400);
+ const studio=body.studio===undefined?"":String(body.studio);
+ if(studio&&!SITE_STUDIOS.has(studio))throw httpError("Unsupported studio.",400);
+ const source=SITE_SOURCES.has(String(body.source||""))?String(body.source):"other";
+ const campaign=SITE_CAMPAIGNS.has(String(body.campaign||""))?String(body.campaign):"other";
+ const day=new Date().toISOString().slice(0,10);
+ try{
+  await env.DB.prepare("INSERT INTO growth_event_daily(day,event,studio,source,campaign,count,updated_at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(day,event,studio,source,campaign) DO UPDATE SET count=count+1,updated_at=excluded.updated_at").bind(day,name,studio,source,campaign,Date.now()).run();
+ }catch(error){
+  // Counting is optional. A missing table or a busy database must never reach the visitor.
+  try{console.log(JSON.stringify({event:"growth.counter.skipped",name:String(error?.name||"Error")}));}catch{}
+  return noContent();
+ }
+ return noContent();
+}
+async function adminEvents(req,env){
+ const denied=await requireAdminSession(req,env);if(denied)return denied;
+ const now=Date.now(),from=new Date(now-29*86400000).toISOString().slice(0,10),to=new Date(now).toISOString().slice(0,10);
+ let rows=[];
+ try{
+  const result=await env.DB.prepare("SELECT event,studio,source,campaign,SUM(count) AS total FROM growth_event_daily WHERE day>=? AND day<=? GROUP BY event,studio,source,campaign ORDER BY total DESC").bind(from,to).all();
+  rows=result.results||[];
+ }catch{
+  return json({window_days:30,from,to,has_data:false,totals:{},rows:[],note:"Event counters are not available in this environment."},200);
+ }
+ const totals={};
+ for(const row of rows)totals[row.event]=(totals[row.event]||0)+Number(row.total||0);
+ return json({window_days:30,from,to,has_data:rows.length>0,totals,rows:rows.map(row=>({event:row.event,studio:row.studio,source:row.source,campaign:row.campaign,count:Number(row.total||0)})),note:rows.length?null:"No events counted in this window. No data is not the same as zero."},200);
+}
 async function recordEvent(req,env,slug){
  const row=await getOffer(env,slug);if(!(await isActive(env,row)))return fail("Offer is not active.",410);
  await limit(req,env,"offer-event:"+slug,60);
@@ -540,6 +583,8 @@ const API_ROUTE_METHODS=Object.freeze([
  ["/api/health","GET"],
  ["/api/admin/session","POST|DELETE"],
  ["/api/admin/payments","GET"],
+ ["/api/admin/events","GET"],
+ ["/api/events","POST"],
  ["/api/templates","GET"],
  ["/api/offers","POST"],
  ["/api/offers/{slug}/events","POST"],
@@ -570,6 +615,8 @@ async function routeApi(req,env,url){
  if(p==="/api/admin/session"&&req.method==="POST")return adminSessionLogin(req,env);
  if(p==="/api/admin/session"&&req.method==="DELETE")return adminSessionLogout(req,env);
  if(p==="/api/admin/payments"&&req.method==="GET")return adminPayments(req,env,url);
+ if(p==="/api/admin/events"&&req.method==="GET")return adminEvents(req,env);
+ if(p==="/api/events"&&req.method==="POST")return recordSiteEvent(req,env);
  if(p==="/api/templates"&&req.method==="GET")return json({version:1,packs:[
  {id:"coaching-new-batch",category:"coaching",label:"नवीन बॅच",headline:"नवीन बॅच सुरू होत आहे",description:"प्रवेश सुरू आहेत. वेळ आणि अभ्यासक्रमासाठी संपर्क करा.",badge:"प्रवेश सुरू"},
  {id:"food-tiffin-menu",category:"food",label:"टिफिन सेवा",headline:"घरगुती टिफिन सेवा",description:"आजचा मेनू आणि वेळ जाणून घेण्यासाठी WhatsApp करा.",badge:"ऑर्डर सुरू"},
