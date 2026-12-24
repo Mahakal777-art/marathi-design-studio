@@ -72,7 +72,7 @@ The home page score varies widely between runs on the same build, so a single ru
 | --- | --- |
 | 4 studios (quote, biodata, invite, business) | working; each exports a PNG (verified on production at 360 px) |
 | Multi-page biodata | working; 2-page A4 biodata exports a 2-page PDF (verified on production) |
-| Order panel | shows UPI id `9284769061@ptaxis` and a WhatsApp link with a prefilled message; no payment link while payments are off |
+| Order panel | shows the configured UPI id and a WhatsApp link with a prefilled message; no payment link while payments are off. The identifier itself is kept out of this document on purpose. |
 | Payments | disabled by configuration (`payments_enabled: false`, `UPI_PAYEE_NAME` missing) |
 | Share | WhatsApp share button and caption copy exist; multi-page work shares a PDF |
 
