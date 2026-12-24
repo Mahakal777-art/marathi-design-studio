@@ -33,6 +33,30 @@ class PagesCleanURLHandler(SimpleHTTPRequestHandler):
     def translate_path(self, path: str) -> str:
         return str(resolve_clean_html_path(Path(self.directory or "."), path))
 
+    def do_POST(self) -> None:  # noqa: N802 - http.server naming
+        """Stand in for the Worker event counter, which the static preview lacks."""
+        if urlsplit(self.path).path != "/api/events":
+            self.send_error(501, "Unsupported method ('POST')")
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(min(length, 4096)) if length else b""
+        import json
+
+        try:
+            payload = json.loads(raw.decode("utf-8")) if raw else None
+        except (UnicodeDecodeError, ValueError):
+            payload = None
+        allowed = {"studio_open", "export_success", "share_click"}
+        if not isinstance(payload, dict) or payload.get("name") not in allowed:
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b'{"error":"Unsupported event name."}')
+            return
+        self.send_response(204)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
 
 class PagesPreviewServer(ThreadingHTTPServer):
     # Page loads and service-worker precaching open many sockets at once. The
