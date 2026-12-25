@@ -62,6 +62,36 @@ class StaticPagesPreviewTests(unittest.TestCase):
             self.assertEqual(resolve_clean_html_path(root, "/privacy?utm_source=test"), privacy)
             self.assertEqual(resolve_clean_html_path(root, "/../outside.txt"), root / "__invalid_path__")
 
+    def test_event_endpoint_stub_accepts_only_known_events(self):
+        import http.client
+        import json
+        import threading
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "index.html").write_text("<h1>Studio</h1>", encoding="utf-8")
+            server = PREVIEW.PagesPreviewServer(("127.0.0.1", 0), lambda *a, **k: PREVIEW.PagesCleanURLHandler(*a, directory=str(root), **k))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                host, port = server.server_address
+
+                def post(body: bytes):
+                    connection = http.client.HTTPConnection(host, port, timeout=5)
+                    connection.request("POST", "/api/events", body=body, headers={"Content-Type": "application/json"})
+                    response = connection.getresponse()
+                    status = response.status
+                    response.read()
+                    connection.close()
+                    return status
+
+                self.assertEqual(post(json.dumps({"name": "studio_open", "studio": "quote"}).encode()), 204)
+                self.assertEqual(post(json.dumps({"name": "page_view"}).encode()), 400)
+                self.assertEqual(post(b"not json"), 400)
+            finally:
+                server.shutdown()
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

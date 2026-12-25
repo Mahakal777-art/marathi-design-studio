@@ -13,6 +13,29 @@ function fmtDate(value){if(!value)return "—";const d=new Date(Number(value));r
 function money(paise){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(paise||0)/100);}
 function field(parent,label,value){const wrap=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";wrap.append(dt,dd);parent.append(wrap);}
 function addAction(parent,label,kind,handler){const button=document.createElement("button");button.type="button";button.className=kind;button.textContent=label;button.addEventListener("click",handler);parent.append(button);}
+async function loadGrowth(){
+ if(!token)return;
+ setStatus("growthStatus","Loading growth counters…");
+ const {response,data}=await request("/api/admin/events");
+ if(!response.ok){setStatus("growthStatus",data.error||"Unable to load growth counters.","error");return;}
+ const host=$("growthTotals");host.replaceChildren();
+ const totals=data.totals||{},rows=Array.isArray(data.rows)?data.rows:[];
+ if(!data.has_data||!rows.length){
+  const empty=document.createElement("div");empty.className="empty";empty.textContent="No data for this window. No data is not the same as zero activity.";host.append(empty);
+  setStatus("growthStatus","Window "+(data.from||"?")+" to "+(data.to||"?")+". No events counted.","");return;
+ }
+ const summary=document.createElement("p");summary.className="muted";
+ summary.textContent="Studio opens: "+(totals.studio_open||0)+" · Exports: "+(totals.export_success||0)+" · Share clicks: "+(totals.share_click||0);
+ host.append(summary);
+ for(const row of rows.slice(0,40)){
+  const card=document.createElement("article");card.className="payment-card";
+  const heading=document.createElement("h3");heading.textContent=(row.event||"—")+" × "+String(row.count||0);
+  const meta=document.createElement("dl");meta.className="meta";
+  field(meta,"Studio",row.studio||"not set");field(meta,"Source",row.source||"not set");field(meta,"Campaign",row.campaign||"not set");
+  card.append(heading,meta);host.append(card);
+ }
+ setStatus("growthStatus","Window "+(data.from||"?")+" to "+(data.to||"?")+" · "+rows.length+" row(s).","success");
+}
 async function loadPayments(){
  if(!token||busy)return;busy=true;setStatus("dashboardStatus","Loading payments…");
  const {response,data}=await request("/api/admin/payments?status="+encodeURIComponent(activeStatus));
@@ -69,7 +92,7 @@ async function transition(ref,action,note){
  const {response,data}=await request("/api/admin/payments/"+encodeURIComponent(ref)+"/"+action,{method:"POST",body:JSON.stringify({note})});
  busy=false;
  if(!response.ok){setStatus("dashboardStatus",data.error||"Action failed.","error");return;}
- setStatus("dashboardStatus","Status updated: "+data.status,"success");await loadPayments();
+ setStatus("dashboardStatus","Status updated: "+data.status,"success");await loadPayments();await loadGrowth();
 }
 function showLogin(){ $("dashboard").hidden=true;$("loginPanel").hidden=false;$("adminToken").value=""; }
 async function login(){
@@ -78,11 +101,11 @@ async function login(){
  const response=await fetch("/api/admin/session",{method:"POST",headers:{Authorization:"Bearer "+candidate,"Content-Type":"application/json"}});
  const data=await response.json().catch(()=>({error:"Invalid server response."}));
  if(!response.ok){token="";setStatus("loginStatus",data.error||"Authentication failed.","error");return;}
- token=data.session_token;sessionStorage.setItem(STORAGE_KEY,token);$("adminToken").value="";$("loginPanel").hidden=true;$("dashboard").hidden=false;setStatus("loginStatus","");await loadPayments();
+ token=data.session_token;sessionStorage.setItem(STORAGE_KEY,token);$("adminToken").value="";$("loginPanel").hidden=true;$("dashboard").hidden=false;setStatus("loginStatus","");await loadPayments();await loadGrowth();
 }
 $("loginBtn").addEventListener("click",login);
 $("adminToken").addEventListener("keydown",event=>{if(event.key==="Enter")login();});
 $("logoutBtn").addEventListener("click",async()=>{try{await request("/api/admin/session",{method:"DELETE",body:"{}"});}finally{sessionStorage.removeItem(STORAGE_KEY);token="";showLogin();setStatus("loginStatus","Logged out.");}});
-$("refreshBtn").addEventListener("click",loadPayments);
+$("refreshBtn").addEventListener("click",()=>{loadPayments();loadGrowth();});
 $("filters").addEventListener("click",event=>{const button=event.target.closest("button[data-status]");if(!button)return;activeStatus=button.dataset.status;for(const item of $("filters").querySelectorAll("button"))item.setAttribute("aria-pressed",String(item===button));loadPayments();});
-if(token){$("loginPanel").hidden=true;$("dashboard").hidden=false;loadPayments();}else showLogin();
+if(token){$("loginPanel").hidden=true;$("dashboard").hidden=false;loadPayments();loadGrowth();}else showLogin();

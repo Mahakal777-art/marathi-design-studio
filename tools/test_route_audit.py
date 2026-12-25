@@ -14,7 +14,10 @@ SPEC.loader.exec_module(MODULE)
 
 class RouteAuditTests(unittest.TestCase):
     def test_source_api_inventory_is_complete(self):
-        self.assertEqual(len(MODULE.METHOD_ROWS), 13)
+        self.assertEqual(len(MODULE.METHOD_ROWS), 15)
+        routes = {path for path, _ in MODULE.METHOD_ROWS}
+        self.assertIn("/api/events", routes)
+        self.assertIn("/api/admin/events", routes)
 
     def test_deleted_offer_page_poster_and_qr_paths_are_checked(self):
         observed = set((path, method, expected) for path, method, expected, _ in MODULE.route_rows())

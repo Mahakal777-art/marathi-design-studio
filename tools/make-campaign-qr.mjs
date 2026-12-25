@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import qrcode from "../worker/src/qrcode.mjs";
+import { CAMPAIGN_NAMES } from "../js/core/campaigns.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://marathi-design-studio-full.pages.dev";
@@ -21,6 +22,12 @@ export const CAMPAIGNS = [
   { id: "QR-BIODATA", path: "/guides/marathi-wedding-biodata", campaign: "biodata_desk", alt: "मराठी लग्न बायोडाटा मार्गदर्शन" },
   { id: "QR-GENERAL", path: "/", campaign: "general", alt: "मराठी डिझाईन स्टुडिओ" },
 ];
+
+for (const campaign of CAMPAIGNS) {
+  if (!CAMPAIGN_NAMES.includes(campaign.campaign)) {
+    throw new Error(`Campaign ${campaign.campaign} is not in js/core/campaigns.mjs`);
+  }
+}
 
 export function campaignUrl(campaign) {
   return `${ORIGIN}${campaign.path}?utm_source=qr&utm_medium=qr&utm_campaign=${campaign.campaign}`;
