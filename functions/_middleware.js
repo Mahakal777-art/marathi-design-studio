@@ -21,7 +21,9 @@ const AD_CONTENT_SLUGS = new Set([
   "festival-suvichar-cards",
   "marathi-wedding-biodata",
   "invitation-card",
-  "whatsapp-hd-poster-download"
+  "whatsapp-hd-poster-download",
+  "marathi-birthday-wishes",
+  "makarsankranti-wishes"
 ]);
 export function isAdContentDocument(pathname) {
   if (pathname === "/guides" || pathname === "/guides.html") return true;

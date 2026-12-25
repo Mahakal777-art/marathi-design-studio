@@ -9,7 +9,7 @@ Status values: LIVE (page exists and ranks-eligible), GAP (no page), PARTIAL (pa
 | # | Intent (Marathi) | What the user wants | Matching product feature | Page | Status | Next step |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | मराठी सुविचार कार्ड बनवा | a quote card with own text, downloaded | Quote studio | `/greeting-cards` (landing), `/guides/festival-suvichar-cards` | LIVE | measure clicks after deploy |
-| 2 | मराठी वाढदिवसाच्या शुभेच्छा | birthday greeting card | Quote studio | none | GAP | landing page or guide section |
+| 2 | मराठी वाढदिवसाच्या शुभेच्छा | birthday greeting card | Quote studio | `/greeting-cards` (landing), `/guides/marathi-birthday-wishes` | LIVE (added in Stage 4) | measure clicks and studio opens after deploy |
 | 3 | सणांच्या शुभेच्छा पोस्टर | festival greeting image | Quote studio, poster gallery | `/guides/festival-suvichar-cards` | LIVE | seasonal refresh |
 | 4 | मराठी लग्न निमंत्रण पत्रिका | a wedding invitation card | Invitation studio | `/invitation` (landing), `/guides/invitation-card` | LIVE | measure clicks after deploy |
 | 5 | मराठी लग्न बायोडाटा | a marriage biodata document | Biodata studio | `/biodata` (landing), `/guides/marathi-wedding-biodata` | LIVE | measure clicks after deploy |
@@ -19,6 +19,7 @@ Status values: LIVE (page exists and ranks-eligible), GAP (no page), PARTIAL (pa
 | 9 | हॉटेल टिफिन मेनू पोस्टर | a menu or tiffin poster | Business studio | `/guides/hotel-tiffin-poster` | LIVE | add sample image |
 | 10 | दुकानाची जाहिरात पोस्टर | a generic shop advert | Business studio | `/shop-poster` (landing), `/guides/local-business-poster` | LIVE | broaden internal links |
 | 11 | WhatsApp वर HD पोस्टर डाउनलोड | a poster sized for WhatsApp status | all studios | `/guides/whatsapp-hd-poster-download` | LIVE | add size table |
+| 13 | मकर संक्रांतीच्या शुभेच्छा | a Sankranti greeting card | Quote studio | `/guides/makarsankranti-wishes` | LIVE (added in Stage 4) | refresh the date line each January |
 | 12 | मराठी पोस्टर डिझाईन | browse ready designs | poster gallery | `/posters` | LIVE | now readable without JS |
 
 Rules used:

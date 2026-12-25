@@ -45,7 +45,9 @@ const guidePaths = [
   "/guides/festival-suvichar-cards",
   "/guides/marathi-wedding-biodata",
   "/guides/invitation-card",
-  "/guides/whatsapp-hd-poster-download"
+  "/guides/whatsapp-hd-poster-download",
+  "/guides/marathi-birthday-wishes",
+  "/guides/makarsankranti-wishes"
 ];
 test("AdSense script is present on the guides index and each published guide article on production", async () => {
   assert.equal(isAdContentDocument("/guides"), true);
