@@ -37,7 +37,9 @@ const GUIDE_HTML_FILES = [
   "guides/festival-suvichar-cards.html",
   "guides/marathi-wedding-biodata.html",
   "guides/invitation-card.html",
-  "guides/whatsapp-hd-poster-download.html"
+  "guides/whatsapp-hd-poster-download.html",
+  "guides/marathi-birthday-wishes.html",
+  "guides/makarsankranti-wishes.html"
 ];
 const PUBLIC_FILES = [
   ["ads.txt", "ads.txt"],
@@ -112,6 +114,8 @@ const REQUIRED_OUTPUTS = [
   "guides/marathi-wedding-biodata.html",
   "guides/invitation-card.html",
   "guides/whatsapp-hd-poster-download.html",
+  "guides/marathi-birthday-wishes.html",
+  "guides/makarsankranti-wishes.html",
   "css/poster-gallery.css", "css/content-pages.css", "js/poster-gallery.mjs",
   "js/core/poster-templates.mjs", "js/app.mjs",
   "js/order-config.mjs", "js/order-section.mjs", "assets/order-upi-qr.svg",

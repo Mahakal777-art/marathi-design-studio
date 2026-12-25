@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "marathi-design-studio-";
-const CACHE_VERSION = `${CACHE_PREFIX}v43-events`;
+const CACHE_VERSION = `${CACHE_PREFIX}v44-occasions`;
 const CORE_ASSETS = [
   "/", "/manifest.webmanifest", "/css/app.css", "/css/experience.css", "/assets/icons/icon.svg",
   "/assets/fonts/fonts.css",
@@ -15,6 +15,8 @@ const CORE_ASSETS = [
   "/guides/marathi-wedding-biodata.html",
   "/guides/invitation-card.html",
   "/guides/whatsapp-hd-poster-download.html",
+  "/guides/marathi-birthday-wishes.html",
+  "/guides/makarsankranti-wishes.html",
   "/posters.html", "/css/poster-gallery.css", "/js/poster-gallery.mjs", "/js/core/poster-templates.mjs",
   "/js/core/project-model.mjs", "/js/core/geometry.mjs", "/js/core/history.mjs",
   "/js/core/storage.mjs", "/js/core/image-assets.mjs", "/js/core/legacy-migration.mjs", "/js/core/text-layout.mjs",

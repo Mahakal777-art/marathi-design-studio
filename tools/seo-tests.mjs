@@ -14,8 +14,22 @@ const guides = [
   { slug: "festival-suvichar-cards", heading: "सणांच्या शुभेच्छा आणि सुविचार कार्ड", marker: "सणांचे कार्ड तयार करण्यापूर्वी योग्य सण, दिनांक आणि शुभेच्छा मजकूर तपासा." },
   { slug: "marathi-wedding-biodata", heading: "मराठी लग्न बायोडाटा तयार करताना काय तपासावे?", marker: "बायोडाटा हा वैयक्तिक माहितीचा दस्तऐवज आहे." },
   { slug: "invitation-card", heading: "लग्न किंवा कार्यक्रमासाठी आमंत्रण पत्रिका", marker: "आमंत्रणात कार्यक्रमाचा प्रकार, यजमान/कुटुंब, तारीख, वार, वेळ, स्थळ आणि संपर्क तपशील यांचा क्रम महत्त्वाचा असतो." },
-  { slug: "whatsapp-hd-poster-download", heading: "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर", marker: "डिझाईन पूर्ण झाल्यावर screenshot घेण्यापेक्षा Download PNG वापरा." }
+  { slug: "whatsapp-hd-poster-download", heading: "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर", marker: "डिझाईन पूर्ण झाल्यावर screenshot घेण्यापेक्षा Download PNG वापरा." },
+  { slug: "marathi-birthday-wishes", heading: "मराठी वाढदिवसाच्या शुभेच्छा संदेश आणि कार्ड", marker: "खालील संदेश तुमच्या शब्दांत बदलू शकता" },
+  { slug: "makarsankranti-wishes", heading: "मकर संक्रांतीच्या शुभेच्छा: तयार मराठी संदेश", marker: "मकर संक्रांती बहुतेक वर्षी १४ जानेवारीला येते" }
 ];
+const guideDates = {
+  "local-business-poster": ["2026-12-18", "2026-12-19"],
+  "kirana-offer-poster": ["2026-12-18", "2026-12-19"],
+  "hotel-tiffin-poster": ["2026-12-18", "2026-12-19"],
+  "salon-beauty-poster": ["2026-12-18", "2026-12-19"],
+  "festival-suvichar-cards": ["2026-12-18", "2026-12-19"],
+  "marathi-wedding-biodata": ["2026-12-18", "2026-12-19"],
+  "invitation-card": ["2026-12-18", "2026-12-19"],
+  "whatsapp-hd-poster-download": ["2026-12-18", "2026-12-19"],
+  "marathi-birthday-wishes": ["2026-12-25", "2026-12-25"],
+  "makarsankranti-wishes": ["2026-12-25", "2026-12-25"]
+};
 const landingPages = [
   { file: "biodata.html", path: "/biodata", heading: "मराठी लग्न बायोडाटा मोबाईलवर तयार करा", marker: "A4 आकाराचे पान", studioLink: "/?studio=biodata" },
   { file: "invitation.html", path: "/invitation", heading: "मराठी लग्न निमंत्रण पत्रिका तयार करा", marker: "१०८० × १९२० पिक्सेलची उभी पत्रिका", studioLink: "/?studio=invite" },
@@ -83,10 +97,10 @@ test("homepage has a single descriptive Marathi H1 and truthful site/application
   assert.doesNotMatch(html, /"aggregateRating"|"reviewRating"|"reviewCount"/);
 });
 
-test("guides index contains eight concise, individually linked guide summaries", async () => {
+test("guides index contains ten concise, individually linked guide summaries", async () => {
   const html = await page("guides.html");
   const links = [...html.matchAll(/<a\s+[^>]*href=["'](\/guides\/[a-z0-9-]+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
-  assert.equal(links.length, 8, "index must link to exactly eight guide pages");
+  assert.equal(links.length, 10, "index must link to exactly ten guide pages");
   assert.deepEqual(links.map(item => item[1]), guides.map(item => "/guides/" + item.slug));
   for (const guide of guides) {
     assert.ok(html.includes('href="/guides/' + guide.slug + '"'), guide.slug + " summary link missing");
@@ -137,8 +151,7 @@ test("every guide page has unique on-page metadata, a single H1, and truthful br
     assert.equal(breadcrumb.itemListElement.length, 3, guide.slug + " breadcrumb depth");
     assert.ok(article, guide.slug + " requires Article JSON-LD");
     assert.equal(article.headline, h1);
-    assert.equal(article.datePublished, "2026-12-18");
-    assert.equal(article.dateModified, "2026-12-19");
+    assert.deepEqual([article.datePublished, article.dateModified], guideDates[guide.slug], guide.slug + " published/modified dates");
     assert.equal(article.publisher?.["@type"], "Organization");
     assert.equal(article.publisher?.name, "मराठी डिझाईन स्टुडिओ");
     assert.equal(schemas.filter(schema => schema["@type"] === "Article").length, 1);
@@ -232,7 +245,7 @@ test("sitemap contains exactly each page's canonical URL and a lastmod date", as
   }
   for (const guide of guides) {
     const entry = entries.find(item => item.loc === origin + "/guides/" + guide.slug);
-    assert.equal(entry?.lastmod, "2026-12-19");
+    assert.equal(entry?.lastmod, guideDates[guide.slug][1], guide.slug + " sitemap lastmod");
   }
 });
 
@@ -245,7 +258,7 @@ test("all public pages use the site's one clean privacy and terms canonical form
 
 test("guide calls to action open the matching studio", async () => {
   const { readFile } = await import("node:fs/promises");
-  const expected = { "kirana-offer-poster": "business", "hotel-tiffin-poster": "business", "salon-beauty-poster": "business", "local-business-poster": "business", "festival-suvichar-cards": "quote", "marathi-wedding-biodata": "biodata", "invitation-card": "invite" };
+  const expected = { "kirana-offer-poster": "business", "hotel-tiffin-poster": "business", "salon-beauty-poster": "business", "local-business-poster": "business", "festival-suvichar-cards": "quote", "marathi-wedding-biodata": "biodata", "invitation-card": "invite", "marathi-birthday-wishes": "quote", "makarsankranti-wishes": "quote" };
   const home = await readFile("index.html", "utf8");
   for (const [guide, tab] of Object.entries(expected)) {
     const html = await readFile(`guides/${guide}.html`, "utf8");

@@ -2750,6 +2750,8 @@ def main():
                     ("/guides/marathi-wedding-biodata", "मराठी लग्न बायोडाटा तयार करताना काय तपासावे?"),
                     ("/guides/invitation-card", "लग्न किंवा कार्यक्रमासाठी आमंत्रण पत्रिका"),
                     ("/guides/whatsapp-hd-poster-download", "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर"),
+                    ("/guides/marathi-birthday-wishes", "मराठी वाढदिवसाच्या शुभेच्छा संदेश आणि कार्ड"),
+                    ("/guides/makarsankranti-wishes", "मकर संक्रांतीच्या शुभेच्छा: तयार मराठी संदेश"),
                     ("/privacy", "गोपनीयता धोरण"),
                     ("/terms", "वापराच्या अटी"),
                 ]
