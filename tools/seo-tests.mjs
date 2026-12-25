@@ -16,6 +16,12 @@ const guides = [
   { slug: "invitation-card", heading: "लग्न किंवा कार्यक्रमासाठी आमंत्रण पत्रिका", marker: "आमंत्रणात कार्यक्रमाचा प्रकार, यजमान/कुटुंब, तारीख, वार, वेळ, स्थळ आणि संपर्क तपशील यांचा क्रम महत्त्वाचा असतो." },
   { slug: "whatsapp-hd-poster-download", heading: "WhatsApp साठी HD पोस्टर डाउनलोड आणि शेअर", marker: "डिझाईन पूर्ण झाल्यावर screenshot घेण्यापेक्षा Download PNG वापरा." }
 ];
+const landingPages = [
+  { file: "biodata.html", path: "/biodata", heading: "मराठी लग्न बायोडाटा मोबाईलवर तयार करा", marker: "A4 आकाराचे पान", studioLink: "/?studio=biodata" },
+  { file: "invitation.html", path: "/invitation", heading: "मराठी लग्न निमंत्रण पत्रिका तयार करा", marker: "१०८० × १९२० पिक्सेलची उभी पत्रिका", studioLink: "/?studio=invite" },
+  { file: "shop-poster.html", path: "/shop-poster", heading: "दुकानाचे ऑफर पोस्टर मोबाईलवर तयार करा", marker: "१०८० × १०८० पिक्सेलचे चौरस पोस्टर", studioLink: "/?studio=business" },
+  { file: "greeting-cards.html", path: "/greeting-cards", heading: "मराठी शुभेच्छा कार्ड आणि सुविचार कार्ड तयार करा", marker: "१०८० × १०८० पिक्सेलचे चौरस कार्ड", studioLink: "/?studio=quote" }
+];
 
 function markupText(value) {
   return value.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
@@ -158,10 +164,48 @@ test("guide index has its own metadata, one H1, and BreadcrumbList only", async 
   assert.equal(schemas.filter(schema => schema["@type"] === "Article").length, 0);
 });
 
+test("landing pages carry unique metadata, one H1, a studio link and honest content", async () => {
+  const titles = new Set();
+  const descriptions = new Set();
+  for (const landing of landingPages) {
+    const html = await page(landing.file);
+    const title = markupText(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "");
+    const description = tagAttribute(meta(html, "name", "description"), "content");
+    assert.ok(title, landing.path + " title");
+    assert.ok([...description].length >= 140 && [...description].length <= 160, landing.path + " description length");
+    assert.ok(!titles.has(title), landing.path + " title must be unique");
+    assert.ok(!descriptions.has(description), landing.path + " description must be unique");
+    titles.add(title);
+    descriptions.add(description);
+    assert.equal(canonical(html), origin + landing.path);
+    assert.equal((html.match(/<h1\b/gi) || []).length, 1, landing.path + " needs exactly one H1");
+    assert.equal(markupText(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || ""), landing.heading, landing.path + " H1 text");
+    assert.ok(html.includes('<meta property="og:title" content="' + title + '">'), landing.path + " og:title");
+    assert.ok(html.includes('<meta property="og:description" content="' + description + '">'), landing.path + " og:description");
+    assert.ok(html.includes('<meta property="og:url" content="' + origin + landing.path + '">'), landing.path + " og:url");
+    assert.ok(html.includes('<link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">'), landing.path + " icon");
+    assert.ok(html.includes('class="breadcrumbs"') && html.includes('href="/">'), landing.path + " breadcrumbs");
+    assert.ok(html.includes('href="' + landing.studioLink + '"'), landing.path + " must link to its studio");
+    assert.ok(html.includes(landing.marker), landing.path + " must keep its documented output size");
+    const body = markupText(html.match(/<article class="guide-article">([\s\S]*?)<\/article>/i)?.[1] || "");
+    assert.ok([...body].length >= 1500, landing.path + " must contain real Marathi guidance, not a stub");
+    const internalLinks = new Set([...html.matchAll(/href="(\/[^"#?]*)"/gi)].map(match => match[1]));
+    assert.ok(internalLinks.size >= 4, landing.path + " must link to at least four internal pages");
+    const schemas = jsonLd(html);
+    assert.ok(schemas.some(schema => schema["@type"] === "BreadcrumbList"), landing.path + " BreadcrumbList");
+    const webPage = schemas.find(schema => schema["@type"] === "WebPage");
+    assert.ok(webPage, landing.path + " WebPage JSON-LD");
+    assert.equal(webPage.url, origin + landing.path);
+    assert.equal(webPage.inLanguage, "mr");
+    assert.doesNotMatch(html, /"aggregateRating"|"reviewRating"|"reviewCount"/);
+  }
+});
+
 test("sitemap contains exactly each page's canonical URL and a lastmod date", async () => {
-  const staticPaths = ["/", "/guides", ...guides.map(guide => "/guides/" + guide.slug), "/posters", "/about", "/privacy", "/terms"];
+  const staticPaths = ["/", "/guides", ...guides.map(guide => "/guides/" + guide.slug), "/posters", "/about", "/privacy", "/terms",
+    ...landingPages.map(page => page.path)];
   const canonicalPages = ["index.html", "guides.html", "posters.html", "about.html", "privacy.html", "terms.html",
-    ...guides.map(guide => "guides/" + guide.slug + ".html")];
+    ...guides.map(guide => "guides/" + guide.slug + ".html"), ...landingPages.map(page => page.file)];
   const canonicalUrls = [];
   for (const path of canonicalPages) {
     const html = await page(path);

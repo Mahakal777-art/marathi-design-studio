@@ -133,6 +133,25 @@ body {
 
 .v1-card:active { transform: scale(0.99); }
 
+/* Cards that are links in the initial HTML, before the gallery script runs. */
+.v1-card-static {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 12px;
+  min-height: 132px;
+  text-align: left;
+  text-decoration: none;
+}
+
+.v1-card-static-note {
+  display: block;
+  color: var(--v1-muted, #6b5c4c);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .v1-thumb {
   display: block;
   width: 100%;
