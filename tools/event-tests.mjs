@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { SITE_CAMPAIGN_NAMES } from "../worker/src/index.mjs";
 import { CAMPAIGN_NAMES } from "../js/core/campaigns.mjs";
-import { captureAttribution, normalizeAttribution, readAttribution, ATTRIBUTION_KEY } from "../js/core/attribution.mjs";
+import { captureAttribution, normalizeAttribution, readAttribution, ATTRIBUTION_SLOT } from "../js/core/attribution.mjs";
 import { track, buildEventPayload, TRACKED_EVENTS } from "../js/core/events.mjs";
 
 const VALID_SESSION = "a".repeat(64);
@@ -176,7 +176,7 @@ test("attribution keeps only an allow-listed source and campaign in session stor
   const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
   assert.deepEqual(captureAttribution("?utm_source=qr&utm_campaign=shop_counter", storage), { source: "qr", campaign: "shop_counter" });
   assert.deepEqual(readAttribution(storage), { source: "qr", campaign: "shop_counter" });
-  assert.equal(JSON.parse(store.get(ATTRIBUTION_KEY)).source, "qr");
+  assert.equal(JSON.parse(store.get(ATTRIBUTION_SLOT)).source, "qr");
   assert.deepEqual(captureAttribution("?utm_source=newsletter&utm_campaign=sale2027", storage), { source: "other", campaign: "other" });
   assert.deepEqual(captureAttribution("", storage), { source: "other", campaign: "other" }, "an empty URL keeps the first touch");
   assert.deepEqual(normalizeAttribution("", ""), null);

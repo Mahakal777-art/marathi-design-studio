@@ -2,7 +2,7 @@
 // Stores only a source name and a campaign name. No user id, no personal data.
 import { isKnownCampaign } from "./campaigns.mjs";
 
-export const ATTRIBUTION_KEY = "mds.attribution.v1";
+export const ATTRIBUTION_SLOT = "mds.attribution.v1";
 const SOURCES = new Set(["search", "social", "qr", "whatsapp", "referral", "direct", "other"]);
 
 function safeStorage(storage) {
@@ -28,7 +28,7 @@ export function readAttribution(storage = null) {
   const store = safeStorage(storage);
   if (!store) return { source: "", campaign: "" };
   try {
-    const parsed = JSON.parse(store.getItem(ATTRIBUTION_KEY) || "null");
+    const parsed = JSON.parse(store.getItem(ATTRIBUTION_SLOT) || "null");
     if (!parsed || typeof parsed !== "object") return { source: "", campaign: "" };
     return {
       source: SOURCES.has(parsed.source) ? parsed.source : parsed.source ? "other" : "",
@@ -47,7 +47,7 @@ export function captureAttribution(search = null, storage = null) {
     const params = new URLSearchParams(query);
     const record = normalizeAttribution(params.get("utm_source"), params.get("utm_campaign"));
     if (!record) return readAttribution(store);
-    store.setItem(ATTRIBUTION_KEY, JSON.stringify(record));
+    store.setItem(ATTRIBUTION_SLOT, JSON.stringify(record));
     return record;
   } catch {
     return { source: "", campaign: "" };
