@@ -946,3 +946,12 @@ footer a:hover,footer button:hover{color:#efd3a2!important}
 .story-chapter{padding:28px!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:20px;background:rgba(255,255,255,.04)}
 .story-chapter.is-active{border-color:rgba(231,197,141,.55)!important;background:rgba(255,255,255,.08)}
 @media(max-width:680px){.discovery-toolbar{display:block}}
+
+/* Landing affordance, 2026-12-25 */
+.design-a-actions a[href="#studio-discovery"]{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:13px 24px;border:2px solid #f4e3c5;border-radius:999px;text-decoration:none;font-size:15px}
+.design-a-actions a[href="#studio-discovery"]:hover{background:rgba(244,227,197,.14)}
+.studio-discovery-card>a::after{content:"";position:absolute;inset:0}
+.studio-discovery-card:focus-within{border-color:#e7b85b!important;outline:3px solid var(--ds-accent);outline-offset:2px}
+.studio-top-scroll{min-height:50px;padding:13px 28px;border-radius:999px;background:var(--ds-accent);color:#fff;font-size:15px;box-shadow:0 14px 30px rgba(0,0,0,.34)}
+.studio-top-scroll:hover{color:#fff;box-shadow:0 20px 40px rgba(0,0,0,.42)}
+@media(max-width:680px){.design-a-actions a[href="#studio-discovery"]{width:100%}}
