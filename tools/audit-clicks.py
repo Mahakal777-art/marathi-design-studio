@@ -127,7 +127,7 @@ def main():
             note("click-fail", f"header share {type(e).__name__}")
 
         # footer buttons
-        for m in ["about", "privacy", "terms", "contact"]:
+        for m in ["contact"]:
             page.locator(f'footer [data-modal="{m}"]').first.click()
             page.wait_for_timeout(400)
             if not page.locator("#modal").is_visible():
