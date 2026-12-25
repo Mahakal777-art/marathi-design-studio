@@ -1,2 +1,4 @@
 9ec37e0d72c5b3aeb42ffbcac804b12354a64f25:docs/EXECUTION_HANDOVER.md:generic-api-key:894
 docs/EXECUTION_HANDOVER.md:generic-api-key:900
+# False positive: sessionStorage key name, not a secret (growth/event-tracking).
+2697eca6b420521c6fe868bc67f0b7098c1b5343:js/core/attribution.mjs:generic-api-key:5

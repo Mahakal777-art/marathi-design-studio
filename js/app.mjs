@@ -531,7 +531,8 @@ async function randomQuote() {
   if (!(await loadFontFamily(font))) throw new Error(`मराठी फॉन्ट उपलब्ध नाही: ${font}`);
   const allowedColors = ["peshwai", "bhakti"].includes(theme) ? ["#2b1e6b", "#3a1f0b", "#7a0f1f", "#0f4c3a"] : ["#ffffff", "#fff3d6", "#f6d56a"];
   const color = allowedColors[Math.floor(Math.random() * allowedColors.length)];
-  mutateProject(() => { activeState().q.cat = category; activeState().q.text = quote; activeDesign().theme = theme; activeDesign().font = font; activeDesign().color = color; });
+  const previousColor = activeDesign().color;
+  mutateProject(() => { activeState().q.cat = category; activeState().q.text = quote; activeDesign().theme = theme; activeDesign().font = font; activeDesign().color = color; }, { syncOptions: { forceStyle: { fill: previousColor } } });
   hydrateForm(); toast("🎲 नवीन सुविचार आणि डिझाईन तयार!");
 }
 async function selectFont(family) {
@@ -543,13 +544,14 @@ async function selectFont(family) {
 }
 function selectTheme(theme) {
   if (!THEME_IDS.includes(theme)) return;
+  const previousColor = activeDesign().color;
   mutateProject(() => {
     activeDesign().theme = theme;
     const lightColors = ["#ffffff", "#fff3d6", "#f6d56a"];
     const darkColors = ["#2b1e6b", "#3a1f0b", "#7a0f1f", "#0f4c3a", "#111111"];
     if (["peshwai", "bhakti"].includes(theme) && lightColors.includes(activeDesign().color)) activeDesign().color = "#3a1f0b";
     if (!["peshwai", "bhakti"].includes(theme) && darkColors.includes(activeDesign().color)) activeDesign().color = "#ffffff";
-  }); renderThemes(); renderColors();
+  }, { syncOptions: { forceStyle: { fill: previousColor } } }); renderThemes(); renderColors();
   if (theme === "photo" && !activeProject.content.assetIds.bg) toast("बॅकग्राउंड फोटो निवडा.");
 }
 function selectFormat(sizeKey, userAction = true) {

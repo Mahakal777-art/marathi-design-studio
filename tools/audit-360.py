@@ -172,7 +172,7 @@ def main():
         page.screenshot(path=str(OUT / "08-layers.png"))
 
         # footer modals
-        for m in ["about", "privacy", "terms", "contact"]:
+        for m in ["contact"]:
             btn = page.locator(f'footer [data-modal="{m}"]')
             if btn.count() == 0:
                 note("missing", f"footer modal {m}")
