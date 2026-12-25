@@ -19,21 +19,41 @@ export function buildEventPayload(name, studio = "", attribution = null) {
   return payload;
 }
 
-export function track(name, { studio = "", attribution = null, endpoint = EVENTS_ENDPOINT, fetchImpl = null } = {}) {
+export function sendEvent(payload, { endpoint = EVENTS_ENDPOINT, fetchImpl = null, beaconImpl = null } = {}) {
+  const body = typeof payload === "string" ? payload : JSON.stringify(payload);
+  const beacon = beaconImpl || (typeof globalThis.navigator?.sendBeacon === "function"
+    ? globalThis.navigator.sendBeacon.bind(globalThis.navigator)
+    : null);
+  // A beacon is delivered even when the page closes right away, so a visitor who
+  // leaves during the request still counts and no request is left aborted.
+  if (beacon) {
+    try {
+      const blob = typeof globalThis.Blob === "function"
+        ? new globalThis.Blob([body], { type: "application/json" })
+        : body;
+      if (beacon(endpoint, blob)) return true;
+    } catch {
+      // Fall through to fetch.
+    }
+  }
+  const sender = fetchImpl || (typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null);
+  if (!sender) return false;
+  const request = sender(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+    keepalive: true,
+    credentials: "same-origin",
+  });
+  if (request && typeof request.catch === "function") request.catch(() => {});
+  return true;
+}
+
+export function track(name, { studio = "", attribution = null, ...options } = {}) {
   try {
     const payload = buildEventPayload(name, studio, attribution || readAttribution());
     if (!payload) return false;
-    const sender = fetchImpl || (typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null);
-    if (!sender) return false;
-    const request = sender(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-      keepalive: true,
-      credentials: "same-origin",
-    });
-    if (request && typeof request.catch === "function") request.catch(() => {});
-    return true;
+    return sendEvent(payload, options);
   } catch {
     return false;
   }

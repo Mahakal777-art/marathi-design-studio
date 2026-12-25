@@ -150,25 +150,35 @@ test("worker campaign allow-list matches the client allow-list", () => {
 test("client track sends only allow-listed fields and never throws", () => {
   const sent = [];
   const fetchImpl = (url, options) => { sent.push({ url, options }); return Promise.resolve(new Response(null, { status: 204 })); };
-  assert.equal(track("studio_open", { studio: "biodata", attribution: { source: "social", campaign: "general" }, fetchImpl }), true);
+  assert.equal(track("studio_open", { studio: "biodata", attribution: { source: "social", campaign: "general" }, fetchImpl, beaconImpl: null }), true);
   const payload = JSON.parse(sent[0].options.body);
   assert.deepEqual(payload, { name: "studio_open", studio: "biodata", source: "social", campaign: "general" });
   assert.equal(sent[0].options.method, "POST");
   assert.equal(sent[0].options.keepalive, true);
   assert.equal(sent[0].url, "/api/events");
-  assert.equal(track("page_view", { fetchImpl }), false);
-  assert.equal(track("studio_open", { studio: "unknown", fetchImpl }), true);
+  assert.equal(track("page_view", { fetchImpl, beaconImpl: null }), false);
+  assert.equal(track("studio_open", { studio: "unknown", fetchImpl, beaconImpl: null }), true);
   assert.deepEqual(buildEventPayload("studio_open", "unknown", null), { name: "studio_open" });
   assert.deepEqual([...TRACKED_EVENTS], ["studio_open", "export_success", "share_click"]);
 });
 
 test("a tracking failure is swallowed and cannot break the caller", async () => {
   const throwing = () => { throw new Error("network down"); };
-  assert.doesNotThrow(() => track("export_success", { studio: "quote", fetchImpl: throwing }));
+  assert.doesNotThrow(() => track("export_success", { studio: "quote", fetchImpl: throwing, beaconImpl: null }));
   const rejecting = () => Promise.reject(new Error("offline"));
-  assert.equal(track("export_success", { studio: "quote", fetchImpl: rejecting }), true);
+  assert.equal(track("export_success", { studio: "quote", fetchImpl: rejecting, beaconImpl: null }), true);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.doesNotThrow(() => track("export_success", { studio: "quote", fetchImpl: null }), "a missing fetch must not throw");
+  assert.doesNotThrow(() => track("export_success", { studio: "quote", fetchImpl: null, beaconImpl: null }), "a missing fetch must not throw");
+  const beacons = [];
+  const beaconImpl = (url, blob) => { beacons.push({ url, blob }); return true; };
+  assert.equal(track("share_click", { studio: "business", attribution: { source: "qr", campaign: "general" }, beaconImpl, fetchImpl: throwing }), true);
+  assert.equal(beacons.length, 1, "a beacon must be preferred over fetch");
+  assert.equal(beacons[0].url, "/api/events");
+  assert.match(String(beacons[0].blob.type), /application\/json/);
+  const rejectedBeacon = () => false;
+  const sent = [];
+  assert.equal(track("studio_open", { studio: "quote", beaconImpl: rejectedBeacon, fetchImpl: (u, o) => { sent.push(o); return Promise.resolve(new Response(null, { status: 204 })); } }), true);
+  assert.equal(sent.length, 1, "a refused beacon falls back to fetch");
 });
 
 test("attribution keeps only an allow-listed source and campaign in session storage", () => {
