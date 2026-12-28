@@ -115,14 +115,14 @@ const FONT_FACES = [
   { family: "Kalam", weight: "700", file: "kalam-700-normal-latin.woff2", range: LATIN_RANGE },
   { family: "Noto Sans Devanagari", weight: "400", file: "noto-sans-devanagari-400-normal-devanagari.woff2", range: DEVA_RANGE },
   { family: "Noto Sans Devanagari", weight: "400", file: "noto-sans-devanagari-400-normal-latin.woff2", range: LATIN_RANGE },
-  { family: "Noto Sans Devanagari", weight: "500", file: "noto-sans-devanagari-500-normal-devanagari.woff2", range: DEVA_RANGE },
-  { family: "Noto Sans Devanagari", weight: "500", file: "noto-sans-devanagari-500-normal-latin.woff2", range: LATIN_RANGE },
-  { family: "Noto Sans Devanagari", weight: "600", file: "noto-sans-devanagari-600-normal-devanagari.woff2", range: DEVA_RANGE },
-  { family: "Noto Sans Devanagari", weight: "600", file: "noto-sans-devanagari-600-normal-latin.woff2", range: LATIN_RANGE },
-  { family: "Noto Sans Devanagari", weight: "700", file: "noto-sans-devanagari-700-normal-devanagari.woff2", range: DEVA_RANGE },
-  { family: "Noto Sans Devanagari", weight: "700", file: "noto-sans-devanagari-700-normal-latin.woff2", range: LATIN_RANGE },
-  { family: "Noto Sans Devanagari", weight: "800", file: "noto-sans-devanagari-800-normal-devanagari.woff2", range: DEVA_RANGE },
-  { family: "Noto Sans Devanagari", weight: "800", file: "noto-sans-devanagari-800-normal-latin.woff2", range: LATIN_RANGE }
+  { family: "Noto Sans Devanagari", weight: "500", file: "noto-sans-devanagari-400-normal-devanagari.woff2", range: DEVA_RANGE },
+  { family: "Noto Sans Devanagari", weight: "500", file: "noto-sans-devanagari-400-normal-latin.woff2", range: LATIN_RANGE },
+  { family: "Noto Sans Devanagari", weight: "600", file: "noto-sans-devanagari-400-normal-devanagari.woff2", range: DEVA_RANGE },
+  { family: "Noto Sans Devanagari", weight: "600", file: "noto-sans-devanagari-400-normal-latin.woff2", range: LATIN_RANGE },
+  { family: "Noto Sans Devanagari", weight: "700", file: "noto-sans-devanagari-400-normal-devanagari.woff2", range: DEVA_RANGE },
+  { family: "Noto Sans Devanagari", weight: "700", file: "noto-sans-devanagari-400-normal-latin.woff2", range: LATIN_RANGE },
+  { family: "Noto Sans Devanagari", weight: "800", file: "noto-sans-devanagari-400-normal-devanagari.woff2", range: DEVA_RANGE },
+  { family: "Noto Sans Devanagari", weight: "800", file: "noto-sans-devanagari-400-normal-latin.woff2", range: LATIN_RANGE }
 ];
 
 const fontBase64Cache = new Map();

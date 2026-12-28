@@ -687,6 +687,10 @@ test("font bundle keeps one copy of each font file and links every face", async 
       assert.ok(files.includes(match[1]), `${cssName} references missing ${match[1]}`);
     }
   }
+  const gallery = await readFile(join(root, "js", "poster-gallery.mjs"), "utf8");
+  for (const match of gallery.matchAll(/file: "([^"]+\.woff2)"/g)) {
+    assert.ok(files.includes(match[1]), `poster gallery references missing ${match[1]}`);
+  }
 });
 
 test("home page sample images stay small", async () => {
