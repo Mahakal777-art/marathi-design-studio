@@ -4,6 +4,7 @@
 All listed families are licensed under the SIL Open Font License, which allows
 self-hosting. Run once; the generated assets are committed.
 """
+import hashlib
 import re
 import urllib.request
 from pathlib import Path
@@ -28,6 +29,7 @@ def fetch(url):
 
 
 blocks, faces = [], []
+seen_digests = {}
 for query, (family, spec) in FAMILIES.items():
     url = f"https://fonts.googleapis.com/css2?family={query}" + (f":{spec}" if spec else "") + "&display=swap"
     css = fetch(url).decode("utf-8")
@@ -44,7 +46,14 @@ for query, (family, spec) in FAMILIES.items():
         slug = name.group(1).lower().replace(" ", "-")
         file_name = f"{slug}-{weight.group(1) if weight else '400'}-{style.group(1) if style else 'normal'}-{subset}.woff2"
         data = fetch(src.group(1))
-        (OUT / file_name).write_bytes(data)
+        digest = hashlib.sha1(data).hexdigest()
+        # Google repeats the same file for several weights (for example Noto Sans
+        # Devanagari 400-900). Keep one copy and point every weight at it so the
+        # browser downloads each font file only once.
+        file_name = seen_digests.get(digest, file_name)
+        if digest not in seen_digests:
+            seen_digests[digest] = file_name
+            (OUT / file_name).write_bytes(data)
         unicode_range = re.search(r"unicode-range: ([^;]+);", body)
         faces.append(
             "@font-face{font-family:'%s';font-style:%s;font-weight:%s;font-display:swap;"

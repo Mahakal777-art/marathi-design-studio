@@ -21,6 +21,7 @@
   <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icons/icon.svg">
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="preload" href="/assets/fonts/noto-sans-devanagari-400-normal-devanagari.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/app.css?v=27">
   <link rel="stylesheet" href="/css/experience.css?v=30">
 </head>
@@ -76,16 +77,16 @@
           <div class="panel-b">
             <div class="field"><label>प्रकार</label><div class="chips" id="qCats"></div></div>
             <div class="field"><label>सुविचार यादी</label><div class="qlist" id="qList"></div></div>
-            <div class="field"><label>मजकूर (हवा तसा बदला)</label><textarea id="qText" maxlength="320" placeholder="तुमचा स्वतःचा सुविचार / शुभेच्छा संदेश लिहा..."></textarea><div class="hint"><span id="qCount">0</span>/320 अक्षरे</div></div>
+            <div class="field"><label for="qText">मजकूर (हवा तसा बदला)</label><textarea id="qText" maxlength="320" placeholder="तुमचा स्वतःचा सुविचार / शुभेच्छा संदेश लिहा..."></textarea><div class="hint"><span id="qCount">0</span>/320 अक्षरे</div></div>
             <div class="row">
-              <div class="field"><label>शुभेच्छुक (तुमचे नाव)</label><input type="text" id="pName" placeholder="उदा. राजेश पाटील" maxlength="40"></div>
-              <div class="field"><label>मोबाईल / उपनाव (ऐच्छिक)</label><input type="text" id="pSub" placeholder="उदा. 98xxxxxx00 / पाटील परिवार" maxlength="40"></div>
+              <div class="field"><label for="pName">शुभेच्छुक (तुमचे नाव)</label><input type="text" id="pName" placeholder="उदा. राजेश पाटील" maxlength="40"></div>
+              <div class="field"><label for="pSub">मोबाईल / उपनाव (ऐच्छिक)</label><input type="text" id="pSub" placeholder="उदा. 98xxxxxx00 / पाटील परिवार" maxlength="40"></div>
             </div>
-            <div class="field"><label>तुमचा फोटो (गोल फ्रेम)</label>
+            <div class="field"><label for="pPhoto">तुमचा फोटो (गोल फ्रेम)</label>
               <div class="upload" id="pPhotoBox"><input type="file" accept="image/*" id="pPhoto"><span id="pPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
               <div class="up-actions"><button class="btn btn-outline btn-sm" id="pPhotoRemove" style="display:none">फोटो काढा</button></div>
             </div>
-            <div class="field" id="zoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="pZoom" min="1" max="3" step="0.05" value="1"><div class="hint">प्रिव्ह्यूमधील फोटो बोटाने/माऊसने हलवूनही सेट करता येतो</div></div>
+            <div class="field" id="zoomField" style="display:none"><label for="pZoom">फोटो झूम</label><input type="range" class="range" id="pZoom" min="1" max="3" step="0.05" value="1"><div class="hint">प्रिव्ह्यूमधील फोटो बोटाने/माऊसने हलवूनही सेट करता येतो</div></div>
           </div>
         </div>
       </div>
@@ -95,70 +96,70 @@
         <div class="panel">
           <div class="panel-h"><h2>१. माहिती भरा</h2><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" id="bdSample">नमुना भरा</button><button class="btn btn-outline btn-sm" id="bdClear">रिकामे</button></div></div>
           <div class="panel-b">
-            <div class="field"><label>शीर्षक मंगलाचरण</label><select id="bdHeader"><option>॥ श्री गणेशाय नमः ॥</option><option>॥ श्री ॥</option><option>॥ श्री स्वामी समर्थ ॥</option><option>॥ श्री गजानन महाराज प्रसन्न ॥</option><option>॥ श्री साईनाथ प्रसन्न ॥</option><option>॥ श्री तुळजाभवानी प्रसन्न ॥</option><option>॥ जय श्रीराम ॥</option><option>॥ श्री कुलस्वामिनी प्रसन्न ॥</option></select></div>
+            <div class="field"><label for="bdHeader">शीर्षक मंगलाचरण</label><select id="bdHeader"><option>॥ श्री गणेशाय नमः ॥</option><option>॥ श्री ॥</option><option>॥ श्री स्वामी समर्थ ॥</option><option>॥ श्री गजानन महाराज प्रसन्न ॥</option><option>॥ श्री साईनाथ प्रसन्न ॥</option><option>॥ श्री तुळजाभवानी प्रसन्न ॥</option><option>॥ जय श्रीराम ॥</option><option>॥ श्री कुलस्वामिनी प्रसन्न ॥</option></select></div>
             <div class="row">
-              <div class="field"><label>पूर्ण नाव *</label><input type="text" id="bdName" placeholder="उदा. कु. स्नेहल सुरेश देशमुख"></div>
-              <div class="field"><label>वधू / वर</label><select id="bdGender"><option value="वर">वर (मुलगा)</option><option value="वधू">वधू (मुलगी)</option></select></div>
+              <div class="field"><label for="bdName">पूर्ण नाव *</label><input type="text" id="bdName" placeholder="उदा. कु. स्नेहल सुरेश देशमुख"></div>
+              <div class="field"><label for="bdGender">वधू / वर</label><select id="bdGender"><option value="वर">वर (मुलगा)</option><option value="वधू">वधू (मुलगी)</option></select></div>
             </div>
             <div class="row3">
-              <div class="field"><label>जन्मतारीख</label><input type="text" id="bdDob" placeholder="१५/०८/१९९८"></div>
-              <div class="field"><label>जन्मवेळ</label><input type="text" id="bdTob" placeholder="सकाळी ०७:३०"></div>
-              <div class="field"><label>जन्मठिकाण</label><input type="text" id="bdPob" placeholder="पुणे"></div>
+              <div class="field"><label for="bdDob">जन्मतारीख</label><input type="text" id="bdDob" placeholder="१५/०८/१९९८"></div>
+              <div class="field"><label for="bdTob">जन्मवेळ</label><input type="text" id="bdTob" placeholder="सकाळी ०७:३०"></div>
+              <div class="field"><label for="bdPob">जन्मठिकाण</label><input type="text" id="bdPob" placeholder="पुणे"></div>
             </div>
             <div class="row3">
-              <div class="field"><label>उंची</label><input type="text" id="bdHeight" placeholder="५ फूट ६ इंच"></div>
-              <div class="field"><label>रक्तगट</label><input type="text" id="bdBlood" placeholder="B+"></div>
-              <div class="field"><label>वर्ण</label><input type="text" id="bdComplexion" placeholder="गोरा / सावळा"></div>
+              <div class="field"><label for="bdHeight">उंची</label><input type="text" id="bdHeight" placeholder="५ फूट ६ इंच"></div>
+              <div class="field"><label for="bdBlood">रक्तगट</label><input type="text" id="bdBlood" placeholder="B+"></div>
+              <div class="field"><label for="bdComplexion">वर्ण</label><input type="text" id="bdComplexion" placeholder="गोरा / सावळा"></div>
             </div>
             <div class="row">
-              <div class="field"><label>शिक्षण</label><input type="text" id="bdEdu" placeholder="B.E. (Computer)"></div>
-              <div class="field"><label>नोकरी / व्यवसाय</label><input type="text" id="bdJob" placeholder="सॉफ्टवेअर इंजिनिअर, पुणे"></div>
+              <div class="field"><label for="bdEdu">शिक्षण</label><input type="text" id="bdEdu" placeholder="B.E. (Computer)"></div>
+              <div class="field"><label for="bdJob">नोकरी / व्यवसाय</label><input type="text" id="bdJob" placeholder="सॉफ्टवेअर इंजिनिअर, पुणे"></div>
             </div>
             <div class="row">
-              <div class="field"><label>वार्षिक उत्पन्न</label><input type="text" id="bdIncome" placeholder="₹ ८ लाख"></div>
-              <div class="field"><label>जात / पोटजात</label><input type="text" id="bdCaste" placeholder="मराठा / ९६ कुळी"></div>
+              <div class="field"><label for="bdIncome">वार्षिक उत्पन्न</label><input type="text" id="bdIncome" placeholder="₹ ८ लाख"></div>
+              <div class="field"><label for="bdCaste">जात / पोटजात</label><input type="text" id="bdCaste" placeholder="मराठा / ९६ कुळी"></div>
             </div>
             <div class="row3">
-              <div class="field"><label>गोत्र</label><input type="text" id="bdGotra" placeholder="कश्यप"></div>
-              <div class="field"><label>कुलदैवत</label><input type="text" id="bdKul" placeholder="श्री खंडोबा, जेजुरी"></div>
-              <div class="field"><label>राशी / नक्षत्र</label><input type="text" id="bdRashi" placeholder="सिंह / मघा"></div>
+              <div class="field"><label for="bdGotra">गोत्र</label><input type="text" id="bdGotra" placeholder="कश्यप"></div>
+              <div class="field"><label for="bdKul">कुलदैवत</label><input type="text" id="bdKul" placeholder="श्री खंडोबा, जेजुरी"></div>
+              <div class="field"><label for="bdRashi">राशी / नक्षत्र</label><input type="text" id="bdRashi" placeholder="सिंह / मघा"></div>
             </div>
             <div class="row">
-              <div class="field"><label>मंगळ</label><select id="bdMangal"><option value="">-- निवडा --</option><option>नाही</option><option>आहे</option><option>सौम्य</option></select></div>
-              <div class="field"><label>देवक</label><input type="text" id="bdDevak" placeholder="पंचपल्लव"></div>
+              <div class="field"><label for="bdMangal">मंगळ</label><select id="bdMangal"><option value="">-- निवडा --</option><option>नाही</option><option>आहे</option><option>सौम्य</option></select></div>
+              <div class="field"><label for="bdDevak">देवक</label><input type="text" id="bdDevak" placeholder="पंचपल्लव"></div>
             </div>
             <div class="row">
-              <div class="field"><label>वडिलांचे नाव व व्यवसाय</label><input type="text" id="bdFather" placeholder="श्री. सुरेश देशमुख (शेती)"></div>
-              <div class="field"><label>आईचे नाव</label><input type="text" id="bdMother" placeholder="सौ. सुनीता देशमुख (गृहिणी)"></div>
+              <div class="field"><label for="bdFather">वडिलांचे नाव व व्यवसाय</label><input type="text" id="bdFather" placeholder="श्री. सुरेश देशमुख (शेती)"></div>
+              <div class="field"><label for="bdMother">आईचे नाव</label><input type="text" id="bdMother" placeholder="सौ. सुनीता देशमुख (गृहिणी)"></div>
             </div>
             <div class="row">
-              <div class="field"><label>भावंडे</label><input type="text" id="bdSiblings" placeholder="१ भाऊ (विवाहित), १ बहीण"></div>
-              <div class="field"><label>मामाचे नाव व गाव</label><input type="text" id="bdMama" placeholder="श्री. अनिल जाधव, सातारा"></div>
+              <div class="field"><label for="bdSiblings">भावंडे</label><input type="text" id="bdSiblings" placeholder="१ भाऊ (विवाहित), १ बहीण"></div>
+              <div class="field"><label for="bdMama">मामाचे नाव व गाव</label><input type="text" id="bdMama" placeholder="श्री. अनिल जाधव, सातारा"></div>
             </div>
-            <div class="field"><label>पत्ता</label><input type="text" id="bdAddress" placeholder="मु. पो. ..., ता. ..., जि. ..."></div>
+            <div class="field"><label for="bdAddress">पत्ता</label><input type="text" id="bdAddress" placeholder="मु. पो. ..., ता. ..., जि. ..."></div>
             <div class="row">
-              <div class="field"><label>संपर्क क्रमांक</label><input type="tel" id="bdPhone" placeholder="98xxxxxx00"></div>
-              <div class="field"><label>अपेक्षा (ऐच्छिक)</label><input type="text" id="bdExpect" placeholder="सुशिक्षित, नोकरी करणारी"></div>
+              <div class="field"><label for="bdPhone">संपर्क क्रमांक</label><input type="tel" id="bdPhone" placeholder="98xxxxxx00"></div>
+              <div class="field"><label for="bdExpect">अपेक्षा (ऐच्छिक)</label><input type="text" id="bdExpect" placeholder="सुशिक्षित, नोकरी करणारी"></div>
             </div>
             <div class="row3">
-              <div class="field"><label>वैवाहिक स्थिती</label><input type="text" id="bdMarital" placeholder="अविवाहित / विवाहित"></div>
-              <div class="field"><label>नाडी</label><input type="text" id="bdNadi" placeholder="अनुलोम / कूल"></div>
-              <div class="field"><label>गण</label><input type="text" id="bdGan" placeholder="देव / मानव"></div>
+              <div class="field"><label for="bdMarital">वैवाहिक स्थिती</label><input type="text" id="bdMarital" placeholder="अविवाहित / विवाहित"></div>
+              <div class="field"><label for="bdNadi">नाडी</label><input type="text" id="bdNadi" placeholder="अनुलोम / कूल"></div>
+              <div class="field"><label for="bdGan">गण</label><input type="text" id="bdGan" placeholder="देव / मानव"></div>
             </div>
             <div class="row3">
-              <div class="field"><label>चरण</label><input type="text" id="bdCharan" placeholder="प्रथम / द्वितीय"></div>
-              <div class="field"><label>आहार</label><input type="text" id="bdAhar" placeholder="शाकाहारी / उपवास"></div>
-              <div class="field"><label>नोकरीचे ठिकाण</label><input type="text" id="bdJobPlace" placeholder="पुणे / मुंबई"></div>
+              <div class="field"><label for="bdCharan">चरण</label><input type="text" id="bdCharan" placeholder="प्रथम / द्वितीय"></div>
+              <div class="field"><label for="bdAhar">आहार</label><input type="text" id="bdAhar" placeholder="शाकाहारी / उपवास"></div>
+              <div class="field"><label for="bdJobPlace">नोकरीचे ठिकाण</label><input type="text" id="bdJobPlace" placeholder="पुणे / मुंबई"></div>
             </div>
             <div class="row3">
-              <div class="field"><label>मूळ गाव</label><input type="text" id="bdNative" placeholder="सातारा"></div>
-              <div class="field"><label>काका</label><input type="text" id="bdKaka" placeholder="नाव व व्यवसाय"></div>
-              <div class="field"><label>आत्या</label><input type="text" id="bdAatya" placeholder="नाव व गाव"></div>
+              <div class="field"><label for="bdNative">मूळ गाव</label><input type="text" id="bdNative" placeholder="सातारा"></div>
+              <div class="field"><label for="bdKaka">काका</label><input type="text" id="bdKaka" placeholder="नाव व व्यवसाय"></div>
+              <div class="field"><label for="bdAatya">आत्या</label><input type="text" id="bdAatya" placeholder="नाव व गाव"></div>
             </div>
             <div class="row3">
-              <div class="field"><label>मावशी</label><input type="text" id="bdMavshi" placeholder="नाव व गाव"></div>
-              <div class="field"><label>शेती/मालमत्ता</label><input type="text" id="bdProperty" placeholder="शेती, जमीन, घर"></div>
-              <div class="field"><label>छंद</label><input type="text" id="bdHobby" placeholder="वाचन, प्रवास, खेळ"></div>
+              <div class="field"><label for="bdMavshi">मावशी</label><input type="text" id="bdMavshi" placeholder="नाव व गाव"></div>
+              <div class="field"><label for="bdProperty">शेती/मालमत्ता</label><input type="text" id="bdProperty" placeholder="शेती, जमीन, घर"></div>
+              <div class="field"><label for="bdHobby">छंद</label><input type="text" id="bdHobby" placeholder="वाचन, प्रवास, खेळ"></div>
             </div>
             <div class="bd-custom-box">
               <h3>अतिरिक्त माहिती जोडा</h3>
@@ -185,12 +186,12 @@
                 <div class="field"><label for="bdTextSize">मजकूर आकार</label><input type="number" id="bdTextSize" min="14" max="40" step="1" value="23"></div>
               </div>
             </div>
-            <div class="field"><label>फोटो</label>
+            <div class="field"><label for="bdPhoto">फोटो</label>
               <div class="upload" id="bdPhotoBox"><input type="file" accept="image/*" id="bdPhoto"><span id="bdPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div>
               <div class="up-actions"><button class="btn btn-outline btn-sm" id="bdPhotoRemove" style="display:none">फोटो काढा</button>
               <div class="seg" id="bdPhotoShape"><button class="active" data-v="circle">गोल</button><button data-v="portrait">आयताकृती</button></div></div>
             </div>
-            <div class="field" id="bdZoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="bdZoom" min="1" max="3" step="0.05" value="1"></div>
+            <div class="field" id="bdZoomField" style="display:none"><label for="bdZoom">फोटो झूम</label><input type="range" class="range" id="bdZoom" min="1" max="3" step="0.05" value="1"></div>
             <div class="hint">💾 माहिती आपोआप या फोनमध्ये सेव्ह होते; पुढच्या वेळी पुन्हा भरावी लागणार नाही.</div>
           </div>
         </div>
@@ -202,27 +203,27 @@
           <div class="panel-h"><h2>१. माहिती भरा</h2></div>
           <div class="panel-b">
             <div class="field"><label>कार्यक्रम</label><div class="chips" id="invTypes"></div></div>
-            <div class="field"><label>शीर्षक मंगलाचरण</label><input type="text" id="invHeader" value="॥ श्री गणेशाय नमः ॥"></div>
+            <div class="field"><label for="invHeader">शीर्षक मंगलाचरण</label><input type="text" id="invHeader" value="॥ श्री गणेशाय नमः ॥"></div>
             <div class="row">
-              <div class="field"><label id="invN1Lbl">वराचे नाव</label><input type="text" id="invName1" placeholder="चि. अमोल"></div>
-              <div class="field"><label id="invN2Lbl">वधूचे नाव</label><input type="text" id="invName2" placeholder="चि.सौ.कां. प्रिया"></div>
+              <div class="field"><label id="invN1Lbl" for="invName1">वराचे नाव</label><input type="text" id="invName1" placeholder="चि. अमोल"></div>
+              <div class="field"><label id="invN2Lbl" for="invName2">वधूचे नाव</label><input type="text" id="invName2" placeholder="चि.सौ.कां. प्रिया"></div>
             </div>
-            <div class="field"><label>आमंत्रण मजकूर (काव्यपंक्ती)</label><textarea id="invVerse"></textarea><button class="btn btn-outline btn-sm" id="invVerseNext" style="margin-top:6px">↻ दुसरी काव्यपंक्ती</button></div>
+            <div class="field"><label for="invVerse">आमंत्रण मजकूर (काव्यपंक्ती)</label><textarea id="invVerse"></textarea><button class="btn btn-outline btn-sm" id="invVerseNext" style="margin-top:6px">↻ दुसरी काव्यपंक्ती</button></div>
             <div class="row">
-              <div class="field"><label>तारीख</label><input type="text" id="invDate" placeholder="रविवार, १५ डिसेंबर २०२६"></div>
-              <div class="field"><label>वेळ (मुहूर्त)</label><input type="text" id="invTime" placeholder="दुपारी १२:३० वा."></div>
+              <div class="field"><label for="invDate">तारीख</label><input type="text" id="invDate" placeholder="रविवार, १५ डिसेंबर २०२६"></div>
+              <div class="field"><label for="invTime">वेळ (मुहूर्त)</label><input type="text" id="invTime" placeholder="दुपारी १२:३० वा."></div>
             </div>
-            <div class="field"><label>स्थळ</label><textarea id="invVenue" placeholder="श्री मंगल कार्यालय, स्टेशन रोड, कोल्हापूर" style="min-height:56px"></textarea></div>
-            <div class="field"><label>आमंत्रक (निमंत्रक)</label><input type="text" id="invHost" placeholder="देशमुख व पाटील परिवार"></div>
+            <div class="field"><label for="invVenue">स्थळ</label><textarea id="invVenue" placeholder="श्री मंगल कार्यालय, स्टेशन रोड, कोल्हापूर" style="min-height:56px"></textarea></div>
+            <div class="field"><label for="invHost">आमंत्रक (निमंत्रक)</label><input type="text" id="invHost" placeholder="देशमुख व पाटील परिवार"></div>
             <div class="row">
-              <div class="field"><label>संपर्क</label><input type="text" id="invPhone" placeholder="98xxxxxx00"></div>
-              <div class="field"><label>तळटीप</label><input type="text" id="invFooter" placeholder="आपली उपस्थिती प्रार्थनीय आहे"></div>
+              <div class="field"><label for="invPhone">संपर्क</label><input type="text" id="invPhone" placeholder="98xxxxxx00"></div>
+              <div class="field"><label for="invFooter">तळटीप</label><input type="text" id="invFooter" placeholder="आपली उपस्थिती प्रार्थनीय आहे"></div>
             </div>
-            <div class="field"><label>जोडप्याचा / बाळाचा फोटो (ऐच्छिक)</label>
+            <div class="field"><label for="invPhoto">जोडप्याचा / बाळाचा फोटो (ऐच्छिक)</label>
               <div class="upload" id="invPhotoBox"><input type="file" accept="image/*" id="invPhoto"><span id="invPhotoLbl">📷 फोटो निवडा</span></div>
               <div class="up-actions"><button class="btn btn-outline btn-sm" id="invPhotoRemove" style="display:none">फोटो काढा</button></div>
             </div>
-            <div class="field" id="invZoomField" style="display:none"><label>फोटो झूम</label><input type="range" class="range" id="invZoom" min="1" max="3" step="0.05" value="1"></div>
+            <div class="field" id="invZoomField" style="display:none"><label for="invZoom">फोटो झूम</label><input type="range" class="range" id="invZoom" min="1" max="3" step="0.05" value="1"></div>
           </div>
         </div>
       </div>
@@ -254,24 +255,24 @@
               <button type="button" class="business-theme-chip" data-biz-theme="mumbai" aria-pressed="false"><span class="business-theme-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>मुंबई</span></button>
             </div></div>
             <div class="row">
-              <div class="field"><label>दुकान / व्यवसायाचे नाव *</label><input type="text" id="bizName" placeholder="श्री गणेश किराणा स्टोअर्स"></div>
-              <div class="field"><label>मालकाचे नाव</label><input type="text" id="bizOwner" placeholder="प्रो. प्रा. सचिन मोरे"></div>
+              <div class="field"><label for="bizName">दुकान / व्यवसायाचे नाव *</label><input type="text" id="bizName" placeholder="श्री गणेश किराणा स्टोअर्स"></div>
+              <div class="field"><label for="bizOwner">मालकाचे नाव</label><input type="text" id="bizOwner" placeholder="प्रो. प्रा. सचिन मोरे"></div>
             </div>
-            <div class="field"><label>मुख्य हेडलाइन *</label><input type="text" id="bizHead" placeholder="दिवाळी धमाका ऑफर!" maxlength="40"></div>
-            <div class="field"><label>वर्णन / वस्तूंची यादी</label><textarea id="bizDesc" placeholder="ताजा भाजीपाला, किराणा, दूध-दही, मिठाई&#10;घरपोच सेवा उपलब्ध"></textarea></div>
+            <div class="field"><label for="bizHead">मुख्य हेडलाइन *</label><input type="text" id="bizHead" placeholder="दिवाळी धमाका ऑफर!" maxlength="40"></div>
+            <div class="field"><label for="bizDesc">वर्णन / वस्तूंची यादी</label><textarea id="bizDesc" placeholder="ताजा भाजीपाला, किराणा, दूध-दही, मिठाई&#10;घरपोच सेवा उपलब्ध"></textarea></div>
             <div class="row3">
-              <div class="field"><label>बॅज मजकूर</label><input type="text" id="bizBadge" placeholder="५०% सूट" maxlength="14"></div>
-              <div class="field"><label>किंमत (ऐच्छिक)</label><input type="text" id="bizPrice" placeholder="फक्त ₹९९/-" maxlength="16"></div>
-              <div class="field"><label>वैधता</label><input type="text" id="bizValid" placeholder="३१ डिसेंबर पर्यंत"></div>
+              <div class="field"><label for="bizBadge">बॅज मजकूर</label><input type="text" id="bizBadge" placeholder="५०% सूट" maxlength="14"></div>
+              <div class="field"><label for="bizPrice">किंमत (ऐच्छिक)</label><input type="text" id="bizPrice" placeholder="फक्त ₹९९/-" maxlength="16"></div>
+              <div class="field"><label for="bizValid">वैधता</label><input type="text" id="bizValid" placeholder="३१ डिसेंबर पर्यंत"></div>
             </div>
             <div class="row">
-              <div class="field"><label>फोन / WhatsApp *</label><input type="tel" id="bizPhone" placeholder="98xxxxxx00"></div>
-              <div class="field"><label>पत्ता</label><input type="text" id="bizAddress" placeholder="मेन रोड, बारामती"></div>
+              <div class="field"><label for="bizPhone">फोन / WhatsApp *</label><input type="tel" id="bizPhone" placeholder="98xxxxxx00"></div>
+              <div class="field"><label for="bizAddress">पत्ता</label><input type="text" id="bizAddress" placeholder="मेन रोड, बारामती"></div>
             </div>
             <div class="business-step-heading"><span>२</span><div><strong>तुमची माहिती भरा</strong><small>बदल करताच पोस्टरची झलक अपडेट होते</small></div></div>
             <div class="business-media-grid">
-              <div class="field"><label>उत्पादन / दुकानाचा फोटो</label><div class="upload business-upload" id="bizPhotoBox"><input type="file" accept="image/*" id="bizPhoto"><span id="bizPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div><div class="up-actions"><button class="btn btn-outline btn-sm" id="bizPhotoRemove" style="display:none">फोटो काढा</button></div></div>
-              <div class="field"><label>व्यवसायाचा लोगो</label><div class="upload business-upload" id="logoPhotoBox"><input type="file" accept="image/*" id="logoPhoto"><span id="logoPhotoLbl">✦ लोगो निवडा (ऐच्छिक)</span></div><div class="up-actions"><button class="btn btn-outline btn-sm" id="logoPhotoRemove" style="display:none">लोगो काढा</button></div></div>
+              <div class="field"><label for="bizPhoto">उत्पादन / दुकानाचा फोटो</label><div class="upload business-upload" id="bizPhotoBox"><input type="file" accept="image/*" id="bizPhoto"><span id="bizPhotoLbl">📷 फोटो निवडा (ऐच्छिक)</span></div><div class="up-actions"><button class="btn btn-outline btn-sm" id="bizPhotoRemove" style="display:none">फोटो काढा</button></div></div>
+              <div class="field"><label for="logoPhoto">व्यवसायाचा लोगो</label><div class="upload business-upload" id="logoPhotoBox"><input type="file" accept="image/*" id="logoPhoto"><span id="logoPhotoLbl">✦ लोगो निवडा (ऐच्छिक)</span></div><div class="up-actions"><button class="btn btn-outline btn-sm" id="logoPhotoRemove" style="display:none">लोगो काढा</button></div></div>
             </div>
             <div class="business-crop-tools">
               <button class="btn btn-outline btn-sm" id="bizCropModeToggle" type="button" aria-pressed="false">फोटो क्रॉप / जागा बदला</button>
@@ -300,10 +301,10 @@
               <button class="theme" data-t="photo"><div class="sw sw-photo"></div>स्वतःचा फोटो</button>
             </div>
           </div>
-          <div class="field" id="bgField" style="display:none"><label>बॅकग्राउंड फोटो</label>
+          <div class="field" id="bgField" style="display:none"><label for="bgPhoto">बॅकग्राउंड फोटो</label>
             <div class="upload" id="bgPhotoBox"><input type="file" accept="image/*" id="bgPhoto"><span id="bgPhotoLbl">🖼️ बॅकग्राउंड फोटो निवडा</span></div>
             <div class="toggle"><span>गडद ओव्हरले (मजकूर वाचनीय)</span><div class="switch on" id="bgDark"></div></div>
-            <label>ओव्हरले तीव्रता</label><input type="range" class="range" id="bgOverlay" min="0" max="0.85" step="0.05" value="0.45">
+            <label for="bgOverlay">ओव्हरले तीव्रता</label><input type="range" class="range" id="bgOverlay" min="0" max="0.85" step="0.05" value="0.45">
           </div>
           <div class="field"><label>मराठी फॉन्ट</label>
             <div class="chips" id="fonts">
@@ -316,7 +317,7 @@
           </div>
           <div class="row">
             <div class="field"><label>मजकुराचा रंग</label><div class="swatches" id="textColors"></div></div>
-            <div class="field"><label>मजकुराचा आकार</label><input type="range" class="range" id="fontScale" min="0.7" max="1.5" step="0.05" value="1"></div>
+            <div class="field"><label for="fontScale">मजकुराचा आकार</label><input type="range" class="range" id="fontScale" min="0.7" max="1.5" step="0.05" value="1"></div>
           </div>
           <div class="toggle"><span>✨ उत्सवी स्टिकर्स (दिवा, झेंडू, स्वस्तिक)</span><div class="switch on" id="stickers"></div></div>
           <div class="toggle"><span>🔗 मराठी डिझाईन स्टुडिओची छोटी खूण दाखवा</span><div class="switch on" id="watermark"></div></div>
