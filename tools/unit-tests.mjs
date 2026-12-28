@@ -654,6 +654,46 @@ test("mutable app modules and styles are revalidated instead of held stale for a
   assert.ok(headers.includes("/css/*\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/js/register-sw.js\n  Cache-Control: no-cache, must-revalidate"));
   assert.ok(headers.includes("/sw.js\n  Cache-Control: no-cache, must-revalidate"));
+  assert.ok(headers.includes("/assets/fonts/*\n  Cache-Control: public, max-age=2592000"));
+  assert.ok(headers.includes("/assets/samples/*\n  Cache-Control: public, max-age=2592000"));
+});
+
+test("home studio labels point at their form controls", async () => {
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+  const forIds = [...html.matchAll(/<label\b[^>]*\bfor="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(forIds.length >= 90, `expected linked labels, found ${forIds.length}`);
+  for (const id of forIds) assert.ok(ids.has(id), "label for missing id " + id);
+  for (const match of html.matchAll(/<(input|select|textarea)\b[^>]*>/gi)) {
+    const tag = match[0];
+    const id = tag.match(/\bid="([^"]+)"/)?.[1];
+    assert.ok(id, "control needs an id: " + tag.slice(0, 80));
+    assert.ok(forIds.includes(id) || /aria-label=/.test(tag), "control needs a label or aria-label: " + id);
+  }
+});
+
+test("font bundle keeps one copy of each font file and links every face", async () => {
+  const dir = join(root, "assets", "fonts");
+  const files = (await readdir(dir)).filter(name => name.endsWith(".woff2"));
+  const hashes = new Map();
+  for (const name of files) {
+    const digest = createHash("sha1").update(await readFile(join(dir, name))).digest("hex");
+    assert.ok(!hashes.has(digest), `duplicate font file ${name} matches ${hashes.get(digest)}`);
+    hashes.set(digest, name);
+  }
+  for (const cssName of ["fonts.css", "inter.css"]) {
+    const css = await readFile(join(dir, cssName), "utf8");
+    for (const match of css.matchAll(/url\('([^']+\.woff2)'\)/g)) {
+      assert.ok(files.includes(match[1]), `${cssName} references missing ${match[1]}`);
+    }
+  }
+});
+
+test("home page sample images stay small", async () => {
+  const names = ["new-year-poster-sample.png", "festival-pack-3-sample.png", "marriage-biodata-sample.png"];
+  let total = 0;
+  for (const name of names) total += (await readFile(join(root, "assets", "samples", name))).length;
+  assert.ok(total < 500 * 1024, `sample images total ${total} bytes`);
 });
 
 test("biodata studio supports optional fields, 10 custom section rows, shared style and A4 page continuation", () => {
