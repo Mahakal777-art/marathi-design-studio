@@ -49,7 +49,7 @@ export const businessStudio = {
         createTextLayer({
           id: "business-offer",
           name: "Main Offer",
-          text: "दिवाळी स्पेशल\n३०% सूट",
+          text: "आजची खास ऑफर\n२०% सूट",
           x: 145,
           y: 395,
           width: 790,
@@ -78,7 +78,7 @@ export const businessStudio = {
         createTextLayer({
           id: "business-contact",
           name: "Contact Line",
-          text: "Call / WhatsApp: 98765 43210",
+          text: "Call / WhatsApp: 98XXXXXX00",
           x: 170,
           y: 770,
           width: 740,
