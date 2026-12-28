@@ -42,11 +42,11 @@ const MULTILINE_FIELDS = new Set(["details", "line1", "line2", "address"]);
 const SAMPLE_DATA = {
   diwali: {
     name: "श्री गणेश ट्रेडर्स",
-    title: "दिवाळी स्पेशल ऑफर",
+    title: "सणाची खास ऑफर",
     offer: "३०% सूट",
     offerNote: "सर्व वस्तूंवर",
-    details: "दिवाळी फराळ व भेटवस्तू उपलब्ध",
-    validity: "३१ ऑक्टोबरपर्यंत",
+    details: "फराळ व भेटवस्तू उपलब्ध",
+    validity: "स्टॉक संपेपर्यंत",
     phone: "98765 43210",
     address: "मुख्य रस्ता, पुणे"
   },
@@ -91,7 +91,7 @@ const SAMPLE_DATA = {
     line1: "सस्नेह निमंत्रण",
     bride: "ऋतुजा",
     groom: "अमोल",
-    validity: "२५ डिसेंबर २०२६",
+    validity: "१५ फेब्रुवारी २०२७",
     address: "श्री गणेश मंगल कार्यालय, पुणे",
     name: "देशपांडे व पाटील कुटुंब"
   }

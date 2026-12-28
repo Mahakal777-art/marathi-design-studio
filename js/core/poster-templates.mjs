@@ -40,7 +40,7 @@ export const TEMPLATES=[
  +`<rect x="230" y="1070" width="620" height="112" rx="56" fill="#6d2e46"/>`+T(phone(d.phone),1146,54,"#fff","n",800,560)+T(d.address,1250,34,"#6d2e46","n",600,760))}},
 {id:"suvichar",label:"सुविचार",svg:d=>{uid="suvichar-";let hills="";for(const[y,c]of[[900,"#c2602f"],[990,"#8f3f2b"],[1090,"#552536"],[1190,"#2c1630"]])hills+=`<path d="M0 ${y}Q200 ${y-150} 420 ${y-10}T800 ${y-40}T1080 ${y-70}V1350H0Z" fill="${c}"/>`;
  return svg(lg("bg","#f9b65c","#f7e2b6"),`<rect width="${W}" height="${H}" fill="url(#${uid}bg)"/><circle cx="540" cy="820" r="230" fill="#fff1c9"/><circle cx="540" cy="820" r="300" fill="#fff1c9" opacity=".35"/>${hills}`
- +T(d.title,150,52,"#8a3b16","y",400)+T(d.line1,360,88,"#3b1d12","k",700)+T(d.line2,490,88,"#3b1d12","k",700)+T(d.name,1275,44,"#ffe2b8","t",400))}},
+ +T(d.title,150,52,"#8a3b16","y",400)+T(d.line1,360,88,"#3b1d12","k",700,800)+T(d.line2,490,88,"#3b1d12","k",700,800)+T(d.name,1275,44,"#ffe2b8","t",400))}},
 {id:"wedding",label:"लग्न निमंत्रण",svg:d=>(uid="wedding-",0)||svg(rg("bg","#fffaf0","#f3e3c3")+lg("g2","#c9962e","#8f6417"),
  `<rect width="${W}" height="${H}" fill="url(#${uid}bg)"/><rect x="40" y="40" width="1000" height="1270" fill="none" stroke="url(#${uid}g2)" stroke-width="8"/><rect x="62" y="62" width="956" height="1226" fill="none" stroke="#b8862b" stroke-width="2"/>`
  +[[62,62],[1018,62],[62,1288],[1018,1288]].map(([x,y])=>ring(x,y,150,20,"#a8771f",.75)).join("")
