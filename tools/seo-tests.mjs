@@ -256,6 +256,19 @@ test("all public pages use the site's one clean privacy and terms canonical form
   }
 });
 
+test("all indexed public pages declare the shared social share image and card type", async () => {
+  const publicPages = ["index.html", "guides.html", "posters.html", "about.html", "privacy.html", "terms.html",
+    ...guides.map(guide => "guides/" + guide.slug + ".html"), ...landingPages.map(page => page.file)];
+  for (const path of publicPages) {
+    const html = await page(path);
+    assert.ok(html.includes('<meta property="og:image" content="' + origin + '/assets/og-image.png">'), path + " og:image");
+    assert.ok(html.includes('<meta property="og:image:width" content="1200">'), path + " og:image:width");
+    assert.ok(html.includes('<meta property="og:image:height" content="630">'), path + " og:image:height");
+    assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image">'), path + " twitter:card");
+    assert.equal((html.match(/property="og:image"/g) || []).length, 1, path + " must declare og:image once");
+  }
+});
+
 test("guide calls to action open the matching studio", async () => {
   const { readFile } = await import("node:fs/promises");
   const expected = { "kirana-offer-poster": "business", "hotel-tiffin-poster": "business", "salon-beauty-poster": "business", "local-business-poster": "business", "festival-suvichar-cards": "quote", "marathi-wedding-biodata": "biodata", "invitation-card": "invite", "marathi-birthday-wishes": "quote", "makarsankranti-wishes": "quote" };
