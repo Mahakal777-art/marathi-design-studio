@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -22,8 +23,15 @@ SCREENSHOT = EVIDENCE_DIR / "a116-preview-business.png"
 REPORT = EVIDENCE_DIR / "a116-result.json"
 
 
-def fetch(path, timeout=30):
-    request = Request(BASE_URL + path, headers={"User-Agent": USER_AGENT})
+def fetch(path, timeout=30, cache_bust=False):
+    url = BASE_URL + path
+    if cache_bust:
+        url += ("&" if "?" in url else "?") + "verify=" + str(int(time.time() * 1000))
+    request = Request(url, headers={
+        "User-Agent": USER_AGENT,
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+    })
     with urlopen(request, timeout=timeout) as response:
         return response.status, response.read()
 
@@ -87,17 +95,24 @@ def main():
         if not re.fullmatch(r"[0-9a-f]{40}", EXPECTED_COMMIT):
             raise ValueError("EXPECTED_COMMIT must be a full 40-character lowercase Git SHA.")
 
-        status, build_bytes = fetch("/build-info.json")
-        report["build_info_http"] = status
-        if status != 200:
-            raise RuntimeError(f"/build-info.json returned HTTP {status}.")
-        build_info = json.loads(build_bytes.decode("utf-8"))
-        actual_commit = build_info.get("commit_sha", "")
-        report["actual_commit"] = actual_commit
-        if actual_commit != EXPECTED_COMMIT:
-            raise RuntimeError(
-                f"Deployed Pages commit mismatch: {actual_commit!r} != {EXPECTED_COMMIT!r}."
-            )
+        # Pages can briefly serve the previous deployment's build-info.json at the edge.
+        # Retry with a cache-busting URL until the new exact SHA is visible, then fail.
+        deadline = time.time() + 90
+        while True:
+            status, build_bytes = fetch("/build-info.json", cache_bust=True)
+            report["build_info_http"] = status
+            if status != 200:
+                raise RuntimeError(f"/build-info.json returned HTTP {status}.")
+            build_info = json.loads(build_bytes.decode("utf-8"))
+            actual_commit = build_info.get("commit_sha", "")
+            report["actual_commit"] = actual_commit
+            if actual_commit == EXPECTED_COMMIT:
+                break
+            if time.time() >= deadline:
+                raise RuntimeError(
+                    f"Deployed Pages commit mismatch: {actual_commit!r} != {EXPECTED_COMMIT!r}."
+                )
+            time.sleep(3)
 
         sw_status, sw_bytes = fetch("/sw.js")
         report["service_worker_http"] = sw_status
