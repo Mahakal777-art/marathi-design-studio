@@ -1,4 +1,5 @@
 import { createTextLayer, createRectLayer, createImageLayer } from "./project-model.mjs";
+import { BIZ_SAMPLE } from "../data/legacy-data.mjs";
 
 const PALETTES = {
   "retail-premium": { bg: "#153e2b", accent: "#f2c94c", ink: "#12291d", paper: "#fff8e8", soft: "#22513a" },
@@ -53,8 +54,14 @@ function categoryFor(type) {
   return "retail";
 }
 
+const BUSINESS_CONTENT_KEYS = ["bizName", "bizOwner", "bizHead", "bizDesc", "bizBadge", "bizPrice", "bizValid", "bizPhone", "bizAddress"];
+
 export function buildBusinessPosterLayers(project) {
-  const f = project.content.form || {}, state = project.content.state || {}, biz = state.biz || {};
+  const rawForm = project.content.form || {}, state = project.content.state || {}, biz = state.biz || {};
+  // A brand-new poster has empty fields. Show a sample in the preview only; the saved
+  // form values stay empty and any typed text or saved design is never overwritten.
+  const hasContent = BUSINESS_CONTENT_KEYS.some((key) => value(rawForm[key]));
+  const f = hasContent ? rawForm : { ...rawForm, ...BIZ_SAMPLE };
   const selected = String(biz.posterTemplate || "retail-premium");
   const requested = selected.split("-")[0];
   const category = ["retail", "food", "salon"].includes(requested) ? requested : categoryFor(biz.type);
