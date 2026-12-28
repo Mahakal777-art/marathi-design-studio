@@ -410,3 +410,53 @@ html,body{
   .v1-title{font-size:20px;line-height:1.4}
   .v1-gallery{gap:12px}
 }
+
+
+/* ============================================================
+   FESTIVE EDITORIAL 2026 — vivid gallery theme
+   ============================================================ */
+:root{
+  --v1-bg:#fff7e9;--v1-surface:#fffdf8;--v1-ink:#170c25;--v1-muted:#6b5a6a;
+  --v1-line:#f0dcc2;--v1-accent:#c9244c;--v1-accent-ink:#fff7e9;--v1-wa:#12875e;--v1-radius:22px;
+}
+html,body{
+  background:
+    radial-gradient(ellipse at 4% 0%,rgba(255,176,32,.3),transparent 26rem),
+    radial-gradient(ellipse at 96% 10%,rgba(230,57,90,.18),transparent 26rem),
+    radial-gradient(ellipse at 50% 85%,rgba(15,139,141,.1),transparent 32rem),
+    radial-gradient(rgba(230,57,90,.055) 1px,transparent 1.2px) 0 0/20px 20px,
+    #fff7e9 !important;
+  color:var(--v1-ink);
+}
+.v1-header{background:radial-gradient(ellipse at 82% 0%,rgba(255,176,32,.3),transparent 60%),linear-gradient(105deg,#150826,#2a1040 48%,#54143f 80%,#0c4e57) !important;border-bottom:3px solid;border-image:linear-gradient(90deg,#ffb020,#e6395a,#0f8b8d) 1;box-shadow:0 16px 40px rgba(21,8,38,.34);min-height:76px;padding:14px 16px}
+.v1-title{font-family:'Rozha One','Tiro Devanagari Marathi',serif;font-weight:400;color:#fff7e9;font-size:clamp(24px,3.8vw,34px);line-height:1.3;letter-spacing:.01em;text-shadow:0 10px 30px rgba(0,0,0,.35)}
+.v1-title::after{content:"";display:block;width:74px;height:3px;border-radius:999px;margin:7px auto 0;background:linear-gradient(90deg,#ffd166,#ffb020,#e6395a)}
+.v1-back-link{color:#ffe0a0 !important;font-weight:800}
+.v1-back-btn{color:#ffe0a0 !important;background:rgba(255,176,32,.12) !important;border:1px solid rgba(255,204,77,.4) !important}
+.v1-intro{color:#5a4a58;font-size:15px;line-height:1.85;font-weight:600}
+.v1-chip{border-color:#f0d6b4;background:#fffdf8;color:#6b5a6a;font-weight:800;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+.v1-chip:hover{border-color:#ffb020;color:#b21e46;transform:translateY(-1px)}
+.v1-chip.active{background:linear-gradient(135deg,#e6395a,#ff7a1a);border-color:transparent;color:#fff7e9;box-shadow:0 8px 20px rgba(230,57,90,.3)}
+.v1-gallery{gap:18px}
+.v1-card{border:1px solid #f0dcc2;border-radius:22px;background:linear-gradient(170deg,#fffdf9,#fff5e6);box-shadow:0 16px 36px rgba(58,22,50,.12);transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease}
+.v1-card:hover{transform:translateY(-7px) rotate(-.35deg);border-color:#ffb020;box-shadow:0 28px 56px rgba(58,22,50,.2),0 0 0 3px rgba(255,176,32,.16)}
+.v1-card-static{border-style:dashed;background:linear-gradient(165deg,#fffdf8,#fff0d8)}
+.v1-card-label{font-weight:900;color:#fff7e9;background:linear-gradient(135deg,#2a1040,#54143f 60%,#8a1c44);padding:11px 10px 13px;font-size:15px;letter-spacing:.01em}
+.v1-card-static .v1-card-label{background:linear-gradient(135deg,#ffd166,#ffb020 55%,#ff7a1a);color:#250c1a}
+.v1-card-static-note{color:#6b5a6a}
+.v1-preview{border-radius:20px;border:2px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#ffb020,#e6395a,#0f8b8d) border-box;box-shadow:0 20px 44px rgba(58,22,50,.2)}
+.v1-field{color:#2a0d2b}
+.v1-field input,.v1-field textarea{border-color:#e9d5bd;border-radius:14px;background:#fffdf9}
+.v1-field input:focus,.v1-field textarea:focus{outline:3px solid rgba(230,57,90,.24);outline-offset:1px;border-color:#e6395a}
+.v1-btn{border-radius:999px;font-weight:900;min-height:52px;border-color:#e6cdb0;background:#fffdf8;color:#2a0d2b}
+.v1-btn-primary{background:linear-gradient(135deg,#ffd166,#ffb020 50%,#ff7a1a);border-color:transparent;color:#250c1a;box-shadow:0 14px 30px rgba(255,150,20,.32)}
+.v1-btn-wa{background:linear-gradient(135deg,#17a673,#0f7d55);border-color:transparent;box-shadow:0 14px 30px rgba(15,125,85,.28)}
+.v1-footer{color:#6b5a6a;padding-top:22px}
+.v1-footer a{color:#b21e46;font-weight:800}
+.v1-toast{background:linear-gradient(135deg,#2a1040,#0c4e57);border:1px solid rgba(255,204,77,.45);border-radius:16px;box-shadow:0 18px 44px rgba(8,2,20,.38)}
+@media(max-width:420px){
+  .v1-header{min-height:66px;padding:10px 12px}
+  .v1-title{font-size:22px;line-height:1.32}
+  .v1-gallery{gap:13px}
+  .v1-card-label{font-size:14px}
+}

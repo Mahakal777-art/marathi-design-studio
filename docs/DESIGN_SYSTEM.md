@@ -55,3 +55,14 @@ The public home, content and poster-gallery surfaces now use a warm heritage lay
 - Accent: saffron gold `#d99a2b` / `#eac585` for borders, badges and highlights.
 - Display type: Tiro Devanagari Marathi for hero and page titles; Noto Sans Devanagari 800 for UI headings.
 - Cards use warm ivory surfaces, thin gold borders, rounded 20–28px corners and layered shadows.
+
+## Festive Editorial 2026 (public pages, high-impact layer)
+
+A second, bolder layer sits after the Heritage Luxe block in `css/experience.css`, `css/content-pages.css` and `css/poster-gallery.css`.
+
+- **Palette:** deep plum `#1a0a2e` / `#2a1040`, marigold `#ffb020` / `#ffd166`, orange `#ff7a1a`, crimson `#e6395a` / `#b21e46`, teal `#0f8b8d` / `#0c4e57`, ivory `#fff7e9`, card `#fffdf8`.
+- **Display type:** Rozha One for hero, guide and section titles; Noto Sans Devanagari stays on UI and body text.
+- **Home:** plum-to-teal mesh hero with dotted pattern, desktop poster fan (`.hx-hero-fan`, shown at 1200px and wider), glass studio tabs with marigold active state, gradient slogan ticker (`.hx-ticker`, pauses for reduced motion), mobile two-row header.
+- **Gallery:** taller festival header with gradient underline, dark label bars under poster cards, warm hover lift.
+- **Content pages:** gradient-border reading card, gold eyebrow pills, crimson section markers, warm guide cards.
+- Manifest and `theme-color` use `#1a0a2e` / `#fff7e9`.
