@@ -357,3 +357,56 @@ body {
 .v1-back-btn{border:0;padding:8px 10px;background:transparent;color:var(--v1-accent);font:inherit;font-weight:700;cursor:pointer}
 .v1-back-btn:focus-visible{outline:2px solid var(--v1-accent);outline-offset:3px;border-radius:8px}
 .v1-back-btn[hidden]{display:none}
+
+
+/* ============================================================
+   HERITAGE LUXE 2026 — poster gallery visual layer
+   ============================================================ */
+:root{
+  --v1-bg:#fbf5e8;--v1-surface:#fffcf6;--v1-ink:#1f1b1a;--v1-muted:#6c615a;
+  --v1-line:#e7d8c0;--v1-accent:#8e2637;--v1-accent-ink:#fff8ea;--v1-wa:#1f8a5c;--v1-radius:20px;
+}
+html,body{
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(217,154,43,.17),transparent 28rem),
+    radial-gradient(ellipse at 94% 16%,rgba(15,70,80,.12),transparent 28rem),
+    #fbf5e8 !important;
+  color:var(--v1-ink);
+}
+.v1-header{
+  background:linear-gradient(110deg,#092a31,#0f4650 55%,#36182f);
+  border-bottom:1px solid rgba(234,197,133,.45);
+  box-shadow:0 10px 28px rgba(10,32,38,.2);
+  min-height:62px;padding:12px 16px;
+}
+.v1-title{font-family:'Tiro Devanagari Marathi','Noto Sans Devanagari',serif;font-weight:400;color:#fff8ea;font-size:clamp(18px,3.2vw,26px);letter-spacing:.01em}
+.v1-back-link{color:#f2d6a2 !important}
+.v1-back-btn{color:#f2d6a2 !important;background:rgba(255,246,230,.08);border:1px solid rgba(234,197,133,.35) !important;border-radius:999px !important}
+#app{max-width:820px;padding:16px 14px 32px}
+.v1-intro{color:#6c615a;font-size:15px;line-height:1.85}
+.v1-chips{gap:9px;padding:4px 2px 12px}
+.v1-chip{border-color:#e3d3ba;background:#fffcf6;color:#6c615a;font-weight:700;transition:transform .16s ease,background .16s ease,border-color .16s ease,color .16s ease}
+.v1-chip:hover{border-color:#d99a2b;color:#8e2637}
+.v1-chip.active{background:linear-gradient(135deg,#a12f40,#741a2b);border-color:#741a2b;color:#fff8ea;box-shadow:0 8px 18px rgba(116,26,43,.24)}
+.v1-gallery{gap:16px}
+.v1-card{border:1px solid #e7d8c0;border-radius:20px;background:#fffcf6;box-shadow:0 12px 30px rgba(60,35,20,.1);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.v1-card:hover{transform:translateY(-5px);border-color:#d99a2b;box-shadow:0 22px 44px rgba(60,35,20,.16)}
+.v1-card-static{border-style:dashed;background:linear-gradient(165deg,#fffdf8,#f6ebd9)}
+.v1-card-label{font-weight:800;color:#3d1b22;padding:10px 10px 12px}
+.v1-card-static-note{color:#6c615a}
+.v1-preview{border-radius:18px;border:1px solid #e7d8c0;box-shadow:0 16px 36px rgba(60,35,20,.16)}
+.v1-field{color:#3d1b22}
+.v1-field input,.v1-field textarea{border-color:#dfcfb7;border-radius:12px;background:#fffdf8}
+.v1-field input:focus,.v1-field textarea:focus{outline:3px solid rgba(142,38,55,.28);outline-offset:1px;border-color:#8e2637}
+.v1-btn{border-radius:999px;font-weight:800;min-height:52px;border-color:#e0cfb6;background:#fffcf6;color:#3d1b22}
+.v1-btn-primary{background:linear-gradient(135deg,#a12f40,#741a2b);border-color:#741a2b;color:#fff8ea;box-shadow:0 12px 26px rgba(116,26,43,.24)}
+.v1-btn-wa{background:linear-gradient(135deg,#1f8a5c,#15704a);border-color:#15704a;box-shadow:0 12px 26px rgba(21,112,74,.22)}
+.v1-footer{color:#6c615a;padding-top:20px}
+.v1-footer a{color:#8e2637;font-weight:700;text-decoration:none}
+.v1-footer a:hover{text-decoration:underline}
+.v1-toast{background:linear-gradient(135deg,#3d1b22,#0f4650);border:1px solid rgba(234,197,133,.35);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.3)}
+@media(max-width:420px){
+  #app{padding:14px 12px 28px}
+  .v1-title{font-size:20px;line-height:1.4}
+  .v1-gallery{gap:12px}
+}

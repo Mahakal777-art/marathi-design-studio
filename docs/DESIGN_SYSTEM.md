@@ -45,3 +45,13 @@ Selected Design A defines the customer-facing visual language: warm paper, botan
 - At 360px, stack hero copy and poster preview; retain a readable two-column sample grid.
 - Desktop uses a two-column hero with the large poster preview beside the copy.
 - Respect reduced-motion preferences and visible keyboard focus.
+
+
+## Heritage Luxe 2026 visual layer
+The public home, content and poster-gallery surfaces now use a warm heritage layer on top of Design A:
+- Page canvas: warm ivory `#fbf5e8` with a faint dot motif and soft saffron/peacock glows.
+- Primary: sindoor maroon `#8e2637` to `#6d1728` for calls to action.
+- Secondary: deep peacock `#0f4650` to `#0a323a` for headers, heros and footer.
+- Accent: saffron gold `#d99a2b` / `#eac585` for borders, badges and highlights.
+- Display type: Tiro Devanagari Marathi for hero and page titles; Noto Sans Devanagari 800 for UI headings.
+- Cards use warm ivory surfaces, thin gold borders, rounded 20–28px corners and layered shadows.
