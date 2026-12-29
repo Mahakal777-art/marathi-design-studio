@@ -1301,7 +1301,7 @@ body.is-scrolled .topbar.design-a-topbar{background:linear-gradient(105deg,#1106
   .studio-top-title::after{margin:26px 0 0}
   .studio-top-sub{margin:22px 0 0 !important;text-align:left;max-width:600px}
   .studio-top-proof{justify-content:flex-start}
-  .hx-hero-fan{display:block;position:absolute;right:4px;top:50%;width:440px;height:450px;transform:translateY(-52%);pointer-events:none;z-index:1}
+  .hx-hero-fan{display:block;position:absolute;right:8px;top:48px;width:440px;height:450px;transform:scale(.84);transform-origin:top right;pointer-events:none;z-index:1}
   .hx-poster-1{right:206px;top:6px;transform:rotate(-9deg)}
   .hx-poster-2{right:10px;top:70px;transform:rotate(7deg)}
   .hx-poster-3{right:118px;top:156px;transform:rotate(1deg)}
